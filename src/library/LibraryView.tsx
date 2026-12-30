@@ -1,0 +1,755 @@
+import {
+  AlertTriangle,
+  BookOpen,
+  CheckCircle2,
+  Database,
+  Folder,
+  FolderPlus,
+  HardDrive,
+  Loader2,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Trash2,
+  Unlink,
+  Upload,
+  X,
+} from 'lucide-react'
+import {
+  useCallback,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+} from 'react'
+import {
+  SUPPORTED_EXTENSIONS,
+  type BookFormat,
+  type BookRecord,
+  type FolderScanResult,
+  type ImportResult,
+  type MountedFolderRecord,
+  type ReadingProgress,
+  type StorageStatus,
+} from '../types/book'
+
+interface LibraryViewProps {
+  books: BookRecord[]
+  mountedFolders: MountedFolderRecord[]
+  folderSupported: boolean
+  folderBusyId: string | null
+  folderError: string | null
+  progressMap: Map<string, ReadingProgress>
+  storageStatus: StorageStatus | null
+  importing: boolean
+  importProgress: { current: number; total: number; fileName: string } | null
+  lastImportResult: ImportResult | null
+  onDismissImportResult: () => void
+  onDismissFolderError: () => void
+  onImportFiles: (files: FileList | File[]) => Promise<void>
+  onMountFolder: () => Promise<void>
+  onRescanFolder: (folderId: string) => Promise<void>
+  onUnmountFolder: (folderId: string) => Promise<void>
+  onOpenBook: (book: BookRecord) => void
+  onDeleteBook: (book: BookRecord) => Promise<void>
+}
+
+const FORMAT_BADGE_STYLES: Record<BookFormat, string> = {
+  epub: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+  pdf: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+  mobi: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+  azw3: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
+  fb2: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+  cbz: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+}
+
+const COVER_GRADIENTS: Record<BookFormat, string> = {
+  epub: 'from-slate-800 via-sky-950/70 to-slate-900',
+  pdf: 'from-slate-800 via-rose-950/60 to-slate-900',
+  mobi: 'from-slate-800 via-emerald-950/60 to-slate-900',
+  azw3: 'from-slate-800 via-teal-950/60 to-slate-900',
+  fb2: 'from-slate-800 via-indigo-950/60 to-slate-900',
+  cbz: 'from-slate-800 via-amber-950/60 to-slate-900',
+}
+
+function formatMegabytes(bytes: number): string {
+  const mb = bytes / (1024 * 1024)
+  if (mb < 0.1 && bytes > 0) return '<0.1 MB'
+  return `${mb.toFixed(1)} MB`
+}
+
+function isFolderScanResult(
+  result: ImportResult,
+): result is FolderScanResult {
+  return 'folder' in result && 'removedCount' in result
+}
+
+function ImportNotification({
+  result,
+  onDismiss,
+}: {
+  result: ImportResult
+  onDismiss: () => void
+}) {
+  const totalSkipped =
+    result.duplicates.length +
+    result.drmSkipped.length +
+    result.unsupported.length +
+    result.errors.length
+
+  const hasIssues =
+    result.drmSkipped.length > 0 ||
+    result.unsupported.length > 0 ||
+    result.errors.length > 0
+
+  const folderScan = isFolderScanResult(result) ? result : null
+  const primaryMessage = folderScan
+    ? `Scanned "${folderScan.folder.name}": ${folderScan.imported.length} linked${folderScan.removedCount > 0 ? `, ${folderScan.removedCount} pruned` : ''}`
+    : result.imported.length > 0
+      ? `Imported ${result.imported.length} book${result.imported.length === 1 ? '' : 's'}`
+      : 'No new books imported'
+
+  return (
+    <div
+      role="status"
+      className={`rounded-xl border px-4 py-3 text-sm shadow-lg ${
+        hasIssues
+          ? 'border-amber-500/30 bg-amber-950/30 text-amber-100'
+          : 'border-emerald-500/30 bg-emerald-950/30 text-emerald-100'
+      }`}
+    >
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {hasIssues ? (
+              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+            )}
+            <span className="font-medium">{primaryMessage}</span>
+            {result.duplicates.length > 0 && (
+              <span className="rounded bg-slate-800/80 px-2 py-0.5 text-xs text-slate-300">
+                {result.duplicates.length} duplicate
+                {result.duplicates.length === 1 ? '' : 's'} skipped
+              </span>
+            )}
+            {result.drmSkipped.length > 0 && (
+              <span className="rounded bg-amber-500/20 px-2 py-0.5 text-xs text-amber-200">
+                {result.drmSkipped.length} DRM skipped
+              </span>
+            )}
+            {result.unsupported.length > 0 && (
+              <span className="rounded bg-slate-800/80 px-2 py-0.5 text-xs text-slate-300">
+                {result.unsupported.length} unsupported
+              </span>
+            )}
+            {result.errors.length > 0 && (
+              <span className="rounded bg-red-500/20 px-2 py-0.5 text-xs text-red-200">
+                {result.errors.length} failed
+              </span>
+            )}
+          </div>
+
+          {totalSkipped > 0 && (
+            <ul className="space-y-0.5 pl-7 text-xs text-slate-300/90">
+              {result.items
+                .filter((item) => item.status !== 'imported')
+                .slice(0, 6)
+                .map((item, index) => (
+                  <li key={`${item.status}-${item.fileName}-${index}`}>
+                    <span className="font-medium text-slate-200">
+                      {item.fileName}:
+                    </span>{' '}
+                    {item.message}
+                  </li>
+                ))}
+              {totalSkipped > 6 && (
+                <li className="text-slate-400">
+                  +{totalSkipped - 6} more skipped items
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss notification"
+          className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-800/80 hover:text-slate-100"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function LibraryView({
+  books,
+  mountedFolders,
+  folderSupported,
+  folderBusyId,
+  folderError,
+  progressMap,
+  storageStatus,
+  importing,
+  importProgress,
+  lastImportResult,
+  onDismissImportResult,
+  onDismissFolderError,
+  onImportFiles,
+  onMountFolder,
+  onRescanFolder,
+  onUnmountFolder,
+  onOpenBook,
+  onDeleteBook,
+}: LibraryViewProps) {
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const dragDepthRef = useRef(0)
+  const [isDragging, setIsDragging] = useState(false)
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
+  const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [confirmUnmountId, setConfirmUnmountId] = useState<string | null>(null)
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files
+    if (files && files.length > 0) {
+      void onImportFiles(files)
+    }
+    event.target.value = ''
+  }
+
+  const handleDragEnter = useCallback((event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (!event.dataTransfer.types.includes('Files')) return
+    dragDepthRef.current += 1
+    setIsDragging(true)
+  }, [])
+
+  const handleDragOver = useCallback((event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    event.dataTransfer.dropEffect = 'copy'
+  }, [])
+
+  const handleDragLeave = useCallback((event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault()
+    event.stopPropagation()
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1)
+    if (dragDepthRef.current === 0) {
+      setIsDragging(false)
+    }
+  }, [])
+
+  const handleDrop = useCallback(
+    (event: DragEvent<HTMLDivElement>) => {
+      event.preventDefault()
+      event.stopPropagation()
+      dragDepthRef.current = 0
+      setIsDragging(false)
+      const files = event.dataTransfer.files
+      if (files && files.length > 0) {
+        void onImportFiles(files)
+      }
+    },
+    [onImportFiles],
+  )
+
+  const handleDeleteClick = async (book: BookRecord) => {
+    if (confirmDeleteId !== book.id) {
+      setConfirmDeleteId(book.id)
+      return
+    }
+    setDeletingId(book.id)
+    try {
+      await onDeleteBook(book)
+    } finally {
+      setDeletingId(null)
+      setConfirmDeleteId(null)
+    }
+  }
+
+  const handleUnmountClick = async (folder: MountedFolderRecord) => {
+    if (confirmUnmountId !== folder.id) {
+      setConfirmUnmountId(folder.id)
+      return
+    }
+    setConfirmUnmountId(null)
+    await onUnmountFolder(folder.id)
+  }
+
+  const backendLabel = storageStatus?.backend === 'opfs' ? 'OPFS' : 'IDB'
+  const anyBusy = importing || folderBusyId !== null
+
+  return (
+    <div
+      className="relative flex min-h-full flex-col bg-[#0b1120] text-slate-100"
+      onDragEnter={handleDragEnter}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept={SUPPORTED_EXTENSIONS.join(',')}
+        onChange={handleFileChange}
+        className="hidden"
+        aria-label="Import book files"
+      />
+
+      <header className="sticky top-0 z-10 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-3">
+            <img
+              src="/favicon.svg"
+              alt=""
+              className="h-9 w-9 shrink-0 rounded-lg"
+            />
+            <div>
+              <h1 className="text-lg font-semibold leading-tight tracking-tight text-slate-50">
+                Sanctum
+              </h1>
+              <p className="text-xs text-slate-400">
+                Offline Data Science &amp; Cybersecurity Library
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            {storageStatus && (
+              <div
+                className="inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-300"
+                title={`Storage backend: ${storageStatus.backend.toUpperCase()} | Persisted: ${storageStatus.persisted ? 'Yes' : 'No'} | Quota: ${formatMegabytes(storageStatus.quota)}`}
+              >
+                {storageStatus.backend === 'opfs' ? (
+                  <HardDrive className="h-3.5 w-3.5 text-sky-400" />
+                ) : (
+                  <Database className="h-3.5 w-3.5 text-amber-400" />
+                )}
+                <span className="font-medium text-slate-200">
+                  {backendLabel}
+                </span>
+                <span className="text-slate-600">•</span>
+                <span className="inline-flex items-center gap-1">
+                  <ShieldCheck
+                    className={`h-3.5 w-3.5 ${
+                      storageStatus.persisted
+                        ? 'text-emerald-400'
+                        : 'text-slate-500'
+                    }`}
+                  />
+                  <span>
+                    {storageStatus.persisted ? 'Persisted' : 'Standard'}
+                  </span>
+                </span>
+                <span className="text-slate-600">•</span>
+                <span className="tabular-nums text-slate-400">
+                  {formatMegabytes(storageStatus.usage)}
+                </span>
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={!folderSupported || anyBusy}
+              onClick={() => void onMountFolder()}
+              title={
+                folderSupported
+                  ? 'Mount a local folder in read-only mode without copying books into browser storage'
+                  : 'Local folder mounting requires a Chromium desktop browser with File System Access API support'
+              }
+              aria-label={
+                folderSupported
+                  ? 'Mount Folder'
+                  : 'Mount Folder (unsupported — requires Chromium desktop browser)'
+              }
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <FolderPlus className="h-4 w-4 text-sky-400" />
+              Mount Folder
+            </button>
+
+            <button
+              type="button"
+              disabled={anyBusy}
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-2 rounded-lg bg-sky-500 px-3.5 py-2 text-sm font-medium text-slate-950 transition-colors hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {importing ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Upload className="h-4 w-4" />
+              )}
+              Import Books
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6">
+        {anyBusy && importProgress && (
+          <div
+            role="status"
+            className="flex items-center gap-3 rounded-xl border border-sky-500/30 bg-sky-950/30 px-4 py-3 text-sm text-sky-100"
+          >
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sky-400" />
+            <span className="truncate">
+              {importProgress.total > 0 ? (
+                <>
+                  Processing {importProgress.current} of {importProgress.total}:{' '}
+                  <strong className="font-medium">
+                    {importProgress.fileName}
+                  </strong>
+                </>
+              ) : (
+                importProgress.fileName || 'Working…'
+              )}
+            </span>
+          </div>
+        )}
+
+        {folderError && (
+          <div
+            role="alert"
+            className="flex items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-100"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+              <span>{folderError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={onDismissFolderError}
+              aria-label="Dismiss folder error"
+              className="rounded-md p-1 text-red-300/80 transition-colors hover:bg-red-900/50 hover:text-red-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {lastImportResult && (
+          <ImportNotification
+            result={lastImportResult}
+            onDismiss={onDismissImportResult}
+          />
+        )}
+
+        {mountedFolders.length > 0 && (
+          <section
+            aria-label="Mounted local folders"
+            className="rounded-xl border border-slate-800/90 bg-slate-900/50 p-3.5"
+          >
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <h2 className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <Folder className="h-3.5 w-3.5 text-sky-400" />
+                Mounted Folders
+              </h2>
+              <span className="text-[11px] text-slate-500">
+                Zero-copy read-only links — files remain on disk
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5">
+              {mountedFolders.map((folder) => {
+                const isBusy = folderBusyId === folder.id
+                const isConfirmingUnmount = confirmUnmountId === folder.id
+
+                return (
+                  <div
+                    key={folder.id}
+                    className="flex flex-wrap items-center gap-2.5 rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Folder className="h-4 w-4 text-sky-400" />
+                      <span className="font-medium text-slate-100">
+                        {folder.name}
+                      </span>
+                      <span className="rounded bg-slate-800 px-1.5 py-0.5 tabular-nums text-slate-400">
+                        {folder.bookCount}{' '}
+                        {folder.bookCount === 1 ? 'book' : 'books'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 border-l border-slate-800 pl-2.5">
+                      <button
+                        type="button"
+                        disabled={anyBusy}
+                        onClick={() => void onRescanFolder(folder.id)}
+                        title="Rescan folder for new or removed books (also re-authorizes read access)"
+                        className="inline-flex items-center gap-1 rounded px-2 py-1 text-slate-300 transition-colors hover:bg-slate-800 hover:text-sky-300 disabled:opacity-40"
+                      >
+                        {isBusy ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-3 w-3" />
+                        )}
+                        Rescan
+                      </button>
+
+                      {isConfirmingUnmount ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmUnmountId(null)}
+                            className="rounded px-2 py-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={anyBusy}
+                            onClick={() => void handleUnmountClick(folder)}
+                            title="Removes library entries only — your files on disk are never modified"
+                            className="inline-flex items-center gap-1 rounded bg-red-500/20 px-2 py-1 font-medium text-red-300 transition-colors hover:bg-red-500/30 disabled:opacity-40"
+                          >
+                            <Unlink className="h-3 w-3" />
+                            Confirm
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={anyBusy}
+                          onClick={() => void handleUnmountClick(folder)}
+                          title="Unmount folder (removes links from Sanctum only; keeps files on disk)"
+                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-slate-500 transition-colors hover:bg-red-500/15 hover:text-red-300 disabled:opacity-40"
+                        >
+                          <Unlink className="h-3 w-3" />
+                          Unmount
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
+        )}
+
+        {books.length === 0 ? (
+          <div className="flex flex-1 items-center justify-center py-16">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="group flex w-full max-w-xl flex-col items-center rounded-2xl border border-dashed border-slate-700 bg-slate-900/40 px-8 py-14 text-center transition-colors hover:border-sky-500/60 hover:bg-slate-900/70"
+            >
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-700/80 bg-slate-800/80 text-sky-400 transition-transform group-hover:scale-105">
+                <BookOpen className="h-7 w-7" />
+              </div>
+              <h2 className="mt-5 text-lg font-semibold text-slate-100">
+                Your local vault is empty
+              </h2>
+              <p className="mt-2 max-w-md text-sm text-slate-400">
+                Drop e-books anywhere on this page, import files, or mount a
+                local folder directly. Files are checked for DRM, deduplicated
+                with SHA-256, and never leave your browser.
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-1.5">
+                {SUPPORTED_EXTENSIONS.map((ext) => (
+                  <span
+                    key={ext}
+                    className="rounded border border-slate-700/80 bg-slate-950/60 px-2 py-0.5 font-mono text-[11px] uppercase text-slate-400"
+                  >
+                    {ext.slice(1)}
+                  </span>
+                ))}
+              </div>
+            </button>
+          </div>
+        ) : (
+          <section aria-label="Library books">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-sm font-medium text-slate-300">
+                Library{' '}
+                <span className="ml-1 tabular-nums text-slate-500">
+                  ({books.length})
+                </span>
+              </h2>
+              <p className="hidden text-xs text-slate-500 sm:block">
+                Drag and drop files anywhere to add more books
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+              {books.map((book) => {
+                const progress = progressMap.get(book.id)
+                const percent = Math.round(
+                  Math.min(1, Math.max(0, progress?.fraction ?? 0)) * 100,
+                )
+                const isLinked = book.storageType === 'folder'
+                const isConfirming = confirmDeleteId === book.id
+                const isDeleting = deletingId === book.id
+
+                return (
+                  <article
+                    key={book.id}
+                    className="group relative flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900/70 transition-all hover:border-slate-700 hover:bg-slate-900"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmDeleteId(null)
+                        onOpenBook(book)
+                      }}
+                      className="flex flex-1 flex-col text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                    >
+                      <div className="relative aspect-[2/3] w-full overflow-hidden bg-slate-950">
+                        {book.coverDataUrl ? (
+                          <img
+                            src={book.coverDataUrl}
+                            alt={`${book.title} cover`}
+                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div
+                            className={`flex h-full w-full flex-col justify-between bg-gradient-to-br p-4 ${COVER_GRADIENTS[book.format]}`}
+                          >
+                            <span className="font-mono text-[10px] uppercase tracking-widest text-slate-400">
+                              {book.format}
+                            </span>
+                            <div className="space-y-1.5">
+                              <p className="line-clamp-4 text-sm font-semibold leading-snug text-slate-100">
+                                {book.title}
+                              </p>
+                              <p className="line-clamp-2 text-xs text-slate-400">
+                                {book.author}
+                              </p>
+                            </div>
+                            <div className="h-px w-8 bg-sky-400/50" />
+                          </div>
+                        )}
+
+                        <span
+                          className={`absolute left-2 top-2 rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide backdrop-blur ${FORMAT_BADGE_STYLES[book.format]}`}
+                        >
+                          {book.format}
+                        </span>
+
+                        {isLinked && (
+                          <span
+                            title={`Zero-copy link from mounted folder${book.relativePath ? `: ${book.relativePath}` : ''}`}
+                            className="absolute right-2 top-2 inline-flex items-center gap-1 rounded border border-slate-500/40 bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-medium text-sky-200 backdrop-blur"
+                          >
+                            <Folder className="h-2.5 w-2.5 text-sky-400" />
+                            Linked
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex flex-1 flex-col justify-between gap-2 p-3">
+                        <div>
+                          <h3 className="line-clamp-2 text-sm font-medium leading-snug text-slate-100 group-hover:text-sky-300">
+                            {book.title}
+                          </h3>
+                          <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">
+                            {book.author}
+                          </p>
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                            <div
+                              className="h-full rounded-full bg-sky-400 transition-[width] duration-200"
+                              style={{ width: `${percent}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[11px] tabular-nums text-slate-500">
+                            <span>{percent}% read</span>
+                            <span>{formatMegabytes(book.fileSize)}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </button>
+
+                    <div className="flex items-center justify-end border-t border-slate-800/80 px-2 py-1.5">
+                      {isConfirming ? (
+                        <div className="flex w-full items-center justify-between gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="rounded px-2 py-1 text-[11px] text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => void handleDeleteClick(book)}
+                            title={
+                              isLinked
+                                ? 'Removes library entry only — keeps file on disk'
+                                : 'Deletes stored copy and reading progress'
+                            }
+                            className="inline-flex items-center gap-1 rounded bg-red-500/20 px-2 py-1 text-[11px] font-medium text-red-300 transition-colors hover:bg-red-500/30 disabled:opacity-50"
+                          >
+                            {isDeleting ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : isLinked ? (
+                              <Unlink className="h-3 w-3" />
+                            ) : (
+                              <Trash2 className="h-3 w-3" />
+                            )}
+                            {isLinked ? 'Remove link' : 'Confirm'}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteClick(book)}
+                          aria-label={
+                            isLinked
+                              ? `Remove ${book.title} from library (keeps file on disk)`
+                              : `Delete ${book.title}`
+                          }
+                          title={
+                            isLinked
+                              ? 'Removes only the library entry; file remains on disk'
+                              : 'Delete book copy and progress'
+                          }
+                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] text-slate-500 transition-colors hover:bg-red-500/15 hover:text-red-300"
+                        >
+                          {isLinked ? (
+                            <>
+                              <Unlink className="h-3 w-3" />
+                              Unlink
+                            </>
+                          ) : (
+                            <>
+                              <Trash2 className="h-3 w-3" />
+                              Delete
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
+          </section>
+        )}
+      </main>
+
+      {isDragging && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-6 backdrop-blur-sm">
+          <div className="flex w-full max-w-lg flex-col items-center rounded-2xl border-2 border-dashed border-sky-400 bg-slate-900/90 px-8 py-14 text-center shadow-2xl">
+            <Upload className="h-10 w-10 text-sky-400" />
+            <h2 className="mt-4 text-lg font-semibold text-slate-50">
+              Drop books to import into Sanctum
+            </h2>
+            <p className="mt-1.5 text-sm text-slate-400">
+              Supports EPUB, PDF, MOBI, AZW3, FB2, and CBZ — stored locally
+              offline.
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

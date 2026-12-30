@@ -1,122 +1,269 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { Loader2 } from 'lucide-react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { LibraryView } from './library/LibraryView'
+import { importBookFiles } from './storage/bookImporter'
+import {
+  deleteBookRecords,
+  getAllProgress,
+  listBooks,
+  listBooksByFolder,
+  listMountedFolders,
+  updateMountedFolderCount,
+} from './storage/db'
+import {
+  isFolderMountSupported,
+  mountLocalFolder,
+  rescanMountedFolder,
+  unmountLocalFolder,
+} from './storage/folderMount'
+import { binaryStorage } from './storage/opfs'
+import {
+  getStorageEstimate,
+  requestStoragePersistence,
+} from './storage/persistence'
+import type {
+  BookRecord,
+  ImportResult,
+  MountedFolderRecord,
+  ReadingProgress,
+  StorageStatus,
+} from './types/book'
 
-function App() {
-  const [count, setCount] = useState(0)
+const ReaderShell = lazy(() =>
+  import('./reader/ReaderShell').then((module) => ({
+    default: module.ReaderShell,
+  })),
+)
+
+export default function App() {
+  const [books, setBooks] = useState<BookRecord[]>([])
+  const [mountedFolders, setMountedFolders] = useState<MountedFolderRecord[]>(
+    [],
+  )
+  const [progressMap, setProgressMap] = useState<Map<string, ReadingProgress>>(
+    () => new Map(),
+  )
+  const [storageStatus, setStorageStatus] = useState<StorageStatus | null>(null)
+  const [selectedBook, setSelectedBook] = useState<BookRecord | null>(null)
+  const [initializing, setInitializing] = useState(true)
+  const [importing, setImporting] = useState(false)
+  const [folderBusyId, setFolderBusyId] = useState<string | null>(null)
+  const [folderError, setFolderError] = useState<string | null>(null)
+  const [importProgress, setImportProgress] = useState<{
+    current: number
+    total: number
+    fileName: string
+  } | null>(null)
+  const [lastImportResult, setLastImportResult] =
+    useState<ImportResult | null>(null)
+
+  const folderSupported = isFolderMountSupported()
+
+  const refreshLibrary = useCallback(async () => {
+    const [nextBooks, nextFolders, nextProgress, nextStorage] =
+      await Promise.all([
+        listBooks(),
+        listMountedFolders(),
+        getAllProgress(),
+        getStorageEstimate(),
+      ])
+    setBooks(nextBooks)
+    setMountedFolders(nextFolders)
+    setProgressMap(nextProgress)
+    setStorageStatus(nextStorage)
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+
+    const bootstrap = async () => {
+      try {
+        const [
+          initialStorage,
+          initialBooks,
+          initialFolders,
+          initialProgress,
+        ] = await Promise.all([
+          requestStoragePersistence(),
+          listBooks(),
+          listMountedFolders(),
+          getAllProgress(),
+        ])
+        if (cancelled) return
+        setStorageStatus(initialStorage)
+        setBooks(initialBooks)
+        setMountedFolders(initialFolders)
+        setProgressMap(initialProgress)
+      } catch (err: unknown) {
+        console.error('Failed to initialize Sanctum storage:', err)
+      } finally {
+        if (!cancelled) {
+          setInitializing(false)
+        }
+      }
+    }
+
+    void bootstrap()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const handleImportFiles = useCallback(
+    async (files: FileList | File[]) => {
+      if (importing) return
+      setImporting(true)
+      setFolderError(null)
+      setLastImportResult(null)
+      setImportProgress({ current: 0, total: files.length, fileName: '' })
+      try {
+        const result = await importBookFiles(files, (current, total, name) => {
+          setImportProgress({ current, total, fileName: name })
+        })
+        setLastImportResult(result)
+        await refreshLibrary()
+      } finally {
+        setImporting(false)
+        setImportProgress(null)
+      }
+    },
+    [importing, refreshLibrary],
+  )
+
+  const handleMountFolder = useCallback(async () => {
+    if (importing || folderBusyId) return
+    setImporting(true)
+    setFolderError(null)
+    setLastImportResult(null)
+    setImportProgress({ current: 0, total: 0, fileName: 'Selecting folder…' })
+    try {
+      const scanResult = await mountLocalFolder((current, total, name) => {
+        setImportProgress({ current, total, fileName: name })
+      })
+      if (!scanResult) return
+      setLastImportResult(scanResult)
+      await refreshLibrary()
+    } catch (err: unknown) {
+      setFolderError(
+        err instanceof Error ? err.message : 'Unable to mount local folder.',
+      )
+    } finally {
+      setImporting(false)
+      setImportProgress(null)
+    }
+  }, [folderBusyId, importing, refreshLibrary])
+
+  const handleRescanFolder = useCallback(
+    async (folderId: string) => {
+      if (importing || folderBusyId) return
+      setFolderBusyId(folderId)
+      setFolderError(null)
+      setLastImportResult(null)
+      setImportProgress({ current: 0, total: 0, fileName: 'Rescanning folder…' })
+      try {
+        const scanResult = await rescanMountedFolder(
+          folderId,
+          (current, total, name) => {
+            setImportProgress({ current, total, fileName: name })
+          },
+        )
+        setLastImportResult(scanResult)
+        await refreshLibrary()
+      } catch (err: unknown) {
+        setFolderError(
+          err instanceof Error ? err.message : 'Failed to rescan folder.',
+        )
+      } finally {
+        setFolderBusyId(null)
+        setImportProgress(null)
+      }
+    },
+    [folderBusyId, importing, refreshLibrary],
+  )
+
+  const handleUnmountFolder = useCallback(
+    async (folderId: string) => {
+      if (folderBusyId) return
+      setFolderBusyId(folderId)
+      setFolderError(null)
+      try {
+        await unmountLocalFolder(folderId)
+        await refreshLibrary()
+      } catch (err: unknown) {
+        setFolderError(
+          err instanceof Error ? err.message : 'Failed to unmount folder.',
+        )
+      } finally {
+        setFolderBusyId(null)
+      }
+    },
+    [folderBusyId, refreshLibrary],
+  )
+
+  const handleDeleteBook = useCallback(
+    async (book: BookRecord) => {
+      if (book.storageType !== 'folder') {
+        await binaryStorage.delete(book.id)
+      }
+      await deleteBookRecords(book.id)
+      if (book.storageType === 'folder' && book.folderId) {
+        const remaining = await listBooksByFolder(book.folderId)
+        await updateMountedFolderCount(book.folderId, remaining.length)
+      }
+      await refreshLibrary()
+    },
+    [refreshLibrary],
+  )
+
+  const handleBackToLibrary = useCallback(() => {
+    setSelectedBook(null)
+    void refreshLibrary()
+  }, [refreshLibrary])
+
+  if (initializing) {
+    return (
+      <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#0b1120] text-slate-300">
+        <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
+        <p className="text-sm">Loading Sanctum…</p>
+      </div>
+    )
+  }
+
+  if (selectedBook) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#0b1120] text-slate-300">
+            <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
+            <p className="text-sm">Opening reader…</p>
+          </div>
+        }
+      >
+        <ReaderShell book={selectedBook} onBack={handleBackToLibrary} />
+      </Suspense>
+    )
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <LibraryView
+      books={books}
+      mountedFolders={mountedFolders}
+      folderSupported={folderSupported}
+      folderBusyId={folderBusyId}
+      folderError={folderError}
+      progressMap={progressMap}
+      storageStatus={storageStatus}
+      importing={importing}
+      importProgress={importProgress}
+      lastImportResult={lastImportResult}
+      onDismissImportResult={() => setLastImportResult(null)}
+      onDismissFolderError={() => setFolderError(null)}
+      onImportFiles={handleImportFiles}
+      onMountFolder={handleMountFolder}
+      onRescanFolder={handleRescanFolder}
+      onUnmountFolder={handleUnmountFolder}
+      onOpenBook={setSelectedBook}
+      onDeleteBook={handleDeleteBook}
+    />
   )
 }
-
-export default App

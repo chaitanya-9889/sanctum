@@ -1,0 +1,438 @@
+import {
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  RotateCcw,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react'
+import {
+  getDocument,
+  type PDFDocumentProxy,
+  type RenderTask,
+} from 'pdfjs-dist'
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react'
+import { saveProgress } from '../storage/db'
+import type { BookRecord, ReadingProgress } from '../types/book'
+import { ensurePdfWorker } from './pdfWorker'
+
+const MIN_ZOOM = 0.5
+const MAX_ZOOM = 3.0
+const ZOOM_STEP = 0.25
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  const tag = target.tagName.toLowerCase()
+  return (
+    tag === 'input' ||
+    tag === 'textarea' ||
+    tag === 'select' ||
+    target.isContentEditable
+  )
+}
+
+interface PdfReaderProps {
+  book: BookRecord
+  blob: Blob
+  initialProgress?: ReadingProgress
+  onProgressChange: (fraction: number, label: string) => void
+}
+
+export function PdfReader({
+  book,
+  blob,
+  initialProgress,
+  onProgressChange,
+}: PdfReaderProps) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const pdfDocRef = useRef<PDFDocumentProxy | null>(null)
+  const renderTaskRef = useRef<RenderTask | null>(null)
+  const saveTimerRef = useRef<number | null>(null)
+  const pendingProgressRef = useRef<ReadingProgress | null>(null)
+  const onProgressChangeRef = useRef(onProgressChange)
+  const initialPageRef = useRef(initialProgress?.page ?? 1)
+
+  const [loading, setLoading] = useState(true)
+  const [rendering, setRendering] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [totalPages, setTotalPages] = useState(0)
+  const [pageNumber, setPageNumber] = useState(
+    Math.max(1, initialProgress?.page ?? 1),
+  )
+  const [pageInput, setPageInput] = useState(
+    String(Math.max(1, initialProgress?.page ?? 1)),
+  )
+  const [zoom, setZoom] = useState(1.0)
+
+  useEffect(() => {
+    onProgressChangeRef.current = onProgressChange
+  }, [onProgressChange])
+
+  const flushPendingProgress = useCallback(() => {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current)
+      saveTimerRef.current = null
+    }
+    const pending = pendingProgressRef.current
+    if (pending) {
+      pendingProgressRef.current = null
+      void saveProgress(pending).catch((err: unknown) => {
+        console.warn('Failed to persist PDF progress:', err)
+      })
+    }
+  }, [])
+
+  const scheduleProgressSave = useCallback((progress: ReadingProgress) => {
+    pendingProgressRef.current = progress
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current)
+    }
+    saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = null
+      const latest = pendingProgressRef.current
+      if (latest) {
+        pendingProgressRef.current = null
+        void saveProgress(latest).catch((err: unknown) => {
+          console.warn('Failed to persist PDF progress:', err)
+        })
+      }
+    }, 250)
+  }, [])
+
+  // Load PDF document via local bundled worker
+  useEffect(() => {
+    let cancelled = false
+    let activeLoadingTask: ReturnType<typeof getDocument> | null = null
+
+    const loadPdf = async () => {
+      setLoading(true)
+      setError(null)
+      try {
+        ensurePdfWorker()
+        const buffer = await blob.arrayBuffer()
+        if (cancelled) return
+
+        const loadingTask = getDocument({
+          data: new Uint8Array(buffer),
+          useSystemFonts: true,
+        })
+        activeLoadingTask = loadingTask
+        const doc = await loadingTask.promise
+        if (cancelled) {
+          await loadingTask.destroy().catch(() => undefined)
+          return
+        }
+
+        pdfDocRef.current = doc
+        const count = doc.numPages
+        setTotalPages(count)
+        const restored = Math.min(
+          Math.max(1, initialPageRef.current),
+          Math.max(1, count),
+        )
+        setPageNumber(restored)
+        setPageInput(String(restored))
+        setLoading(false)
+      } catch (err: unknown) {
+        if (!cancelled) {
+          const message =
+            err instanceof Error
+              ? err.message
+              : 'Unable to open this PDF document.'
+          setError(message)
+          setLoading(false)
+        }
+      }
+    }
+
+    void loadPdf()
+
+    return () => {
+      cancelled = true
+      flushPendingProgress()
+      if (renderTaskRef.current) {
+        renderTaskRef.current.cancel()
+        renderTaskRef.current = null
+      }
+      pdfDocRef.current = null
+      if (activeLoadingTask) {
+        void activeLoadingTask.destroy().catch(() => undefined)
+        activeLoadingTask = null
+      }
+    }
+  }, [blob, flushPendingProgress])
+
+  // Render active page with devicePixelRatio scaling
+  useEffect(() => {
+    const doc = pdfDocRef.current
+    const canvas = canvasRef.current
+    if (!doc || !canvas || loading || totalPages === 0) return
+
+    let cancelled = false
+    if (renderTaskRef.current) {
+      renderTaskRef.current.cancel()
+      renderTaskRef.current = null
+    }
+
+    const renderPage = async () => {
+      setRendering(true)
+      try {
+        const page = await doc.getPage(pageNumber)
+        if (cancelled) return
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 3)
+        const cssViewport = page.getViewport({ scale: zoom })
+        const renderViewport = page.getViewport({ scale: zoom * dpr })
+
+        canvas.width = Math.floor(renderViewport.width)
+        canvas.height = Math.floor(renderViewport.height)
+        canvas.style.width = `${Math.floor(cssViewport.width)}px`
+        canvas.style.height = `${Math.floor(cssViewport.height)}px`
+
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          throw new Error('Could not acquire 2D canvas context.')
+        }
+
+        ctx.fillStyle = '#ffffff'
+        ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+        const task = page.render({
+          canvas,
+          canvasContext: ctx,
+          viewport: renderViewport,
+        })
+        renderTaskRef.current = task
+        await task.promise
+        if (!cancelled) {
+          renderTaskRef.current = null
+          setRendering(false)
+          page.cleanup()
+        }
+      } catch (err: unknown) {
+        if (
+          err instanceof Error &&
+          err.name === 'RenderingCancelledException'
+        ) {
+          return
+        }
+        if (!cancelled) {
+          setRendering(false)
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Failed to render PDF page.',
+          )
+        }
+      }
+    }
+
+    void renderPage()
+
+    return () => {
+      cancelled = true
+      if (renderTaskRef.current) {
+        renderTaskRef.current.cancel()
+        renderTaskRef.current = null
+      }
+    }
+  }, [loading, pageNumber, totalPages, zoom])
+
+  // Report and persist reading progress whenever page changes
+  useEffect(() => {
+    if (totalPages <= 0 || loading) return
+    const fraction = Math.min(1, Math.max(0, pageNumber / totalPages))
+    const label = `Page ${pageNumber} / ${totalPages}`
+    onProgressChangeRef.current(fraction, label)
+    scheduleProgressSave({
+      bookId: book.id,
+      format: book.format,
+      page: pageNumber,
+      totalPages,
+      fraction,
+      updatedAt: Date.now(),
+    })
+  }, [book.format, book.id, loading, pageNumber, scheduleProgressSave, totalPages])
+
+  const goToPage = useCallback(
+    (next: number) => {
+      if (totalPages <= 0) return
+      const clamped = Math.min(Math.max(1, Math.round(next)), totalPages)
+      setPageNumber(clamped)
+      setPageInput(String(clamped))
+    },
+    [totalPages],
+  )
+
+  useEffect(() => {
+    const handleKeydown = (event: KeyboardEvent) => {
+      if (isTypingTarget(event.target)) return
+      if (event.key === 'ArrowLeft') {
+        event.preventDefault()
+        goToPage(pageNumber - 1)
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault()
+        goToPage(pageNumber + 1)
+      } else if ((event.ctrlKey || event.metaKey) && event.key === '=') {
+        event.preventDefault()
+        setZoom((z) => Math.min(MAX_ZOOM, Number((z + ZOOM_STEP).toFixed(2))))
+      } else if ((event.ctrlKey || event.metaKey) && event.key === '-') {
+        event.preventDefault()
+        setZoom((z) => Math.max(MIN_ZOOM, Number((z - ZOOM_STEP).toFixed(2))))
+      } else if ((event.ctrlKey || event.metaKey) && event.key === '0') {
+        event.preventDefault()
+        setZoom(1.0)
+      }
+    }
+    window.addEventListener('keydown', handleKeydown)
+    return () => window.removeEventListener('keydown', handleKeydown)
+  }, [goToPage, pageNumber])
+
+  const handlePageJumpSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const parsed = Number.parseInt(pageInput, 10)
+    if (Number.isFinite(parsed)) {
+      goToPage(parsed)
+    } else {
+      setPageInput(String(pageNumber))
+    }
+  }
+
+  return (
+    <div className="flex h-full w-full flex-col overflow-hidden bg-[#0b1120]">
+      <div className="relative flex-1 overflow-auto p-4 sm:p-6">
+        {loading && (
+          <div className="flex h-full flex-col items-center justify-center gap-3 text-slate-300">
+            <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
+            <p className="text-sm">Loading PDF…</p>
+          </div>
+        )}
+
+        {error && (
+          <div className="flex h-full items-center justify-center p-6">
+            <div className="max-w-md rounded-xl border border-red-500/30 bg-slate-900 p-6 text-center">
+              <h2 className="text-base font-semibold text-slate-100">
+                Could not render PDF
+              </h2>
+              <p className="mt-2 text-sm text-slate-400">{error}</p>
+            </div>
+          </div>
+        )}
+
+        {!loading && !error && (
+          <div className="mx-auto flex min-h-full w-fit items-start justify-center">
+            <div className="relative rounded-md bg-white shadow-2xl ring-1 ring-slate-700/60">
+              <canvas ref={canvasRef} className="block rounded-md" />
+              {rendering && (
+                <div className="pointer-events-none absolute right-2 top-2 rounded-full bg-slate-900/75 p-1.5 text-sky-400">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/90 px-4 py-2 text-xs text-slate-300">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => goToPage(pageNumber - 1)}
+            disabled={loading || Boolean(error) || pageNumber <= 1}
+            aria-label="Previous page"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+            Prev
+          </button>
+
+          <form
+            onSubmit={handlePageJumpSubmit}
+            className="flex items-center gap-1.5"
+          >
+            <input
+              type="number"
+              min={1}
+              max={Math.max(1, totalPages)}
+              value={pageInput}
+              onChange={(e) => setPageInput(e.target.value)}
+              onBlur={() => {
+                const parsed = Number.parseInt(pageInput, 10)
+                if (Number.isFinite(parsed)) {
+                  goToPage(parsed)
+                } else {
+                  setPageInput(String(pageNumber))
+                }
+              }}
+              aria-label="Current page number"
+              className="w-14 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-center tabular-nums text-slate-100 outline-none focus:border-sky-500"
+            />
+            <span className="tabular-nums text-slate-400">
+              / {totalPages || '—'}
+            </span>
+          </form>
+
+          <button
+            type="button"
+            onClick={() => goToPage(pageNumber + 1)}
+            disabled={
+              loading || Boolean(error) || totalPages === 0 || pageNumber >= totalPages
+            }
+            aria-label="Next page"
+            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Next
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() =>
+              setZoom((z) =>
+                Math.max(MIN_ZOOM, Number((z - ZOOM_STEP).toFixed(2))),
+              )
+            }
+            disabled={zoom <= MIN_ZOOM}
+            aria-label="Zoom out"
+            className="rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ZoomOut className="h-3.5 w-3.5" />
+          </button>
+          <span className="min-w-[3rem] text-center tabular-nums text-slate-300">
+            {Math.round(zoom * 100)}%
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              setZoom((z) =>
+                Math.min(MAX_ZOOM, Number((z + ZOOM_STEP).toFixed(2))),
+              )
+            }
+            disabled={zoom >= MAX_ZOOM}
+            aria-label="Zoom in"
+            className="rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <ZoomIn className="h-3.5 w-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setZoom(1.0)}
+            aria-label="Reset zoom"
+            title="Reset zoom (100%)"
+            className="rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </footer>
+    </div>
+  )
+}
