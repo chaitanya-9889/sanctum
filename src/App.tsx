@@ -1,13 +1,21 @@
 import { Loader2 } from 'lucide-react'
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { LibraryView } from './library/LibraryView'
-import { ReaderShell } from './reader/ReaderShell'
 import { importBookFiles } from './storage/bookImporter'
 import {
   deleteBookRecords,
   getAllProgress,
   listBooks,
+  listBooksByFolder,
+  listMountedFolders,
+  updateMountedFolderCount,
 } from './storage/db'
+import {
+  isFolderMountSupported,
+  mountLocalFolder,
+  rescanMountedFolder,
+  unmountLocalFolder,
+} from './storage/folderMount'
 import { binaryStorage } from './storage/opfs'
 import {
   getStorageEstimate,
@@ -16,12 +24,22 @@ import {
 import type {
   BookRecord,
   ImportResult,
+  MountedFolderRecord,
   ReadingProgress,
   StorageStatus,
 } from './types/book'
 
+const ReaderShell = lazy(() =>
+  import('./reader/ReaderShell').then((module) => ({
+    default: module.ReaderShell,
+  })),
+)
+
 export default function App() {
   const [books, setBooks] = useState<BookRecord[]>([])
+  const [mountedFolders, setMountedFolders] = useState<MountedFolderRecord[]>(
+    [],
+  )
   const [progressMap, setProgressMap] = useState<Map<string, ReadingProgress>>(
     () => new Map(),
   )
@@ -29,6 +47,8 @@ export default function App() {
   const [selectedBook, setSelectedBook] = useState<BookRecord | null>(null)
   const [initializing, setInitializing] = useState(true)
   const [importing, setImporting] = useState(false)
+  const [folderBusyId, setFolderBusyId] = useState<string | null>(null)
+  const [folderError, setFolderError] = useState<string | null>(null)
   const [importProgress, setImportProgress] = useState<{
     current: number
     total: number
@@ -37,13 +57,18 @@ export default function App() {
   const [lastImportResult, setLastImportResult] =
     useState<ImportResult | null>(null)
 
+  const folderSupported = isFolderMountSupported()
+
   const refreshLibrary = useCallback(async () => {
-    const [nextBooks, nextProgress, nextStorage] = await Promise.all([
-      listBooks(),
-      getAllProgress(),
-      getStorageEstimate(),
-    ])
+    const [nextBooks, nextFolders, nextProgress, nextStorage] =
+      await Promise.all([
+        listBooks(),
+        listMountedFolders(),
+        getAllProgress(),
+        getStorageEstimate(),
+      ])
     setBooks(nextBooks)
+    setMountedFolders(nextFolders)
     setProgressMap(nextProgress)
     setStorageStatus(nextStorage)
   }, [])
@@ -53,15 +78,21 @@ export default function App() {
 
     const bootstrap = async () => {
       try {
-        const [initialStorage, initialBooks, initialProgress] =
-          await Promise.all([
-            requestStoragePersistence(),
-            listBooks(),
-            getAllProgress(),
-          ])
+        const [
+          initialStorage,
+          initialBooks,
+          initialFolders,
+          initialProgress,
+        ] = await Promise.all([
+          requestStoragePersistence(),
+          listBooks(),
+          listMountedFolders(),
+          getAllProgress(),
+        ])
         if (cancelled) return
         setStorageStatus(initialStorage)
         setBooks(initialBooks)
+        setMountedFolders(initialFolders)
         setProgressMap(initialProgress)
       } catch (err: unknown) {
         console.error('Failed to initialize Sanctum storage:', err)
@@ -82,6 +113,7 @@ export default function App() {
     async (files: FileList | File[]) => {
       if (importing) return
       setImporting(true)
+      setFolderError(null)
       setLastImportResult(null)
       setImportProgress({ current: 0, total: files.length, fileName: '' })
       try {
@@ -98,10 +130,86 @@ export default function App() {
     [importing, refreshLibrary],
   )
 
+  const handleMountFolder = useCallback(async () => {
+    if (importing || folderBusyId) return
+    setImporting(true)
+    setFolderError(null)
+    setLastImportResult(null)
+    setImportProgress({ current: 0, total: 0, fileName: 'Selecting folder…' })
+    try {
+      const scanResult = await mountLocalFolder((current, total, name) => {
+        setImportProgress({ current, total, fileName: name })
+      })
+      if (!scanResult) return
+      setLastImportResult(scanResult)
+      await refreshLibrary()
+    } catch (err: unknown) {
+      setFolderError(
+        err instanceof Error ? err.message : 'Unable to mount local folder.',
+      )
+    } finally {
+      setImporting(false)
+      setImportProgress(null)
+    }
+  }, [folderBusyId, importing, refreshLibrary])
+
+  const handleRescanFolder = useCallback(
+    async (folderId: string) => {
+      if (importing || folderBusyId) return
+      setFolderBusyId(folderId)
+      setFolderError(null)
+      setLastImportResult(null)
+      setImportProgress({ current: 0, total: 0, fileName: 'Rescanning folder…' })
+      try {
+        const scanResult = await rescanMountedFolder(
+          folderId,
+          (current, total, name) => {
+            setImportProgress({ current, total, fileName: name })
+          },
+        )
+        setLastImportResult(scanResult)
+        await refreshLibrary()
+      } catch (err: unknown) {
+        setFolderError(
+          err instanceof Error ? err.message : 'Failed to rescan folder.',
+        )
+      } finally {
+        setFolderBusyId(null)
+        setImportProgress(null)
+      }
+    },
+    [folderBusyId, importing, refreshLibrary],
+  )
+
+  const handleUnmountFolder = useCallback(
+    async (folderId: string) => {
+      if (folderBusyId) return
+      setFolderBusyId(folderId)
+      setFolderError(null)
+      try {
+        await unmountLocalFolder(folderId)
+        await refreshLibrary()
+      } catch (err: unknown) {
+        setFolderError(
+          err instanceof Error ? err.message : 'Failed to unmount folder.',
+        )
+      } finally {
+        setFolderBusyId(null)
+      }
+    },
+    [folderBusyId, refreshLibrary],
+  )
+
   const handleDeleteBook = useCallback(
     async (book: BookRecord) => {
-      await binaryStorage.delete(book.id)
+      if (book.storageType !== 'folder') {
+        await binaryStorage.delete(book.id)
+      }
       await deleteBookRecords(book.id)
+      if (book.storageType === 'folder' && book.folderId) {
+        const remaining = await listBooksByFolder(book.folderId)
+        await updateMountedFolderCount(book.folderId, remaining.length)
+      }
       await refreshLibrary()
     },
     [refreshLibrary],
@@ -122,19 +230,38 @@ export default function App() {
   }
 
   if (selectedBook) {
-    return <ReaderShell book={selectedBook} onBack={handleBackToLibrary} />
+    return (
+      <Suspense
+        fallback={
+          <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#0b1120] text-slate-300">
+            <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
+            <p className="text-sm">Opening reader…</p>
+          </div>
+        }
+      >
+        <ReaderShell book={selectedBook} onBack={handleBackToLibrary} />
+      </Suspense>
+    )
   }
 
   return (
     <LibraryView
       books={books}
+      mountedFolders={mountedFolders}
+      folderSupported={folderSupported}
+      folderBusyId={folderBusyId}
+      folderError={folderError}
       progressMap={progressMap}
       storageStatus={storageStatus}
       importing={importing}
       importProgress={importProgress}
       lastImportResult={lastImportResult}
       onDismissImportResult={() => setLastImportResult(null)}
+      onDismissFolderError={() => setFolderError(null)}
       onImportFiles={handleImportFiles}
+      onMountFolder={handleMountFolder}
+      onRescanFolder={handleRescanFolder}
+      onUnmountFolder={handleUnmountFolder}
       onOpenBook={setSelectedBook}
       onDeleteBook={handleDeleteBook}
     />

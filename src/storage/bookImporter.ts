@@ -1,5 +1,3 @@
-import { getDocument } from 'pdfjs-dist'
-import { ensurePdfWorker } from '../reader/pdfWorker'
 import {
   computeSha256,
   detectDrm,
@@ -15,10 +13,10 @@ import type {
   FoliateContributor,
   FoliateLanguageMap,
 } from 'foliate-js/view.js'
-import { getBookByHash, saveBook, deleteBookRecords } from './db'
+import { deleteBookRecords, getBookByHash, saveBook } from './db'
 import { binaryStorage } from './opfs'
 
-const EXTENSION_FORMAT_MAP: Record<string, BookFormat> = {
+export const EXTENSION_FORMAT_MAP: Record<string, BookFormat> = {
   '.epub': 'epub',
   '.pdf': 'pdf',
   '.mobi': 'mobi',
@@ -27,7 +25,7 @@ const EXTENSION_FORMAT_MAP: Record<string, BookFormat> = {
   '.cbz': 'cbz',
 }
 
-const FORMAT_MIME_MAP: Record<BookFormat, string> = {
+export const FORMAT_MIME_MAP: Record<BookFormat, string> = {
   epub: 'application/epub+zip',
   pdf: 'application/pdf',
   mobi: 'application/x-mobipocket-ebook',
@@ -38,13 +36,28 @@ const FORMAT_MIME_MAP: Record<BookFormat, string> = {
 
 const MAX_COVER_BYTES = 3 * 1024 * 1024
 
-interface ExtractedMetadata {
+export interface ExtractedMetadata {
   title: string
   author: string
   coverDataUrl: string | null
 }
 
-function getBookFormat(fileName: string): BookFormat | null {
+export type PreparedBookOutcome =
+  | {
+      ok: true
+      format: BookFormat
+      mimeType: string
+      sha256: string
+      safeName: string
+      buffer: ArrayBuffer
+      metadata: ExtractedMetadata
+    }
+  | {
+      ok: false
+      item: ImportItemResult
+    }
+
+export function getBookFormat(fileName: string): BookFormat | null {
   const lower = fileName.toLowerCase()
   for (const [ext, format] of Object.entries(EXTENSION_FORMAT_MAP)) {
     if (lower.endsWith(ext)) {
@@ -114,6 +127,11 @@ async function extractPdfMetadata(
   buffer: ArrayBuffer,
   fileName: string,
 ): Promise<ExtractedMetadata> {
+  // Dynamically load pdfjs-dist only when a PDF is actually imported.
+  const [{ getDocument }, { ensurePdfWorker }] = await Promise.all([
+    import('pdfjs-dist'),
+    import('../reader/pdfWorker'),
+  ])
   ensurePdfWorker()
   const loadingTask = getDocument({
     data: new Uint8Array(buffer.slice(0)),
@@ -194,6 +212,99 @@ async function extractFoliateMetadata(
   }
 }
 
+/**
+ * Validates extension, computes SHA-256 hash, deduplicates against sanctum-db
+ * and in-batch hashes, checks EPUB DRM, and extracts sanitized metadata + cover.
+ */
+export async function validateAndExtractBook(
+  file: File,
+  seenHashes: Set<string>,
+  displayName?: string,
+): Promise<PreparedBookOutcome> {
+  const safeName = sanitizeText(displayName ?? file.name) || 'book'
+  const format = getBookFormat(file.name)
+  if (!format) {
+    return {
+      ok: false,
+      item: {
+        fileName: safeName,
+        status: 'unsupported',
+        message: 'Unsupported file format.',
+      },
+    }
+  }
+
+  if (file.size === 0) {
+    return {
+      ok: false,
+      item: {
+        fileName: safeName,
+        status: 'error',
+        message: 'File is empty.',
+      },
+    }
+  }
+
+  const buffer = await file.arrayBuffer()
+  const sha256 = await computeSha256(buffer)
+
+  if (seenHashes.has(sha256)) {
+    return {
+      ok: false,
+      item: {
+        fileName: safeName,
+        status: 'duplicate',
+        message: 'Duplicate file in import batch.',
+      },
+    }
+  }
+
+  const existing = await getBookByHash(sha256)
+  if (existing) {
+    seenHashes.add(sha256)
+    return {
+      ok: false,
+      item: {
+        fileName: safeName,
+        status: 'duplicate',
+        message: `Already in library as "${existing.title}".`,
+      },
+    }
+  }
+
+  if (format === 'epub') {
+    const hasDrm = await detectDrm(file)
+    if (hasDrm) {
+      return {
+        ok: false,
+        item: {
+          fileName: safeName,
+          status: 'drm',
+          message:
+            'DRM-protected EPUB skipped (encrypted content or rights.xml detected).',
+        },
+      }
+    }
+  }
+
+  const mimeType = FORMAT_MIME_MAP[format]
+  const normalizedFile = new File([buffer], file.name, { type: mimeType })
+  const metadata =
+    format === 'pdf'
+      ? await extractPdfMetadata(buffer, file.name)
+      : await extractFoliateMetadata(normalizedFile, file.name)
+
+  return {
+    ok: true,
+    format,
+    mimeType,
+    sha256,
+    safeName,
+    buffer,
+    metadata,
+  }
+}
+
 export async function importBookFiles(
   fileList: FileList | File[],
   onProgress?: (current: number, total: number, fileName: string) => void,
@@ -212,95 +323,45 @@ export async function importBookFiles(
     const safeName = sanitizeText(file.name) || 'book'
     onProgress?.(i + 1, files.length, safeName)
 
-    const format = getBookFormat(file.name)
-    if (!format) {
-      unsupported.push(safeName)
-      items.push({
-        fileName: safeName,
-        status: 'unsupported',
-        message: 'Unsupported file format.',
-      })
-      continue
-    }
-
     let createdBookId: string | null = null
     try {
-      if (file.size === 0) {
-        throw new Error('File is empty.')
-      }
-
-      const buffer = await file.arrayBuffer()
-      const sha256 = await computeSha256(buffer)
-
-      if (seenHashes.has(sha256)) {
-        duplicates.push(safeName)
-        items.push({
-          fileName: safeName,
-          status: 'duplicate',
-          message: 'Duplicate file in import batch.',
-        })
+      const outcome = await validateAndExtractBook(file, seenHashes)
+      if (!outcome.ok) {
+        items.push(outcome.item)
+        if (outcome.item.status === 'duplicate') duplicates.push(safeName)
+        else if (outcome.item.status === 'drm') drmSkipped.push(safeName)
+        else if (outcome.item.status === 'unsupported') unsupported.push(safeName)
+        else errors.push({ fileName: safeName, message: outcome.item.message })
         continue
       }
-
-      const existing = await getBookByHash(sha256)
-      if (existing) {
-        seenHashes.add(sha256)
-        duplicates.push(safeName)
-        items.push({
-          fileName: safeName,
-          status: 'duplicate',
-          message: `Already in library as "${existing.title}".`,
-        })
-        continue
-      }
-
-      if (format === 'epub') {
-        const hasDrm = await detectDrm(file)
-        if (hasDrm) {
-          drmSkipped.push(safeName)
-          items.push({
-            fileName: safeName,
-            status: 'drm',
-            message:
-              'DRM-protected EPUB skipped (encrypted content or rights.xml detected).',
-          })
-          continue
-        }
-      }
-
-      const mimeType = FORMAT_MIME_MAP[format]
-      const normalizedFile = new File([buffer], file.name, { type: mimeType })
-      const metadata =
-        format === 'pdf'
-          ? await extractPdfMetadata(buffer, file.name)
-          : await extractFoliateMetadata(normalizedFile, file.name)
 
       const bookId = crypto.randomUUID()
       createdBookId = bookId
 
-      const binaryBlob = new Blob([buffer], { type: mimeType })
+      const binaryBlob = new Blob([outcome.buffer], { type: outcome.mimeType })
       await binaryStorage.save(bookId, binaryBlob)
 
       const record: BookRecord = {
         id: bookId,
-        sha256,
-        title: metadata.title,
-        author: metadata.author,
-        format,
+        sha256: outcome.sha256,
+        title: outcome.metadata.title,
+        author: outcome.metadata.author,
+        format: outcome.format,
         fileSize: file.size,
-        fileName: safeName,
-        mimeType,
-        coverDataUrl: metadata.coverDataUrl,
+        fileName: outcome.safeName,
+        mimeType: outcome.mimeType,
+        coverDataUrl: outcome.metadata.coverDataUrl,
         status: 'want_to_read',
         addedAt: Date.now(),
         lastOpenedAt: null,
+        storageType: 'managed',
       }
 
       await saveBook(record)
-      seenHashes.add(sha256)
+      seenHashes.add(outcome.sha256)
       imported.push(record)
       items.push({
-        fileName: safeName,
+        fileName: outcome.safeName,
         status: 'imported',
         message: `Imported "${record.title}".`,
         book: record,

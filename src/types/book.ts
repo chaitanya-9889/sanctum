@@ -2,6 +2,8 @@ export type BookFormat = 'epub' | 'pdf' | 'mobi' | 'azw3' | 'fb2' | 'cbz'
 
 export type BookStatus = 'want_to_read' | 'reading' | 'finished' | 'paused'
 
+export type BookStorageType = 'managed' | 'folder'
+
 export interface BookRecord {
   id: string
   sha256: string
@@ -15,6 +17,18 @@ export interface BookRecord {
   status: BookStatus
   addedAt: number
   lastOpenedAt: number | null
+  storageType?: BookStorageType
+  folderId?: string
+  relativePath?: string
+}
+
+export interface MountedFolderRecord {
+  id: string
+  name: string
+  handle: FileSystemDirectoryHandle
+  mountedAt: number
+  lastScannedAt: number
+  bookCount: number
 }
 
 export interface ReadingProgress {
@@ -64,6 +78,12 @@ export interface ImportResult {
   unsupported: string[]
   errors: Array<{ fileName: string; message: string }>
   items: ImportItemResult[]
+}
+
+export interface FolderScanResult extends ImportResult {
+  folder: MountedFolderRecord
+  added: BookRecord[]
+  removedCount: number
 }
 
 export type StorageBackend = 'opfs' | 'indexeddb'

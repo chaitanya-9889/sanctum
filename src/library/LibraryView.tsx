@@ -1,12 +1,17 @@
 import {
+  AlertTriangle,
   BookOpen,
   CheckCircle2,
   Database,
+  Folder,
+  FolderPlus,
   HardDrive,
   Loader2,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Trash2,
+  Unlink,
   Upload,
   X,
 } from 'lucide-react'
@@ -21,20 +26,30 @@ import {
   SUPPORTED_EXTENSIONS,
   type BookFormat,
   type BookRecord,
+  type FolderScanResult,
   type ImportResult,
+  type MountedFolderRecord,
   type ReadingProgress,
   type StorageStatus,
 } from '../types/book'
 
 interface LibraryViewProps {
   books: BookRecord[]
+  mountedFolders: MountedFolderRecord[]
+  folderSupported: boolean
+  folderBusyId: string | null
+  folderError: string | null
   progressMap: Map<string, ReadingProgress>
   storageStatus: StorageStatus | null
   importing: boolean
   importProgress: { current: number; total: number; fileName: string } | null
   lastImportResult: ImportResult | null
   onDismissImportResult: () => void
+  onDismissFolderError: () => void
   onImportFiles: (files: FileList | File[]) => Promise<void>
+  onMountFolder: () => Promise<void>
+  onRescanFolder: (folderId: string) => Promise<void>
+  onUnmountFolder: (folderId: string) => Promise<void>
   onOpenBook: (book: BookRecord) => void
   onDeleteBook: (book: BookRecord) => Promise<void>
 }
@@ -63,6 +78,12 @@ function formatMegabytes(bytes: number): string {
   return `${mb.toFixed(1)} MB`
 }
 
+function isFolderScanResult(
+  result: ImportResult,
+): result is FolderScanResult {
+  return 'folder' in result && 'removedCount' in result
+}
+
 function ImportNotification({
   result,
   onDismiss,
@@ -81,6 +102,13 @@ function ImportNotification({
     result.unsupported.length > 0 ||
     result.errors.length > 0
 
+  const folderScan = isFolderScanResult(result) ? result : null
+  const primaryMessage = folderScan
+    ? `Scanned "${folderScan.folder.name}": ${folderScan.imported.length} linked${folderScan.removedCount > 0 ? `, ${folderScan.removedCount} pruned` : ''}`
+    : result.imported.length > 0
+      ? `Imported ${result.imported.length} book${result.imported.length === 1 ? '' : 's'}`
+      : 'No new books imported'
+
   return (
     <div
       role="status"
@@ -98,11 +126,7 @@ function ImportNotification({
             ) : (
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
             )}
-            <span className="font-medium">
-              {result.imported.length > 0
-                ? `Imported ${result.imported.length} book${result.imported.length === 1 ? '' : 's'}`
-                : 'No new books imported'}
-            </span>
+            <span className="font-medium">{primaryMessage}</span>
             {result.duplicates.length > 0 && (
               <span className="rounded bg-slate-800/80 px-2 py-0.5 text-xs text-slate-300">
                 {result.duplicates.length} duplicate
@@ -163,13 +187,21 @@ function ImportNotification({
 
 export function LibraryView({
   books,
+  mountedFolders,
+  folderSupported,
+  folderBusyId,
+  folderError,
   progressMap,
   storageStatus,
   importing,
   importProgress,
   lastImportResult,
   onDismissImportResult,
+  onDismissFolderError,
   onImportFiles,
+  onMountFolder,
+  onRescanFolder,
+  onUnmountFolder,
   onOpenBook,
   onDeleteBook,
 }: LibraryViewProps) {
@@ -178,6 +210,7 @@ export function LibraryView({
   const [isDragging, setIsDragging] = useState(false)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [confirmUnmountId, setConfirmUnmountId] = useState<string | null>(null)
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files
@@ -238,7 +271,17 @@ export function LibraryView({
     }
   }
 
+  const handleUnmountClick = async (folder: MountedFolderRecord) => {
+    if (confirmUnmountId !== folder.id) {
+      setConfirmUnmountId(folder.id)
+      return
+    }
+    setConfirmUnmountId(null)
+    await onUnmountFolder(folder.id)
+  }
+
   const backendLabel = storageStatus?.backend === 'opfs' ? 'OPFS' : 'IDB'
+  const anyBusy = importing || folderBusyId !== null
 
   return (
     <div
@@ -312,7 +355,27 @@ export function LibraryView({
 
             <button
               type="button"
-              disabled={importing}
+              disabled={!folderSupported || anyBusy}
+              onClick={() => void onMountFolder()}
+              title={
+                folderSupported
+                  ? 'Mount a local folder in read-only mode without copying books into browser storage'
+                  : 'Local folder mounting requires a Chromium desktop browser with File System Access API support'
+              }
+              aria-label={
+                folderSupported
+                  ? 'Mount Folder'
+                  : 'Mount Folder (unsupported — requires Chromium desktop browser)'
+              }
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <FolderPlus className="h-4 w-4 text-sky-400" />
+              Mount Folder
+            </button>
+
+            <button
+              type="button"
+              disabled={anyBusy}
               onClick={() => fileInputRef.current?.click()}
               className="inline-flex items-center gap-2 rounded-lg bg-sky-500 px-3.5 py-2 text-sm font-medium text-slate-950 transition-colors hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
             >
@@ -328,16 +391,44 @@ export function LibraryView({
       </header>
 
       <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6">
-        {importing && importProgress && (
+        {anyBusy && importProgress && (
           <div
             role="status"
             className="flex items-center gap-3 rounded-xl border border-sky-500/30 bg-sky-950/30 px-4 py-3 text-sm text-sky-100"
           >
             <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sky-400" />
             <span className="truncate">
-              Importing {importProgress.current} of {importProgress.total}:{' '}
-              <strong className="font-medium">{importProgress.fileName}</strong>
+              {importProgress.total > 0 ? (
+                <>
+                  Processing {importProgress.current} of {importProgress.total}:{' '}
+                  <strong className="font-medium">
+                    {importProgress.fileName}
+                  </strong>
+                </>
+              ) : (
+                importProgress.fileName || 'Working…'
+              )}
             </span>
+          </div>
+        )}
+
+        {folderError && (
+          <div
+            role="alert"
+            className="flex items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-100"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+              <span>{folderError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={onDismissFolderError}
+              aria-label="Dismiss folder error"
+              className="rounded-md p-1 text-red-300/80 transition-colors hover:bg-red-900/50 hover:text-red-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         )}
 
@@ -346,6 +437,98 @@ export function LibraryView({
             result={lastImportResult}
             onDismiss={onDismissImportResult}
           />
+        )}
+
+        {mountedFolders.length > 0 && (
+          <section
+            aria-label="Mounted local folders"
+            className="rounded-xl border border-slate-800/90 bg-slate-900/50 p-3.5"
+          >
+            <div className="mb-2.5 flex items-center justify-between gap-2">
+              <h2 className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <Folder className="h-3.5 w-3.5 text-sky-400" />
+                Mounted Folders
+              </h2>
+              <span className="text-[11px] text-slate-500">
+                Zero-copy read-only links — files remain on disk
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-2.5">
+              {mountedFolders.map((folder) => {
+                const isBusy = folderBusyId === folder.id
+                const isConfirmingUnmount = confirmUnmountId === folder.id
+
+                return (
+                  <div
+                    key={folder.id}
+                    className="flex flex-wrap items-center gap-2.5 rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-2 text-xs"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Folder className="h-4 w-4 text-sky-400" />
+                      <span className="font-medium text-slate-100">
+                        {folder.name}
+                      </span>
+                      <span className="rounded bg-slate-800 px-1.5 py-0.5 tabular-nums text-slate-400">
+                        {folder.bookCount}{' '}
+                        {folder.bookCount === 1 ? 'book' : 'books'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 border-l border-slate-800 pl-2.5">
+                      <button
+                        type="button"
+                        disabled={anyBusy}
+                        onClick={() => void onRescanFolder(folder.id)}
+                        title="Rescan folder for new or removed books (also re-authorizes read access)"
+                        className="inline-flex items-center gap-1 rounded px-2 py-1 text-slate-300 transition-colors hover:bg-slate-800 hover:text-sky-300 disabled:opacity-40"
+                      >
+                        {isBusy ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-3 w-3" />
+                        )}
+                        Rescan
+                      </button>
+
+                      {isConfirmingUnmount ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setConfirmUnmountId(null)}
+                            className="rounded px-2 py-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={anyBusy}
+                            onClick={() => void handleUnmountClick(folder)}
+                            title="Removes library entries only — your files on disk are never modified"
+                            className="inline-flex items-center gap-1 rounded bg-red-500/20 px-2 py-1 font-medium text-red-300 transition-colors hover:bg-red-500/30 disabled:opacity-40"
+                          >
+                            <Unlink className="h-3 w-3" />
+                            Confirm
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={anyBusy}
+                          onClick={() => void handleUnmountClick(folder)}
+                          title="Unmount folder (removes links from Sanctum only; keeps files on disk)"
+                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-slate-500 transition-colors hover:bg-red-500/15 hover:text-red-300 disabled:opacity-40"
+                        >
+                          <Unlink className="h-3 w-3" />
+                          Unmount
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </section>
         )}
 
         {books.length === 0 ? (
@@ -362,9 +545,9 @@ export function LibraryView({
                 Your local vault is empty
               </h2>
               <p className="mt-2 max-w-md text-sm text-slate-400">
-                Drop e-books anywhere on this page or click to import. Files are
-                checked for DRM, deduplicated with SHA-256, and stored privately
-                in your browser.
+                Drop e-books anywhere on this page, import files, or mount a
+                local folder directly. Files are checked for DRM, deduplicated
+                with SHA-256, and never leave your browser.
               </p>
               <div className="mt-5 flex flex-wrap justify-center gap-1.5">
                 {SUPPORTED_EXTENSIONS.map((ext) => (
@@ -398,6 +581,7 @@ export function LibraryView({
                 const percent = Math.round(
                   Math.min(1, Math.max(0, progress?.fraction ?? 0)) * 100,
                 )
+                const isLinked = book.storageType === 'folder'
                 const isConfirming = confirmDeleteId === book.id
                 const isDeleting = deletingId === book.id
 
@@ -446,6 +630,16 @@ export function LibraryView({
                         >
                           {book.format}
                         </span>
+
+                        {isLinked && (
+                          <span
+                            title={`Zero-copy link from mounted folder${book.relativePath ? `: ${book.relativePath}` : ''}`}
+                            className="absolute right-2 top-2 inline-flex items-center gap-1 rounded border border-slate-500/40 bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-medium text-sky-200 backdrop-blur"
+                          >
+                            <Folder className="h-2.5 w-2.5 text-sky-400" />
+                            Linked
+                          </span>
+                        )}
                       </div>
 
                       <div className="flex flex-1 flex-col justify-between gap-2 p-3">
@@ -487,25 +681,50 @@ export function LibraryView({
                             type="button"
                             disabled={isDeleting}
                             onClick={() => void handleDeleteClick(book)}
+                            title={
+                              isLinked
+                                ? 'Removes library entry only — keeps file on disk'
+                                : 'Deletes stored copy and reading progress'
+                            }
                             className="inline-flex items-center gap-1 rounded bg-red-500/20 px-2 py-1 text-[11px] font-medium text-red-300 transition-colors hover:bg-red-500/30 disabled:opacity-50"
                           >
                             {isDeleting ? (
                               <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : isLinked ? (
+                              <Unlink className="h-3 w-3" />
                             ) : (
                               <Trash2 className="h-3 w-3" />
                             )}
-                            Confirm
+                            {isLinked ? 'Remove link' : 'Confirm'}
                           </button>
                         </div>
                       ) : (
                         <button
                           type="button"
                           onClick={() => void handleDeleteClick(book)}
-                          aria-label={`Delete ${book.title}`}
+                          aria-label={
+                            isLinked
+                              ? `Remove ${book.title} from library (keeps file on disk)`
+                              : `Delete ${book.title}`
+                          }
+                          title={
+                            isLinked
+                              ? 'Removes only the library entry; file remains on disk'
+                              : 'Delete book copy and progress'
+                          }
                           className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] text-slate-500 transition-colors hover:bg-red-500/15 hover:text-red-300"
                         >
-                          <Trash2 className="h-3 w-3" />
-                          Delete
+                          {isLinked ? (
+                            <>
+                              <Unlink className="h-3 w-3" />
+                              Unlink
+                            </>
+                          ) : (
+                            <>
+                              <Trash2 className="h-3 w-3" />
+                              Delete
+                            </>
+                          )}
                         </button>
                       )}
                     </div>

@@ -1,6 +1,14 @@
-import { AlertTriangle, ArrowLeft, Loader2 } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowLeft,
+  FolderKey,
+  FolderX,
+  Loader2,
+} from 'lucide-react'
 import {
   Component,
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useState,
@@ -8,10 +16,20 @@ import {
   type ReactNode,
 } from 'react'
 import { getProgress, updateBookLastOpened } from '../storage/db'
+import {
+  FolderFileMissingError,
+  FolderPermissionError,
+  readMountedBookFile,
+} from '../storage/folderMount'
 import { binaryStorage } from '../storage/opfs'
 import type { BookRecord, ReadingProgress } from '../types/book'
-import { EpubReader } from './EpubReader'
-import { PdfReader } from './PdfReader'
+
+const EpubReader = lazy(() =>
+  import('./EpubReader').then((module) => ({ default: module.EpubReader })),
+)
+const PdfReader = lazy(() =>
+  import('./PdfReader').then((module) => ({ default: module.PdfReader })),
+)
 
 interface ErrorBoundaryProps {
   children: ReactNode
@@ -66,6 +84,15 @@ class ReaderErrorBoundary extends Component<
   }
 }
 
+function ReaderChunkFallback({ label }: { label: string }) {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 bg-[#0b1120] text-slate-300">
+      <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
+      <p className="text-sm">{label}</p>
+    </div>
+  )
+}
+
 interface ReaderShellProps {
   book: BookRecord
   onBack: () => void
@@ -80,6 +107,30 @@ export function ReaderShell({ book, onBack }: ReaderShellProps) {
   const [progressLabel, setProgressLabel] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [permissionFolderName, setPermissionFolderName] = useState<
+    string | null
+  >(null)
+  const [fileMissing, setFileMissing] = useState(false)
+  const [grantingAccess, setGrantingAccess] = useState(false)
+
+  const applyLoadedBook = useCallback(
+    (storedBlob: Blob, progress: ReadingProgress | undefined) => {
+      void updateBookLastOpened(book.id).catch(() => undefined)
+      setBlob(storedBlob)
+      setInitialProgress(progress)
+      setProgressFraction(progress?.fraction ?? 0)
+      setProgressLabel(
+        progress?.page && progress?.totalPages
+          ? `Page ${progress.page} / ${progress.totalPages}`
+          : '',
+      )
+      setPermissionFolderName(null)
+      setFileMissing(false)
+      setError(null)
+      setLoading(false)
+    },
+    [book.id],
+  )
 
   useEffect(() => {
     let cancelled = false
@@ -87,9 +138,12 @@ export function ReaderShell({ book, onBack }: ReaderShellProps) {
     const loadBook = async () => {
       setLoading(true)
       setError(null)
+      setPermissionFolderName(null)
+      setFileMissing(false)
       try {
+        const isLinked = book.storageType === 'folder'
         const [storedBlob, progress] = await Promise.all([
-          binaryStorage.read(book.id),
+          isLinked ? readMountedBookFile(book) : binaryStorage.read(book.id),
           getProgress(book.id),
         ])
         if (cancelled) return
@@ -102,25 +156,27 @@ export function ReaderShell({ book, onBack }: ReaderShellProps) {
           return
         }
 
-        void updateBookLastOpened(book.id).catch(() => undefined)
-        setBlob(storedBlob)
-        setInitialProgress(progress)
-        setProgressFraction(progress?.fraction ?? 0)
-        setProgressLabel(
-          progress?.page && progress?.totalPages
-            ? `Page ${progress.page} / ${progress.totalPages}`
-            : '',
+        applyLoadedBook(storedBlob, progress)
+      } catch (err: unknown) {
+        if (cancelled) return
+        if (err instanceof FolderPermissionError) {
+          setPermissionFolderName(err.folderName)
+          setError(err.message)
+          setLoading(false)
+          return
+        }
+        if (err instanceof FolderFileMissingError) {
+          setFileMissing(true)
+          setError(err.message)
+          setLoading(false)
+          return
+        }
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Failed to load book from local storage.',
         )
         setLoading(false)
-      } catch (err: unknown) {
-        if (!cancelled) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : 'Failed to load book from local storage.',
-          )
-          setLoading(false)
-        }
       }
     }
 
@@ -128,7 +184,38 @@ export function ReaderShell({ book, onBack }: ReaderShellProps) {
     return () => {
       cancelled = true
     }
-  }, [book.id])
+  }, [applyLoadedBook, book])
+
+  const handleGrantFolderAccess = useCallback(async () => {
+    setGrantingAccess(true)
+    setError(null)
+    try {
+      const [file, progress] = await Promise.all([
+        readMountedBookFile(book, { requestPermission: true }),
+        getProgress(book.id),
+      ])
+      applyLoadedBook(file, progress)
+    } catch (err: unknown) {
+      if (err instanceof FolderPermissionError) {
+        setPermissionFolderName(err.folderName)
+        setError(
+          `Permission was not granted for "${err.folderName}". Allow read access to open this book.`,
+        )
+      } else if (err instanceof FolderFileMissingError) {
+        setPermissionFolderName(null)
+        setFileMissing(true)
+        setError(err.message)
+      } else {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to read file from the mounted folder.',
+        )
+      }
+    } finally {
+      setGrantingAccess(false)
+    }
+  }, [applyLoadedBook, book])
 
   const handleProgressChange = useCallback(
     (fraction: number, label: string) => {
@@ -138,9 +225,7 @@ export function ReaderShell({ book, onBack }: ReaderShellProps) {
     [],
   )
 
-  const percent = Math.round(
-    Math.min(1, Math.max(0, progressFraction)) * 100,
-  )
+  const percent = Math.round(Math.min(1, Math.max(0, progressFraction)) * 100)
 
   return (
     <div className="flex h-full w-full flex-col bg-[#0b1120] text-slate-100">
@@ -184,20 +269,70 @@ export function ReaderShell({ book, onBack }: ReaderShellProps) {
       <main className="relative flex-1 overflow-hidden">
         <ReaderErrorBoundary onBack={onBack}>
           {loading ? (
-            <div className="flex h-full flex-col items-center justify-center gap-3 text-slate-300">
-              <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
-              <p className="text-sm">Preparing reader…</p>
+            <ReaderChunkFallback label="Preparing reader…" />
+          ) : permissionFolderName ? (
+            <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+              <div className="max-w-md rounded-xl border border-sky-500/30 bg-slate-900 p-6">
+                <FolderKey className="mx-auto h-8 w-8 text-sky-400" />
+                <h2 className="mt-3 text-base font-semibold text-slate-100">
+                  Folder access required
+                </h2>
+                <p className="mt-2 text-sm text-slate-400">
+                  This linked book is read directly from{' '}
+                  <strong className="font-medium text-slate-200">
+                    {permissionFolderName}
+                  </strong>{' '}
+                  without copying it into browser storage. Grant read access to
+                  continue reading.
+                </p>
+                {error && (
+                  <p className="mt-2 text-xs text-amber-300">{error}</p>
+                )}
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={grantingAccess}
+                    onClick={() => void handleGrantFolderAccess()}
+                    className="inline-flex items-center gap-2 rounded-lg bg-sky-500 px-4 py-2 text-sm font-medium text-slate-950 transition-colors hover:bg-sky-400 disabled:opacity-60"
+                  >
+                    {grantingAccess ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <FolderKey className="h-4 w-4" />
+                    )}
+                    Grant Read Access to Folder
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onBack}
+                    className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-800"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    Library
+                  </button>
+                </div>
+              </div>
             </div>
           ) : error || !blob ? (
             <div className="flex h-full flex-col items-center justify-center p-6 text-center">
               <div className="max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6">
-                <AlertTriangle className="mx-auto h-8 w-8 text-amber-400" />
+                {fileMissing ? (
+                  <FolderX className="mx-auto h-8 w-8 text-amber-400" />
+                ) : (
+                  <AlertTriangle className="mx-auto h-8 w-8 text-amber-400" />
+                )}
                 <h2 className="mt-3 text-base font-semibold text-slate-100">
-                  Unable to open book
+                  {fileMissing ? 'Linked file not found' : 'Unable to open book'}
                 </h2>
                 <p className="mt-2 text-sm text-slate-400">
                   {error ?? 'Missing book data.'}
                 </p>
+                {fileMissing && (
+                  <p className="mt-2 text-xs text-slate-500">
+                    Return to the library and click Rescan on the mounted folder
+                    to update your library index.
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={onBack}
@@ -208,20 +343,24 @@ export function ReaderShell({ book, onBack }: ReaderShellProps) {
                 </button>
               </div>
             </div>
-          ) : book.format === 'pdf' ? (
-            <PdfReader
-              book={book}
-              blob={blob}
-              initialProgress={initialProgress}
-              onProgressChange={handleProgressChange}
-            />
           ) : (
-            <EpubReader
-              book={book}
-              blob={blob}
-              initialProgress={initialProgress}
-              onProgressChange={handleProgressChange}
-            />
+            <Suspense fallback={<ReaderChunkFallback label="Loading viewer…" />}>
+              {book.format === 'pdf' ? (
+                <PdfReader
+                  book={book}
+                  blob={blob}
+                  initialProgress={initialProgress}
+                  onProgressChange={handleProgressChange}
+                />
+              ) : (
+                <EpubReader
+                  book={book}
+                  blob={blob}
+                  initialProgress={initialProgress}
+                  onProgressChange={handleProgressChange}
+                />
+              )}
+            </Suspense>
           )}
         </ReaderErrorBoundary>
       </main>

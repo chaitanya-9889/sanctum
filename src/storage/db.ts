@@ -3,12 +3,13 @@ import type {
   AnnotationRecord,
   BookBlobRecord,
   BookRecord,
+  MountedFolderRecord,
   ReadingProgress,
   SettingRecord,
 } from '../types/book'
 
 export const DB_NAME = 'sanctum-db'
-export const DB_VERSION = 1
+export const DB_VERSION = 2
 
 export interface SanctumDbSchema extends DBSchema {
   books: {
@@ -37,6 +38,10 @@ export interface SanctumDbSchema extends DBSchema {
     key: string
     value: BookBlobRecord
   }
+  mountedFolders: {
+    key: string
+    value: MountedFolderRecord
+  }
 }
 
 let dbPromise: Promise<IDBPDatabase<SanctumDbSchema>> | null = null
@@ -44,25 +49,34 @@ let dbPromise: Promise<IDBPDatabase<SanctumDbSchema>> | null = null
 export function getDb(): Promise<IDBPDatabase<SanctumDbSchema>> {
   if (!dbPromise) {
     dbPromise = openDB<SanctumDbSchema>(DB_NAME, DB_VERSION, {
-      upgrade(db) {
-        if (!db.objectStoreNames.contains('books')) {
-          const booksStore = db.createObjectStore('books', { keyPath: 'id' })
-          booksStore.createIndex('by-hash', 'sha256', { unique: true })
+      upgrade(db, oldVersion) {
+        if (oldVersion < 1) {
+          if (!db.objectStoreNames.contains('books')) {
+            const booksStore = db.createObjectStore('books', { keyPath: 'id' })
+            booksStore.createIndex('by-hash', 'sha256', { unique: true })
+          }
+          if (!db.objectStoreNames.contains('progress')) {
+            db.createObjectStore('progress', { keyPath: 'bookId' })
+          }
+          if (!db.objectStoreNames.contains('annotations')) {
+            const annotationsStore = db.createObjectStore('annotations', {
+              keyPath: 'id',
+            })
+            annotationsStore.createIndex('by-bookId', 'bookId', {
+              unique: false,
+            })
+          }
+          if (!db.objectStoreNames.contains('settings')) {
+            db.createObjectStore('settings', { keyPath: 'key' })
+          }
+          if (!db.objectStoreNames.contains('bookBlobs')) {
+            db.createObjectStore('bookBlobs', { keyPath: 'bookId' })
+          }
         }
-        if (!db.objectStoreNames.contains('progress')) {
-          db.createObjectStore('progress', { keyPath: 'bookId' })
-        }
-        if (!db.objectStoreNames.contains('annotations')) {
-          const annotationsStore = db.createObjectStore('annotations', {
-            keyPath: 'id',
-          })
-          annotationsStore.createIndex('by-bookId', 'bookId', { unique: false })
-        }
-        if (!db.objectStoreNames.contains('settings')) {
-          db.createObjectStore('settings', { keyPath: 'key' })
-        }
-        if (!db.objectStoreNames.contains('bookBlobs')) {
-          db.createObjectStore('bookBlobs', { keyPath: 'bookId' })
+        if (oldVersion < 2) {
+          if (!db.objectStoreNames.contains('mountedFolders')) {
+            db.createObjectStore('mountedFolders', { keyPath: 'id' })
+          }
         }
       },
     }).catch((err: unknown) => {
@@ -78,6 +92,16 @@ export async function listBooks(): Promise<BookRecord[]> {
   const books = await db.getAll('books')
   return books.sort(
     (a, b) => (b.lastOpenedAt ?? b.addedAt) - (a.lastOpenedAt ?? a.addedAt),
+  )
+}
+
+export async function listBooksByFolder(
+  folderId: string,
+): Promise<BookRecord[]> {
+  const db = await getDb()
+  const all = await db.getAll('books')
+  return all.filter(
+    (book) => book.storageType === 'folder' && book.folderId === folderId,
   )
 }
 
@@ -123,6 +147,74 @@ export async function deleteBookRecords(bookId: string): Promise<void> {
   }
 
   await tx.done
+}
+
+export async function listMountedFolders(): Promise<MountedFolderRecord[]> {
+  const db = await getDb()
+  const folders = await db.getAll('mountedFolders')
+  return folders.sort((a, b) => a.mountedAt - b.mountedAt)
+}
+
+export async function getMountedFolder(
+  folderId: string,
+): Promise<MountedFolderRecord | undefined> {
+  const db = await getDb()
+  return db.get('mountedFolders', folderId)
+}
+
+export async function saveMountedFolder(
+  folder: MountedFolderRecord,
+): Promise<void> {
+  const db = await getDb()
+  await db.put('mountedFolders', folder)
+}
+
+export async function updateMountedFolderCount(
+  folderId: string,
+  bookCount: number,
+  lastScannedAt?: number,
+): Promise<void> {
+  const db = await getDb()
+  const existing = await db.get('mountedFolders', folderId)
+  if (!existing) return
+  await db.put('mountedFolders', {
+    ...existing,
+    bookCount,
+    lastScannedAt: lastScannedAt ?? existing.lastScannedAt,
+  })
+}
+
+export async function deleteMountedFolderRecords(
+  folderId: string,
+): Promise<number> {
+  const db = await getDb()
+  const tx = db.transaction(
+    ['mountedFolders', 'books', 'progress', 'annotations', 'bookBlobs'],
+    'readwrite',
+  )
+
+  const booksStore = tx.objectStore('books')
+  const allBooks = await booksStore.getAll()
+  const linkedBooks = allBooks.filter(
+    (book) => book.storageType === 'folder' && book.folderId === folderId,
+  )
+
+  const annotationsIndex = tx.objectStore('annotations').index('by-bookId')
+  for (const book of linkedBooks) {
+    await booksStore.delete(book.id)
+    await tx.objectStore('progress').delete(book.id)
+    await tx.objectStore('bookBlobs').delete(book.id)
+
+    let cursor = await annotationsIndex.openCursor(book.id)
+    while (cursor) {
+      await cursor.delete()
+      cursor = await cursor.continue()
+    }
+  }
+
+  await tx.objectStore('mountedFolders').delete(folderId)
+  await tx.done
+  return linkedBooks.length
 }
 
 export async function getProgress(
