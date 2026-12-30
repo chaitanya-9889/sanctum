@@ -1,111 +1,88 @@
+@import "tailwindcss";
+
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  color-scheme: dark;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  --sanctum-bg: #0b1120;
+  --sanctum-surface: #111827;
+  --sanctum-surface-elevated: #1e293b;
+  --sanctum-border: #263244;
+  --sanctum-border-subtle: #1e293b;
+  --sanctum-text: #f1f5f9;
+  --sanctum-text-muted: #94a3b8;
+  --sanctum-text-dim: #64748b;
+  --sanctum-accent: #38bdf8;
+  --sanctum-accent-strong: #0ea5e9;
+  --sanctum-accent-soft: rgba(56, 189, 248, 0.14);
+  --sanctum-danger: #f87171;
+  --sanctum-success: #34d399;
+  --sanctum-warning: #fbbf24;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  /* Reader surface/text theming variables */
+  --reader-bg: #0f172a;
+  --reader-surface: #111827;
+  --reader-page-bg: #131c2e;
+  --reader-text: #e2e8f0;
+  --reader-text-muted: #94a3b8;
+  --reader-border: #263244;
+  --reader-link: #7dd3fc;
 
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto,
+    'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    'Liberation Mono', monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
+:root[data-reader-theme='sepia'] {
+  --reader-bg: #ede6d6;
+  --reader-surface: #f5efe2;
+  --reader-page-bg: #faf5e8;
+  --reader-text: #2c241b;
+  --reader-text-muted: #6b5d4d;
+  --reader-border: #d8ccb6;
+  --reader-link: #1d4ed8;
 }
 
+:root[data-reader-theme='light'] {
+  --reader-bg: #f1f5f9;
+  --reader-surface: #ffffff;
+  --reader-page-bg: #ffffff;
+  --reader-text: #0f172a;
+  --reader-text-muted: #475569;
+  --reader-border: #e2e8f0;
+  --reader-link: #0369a1;
+}
+
+html,
+body,
 #root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+  height: 100%;
+  margin: 0;
+  padding: 0;
 }
 
 body {
-  margin: 0;
+  font-family: var(--font-sans);
+  background-color: var(--sanctum-bg);
+  color: var(--sanctum-text);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+foliate-view {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
+foliate-view::part(filter) {
+  background-color: transparent;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
-}
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+foliate-view::part(head),
+foliate-view::part(foot) {
+  color: var(--reader-text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
 }
