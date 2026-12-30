@@ -17,9 +17,68 @@ export interface BookRecord {
   status: BookStatus
   addedAt: number
   lastOpenedAt: number | null
+  finishedAt?: number
   storageType?: BookStorageType
   folderId?: string
   relativePath?: string
+  shelves?: string[]
+  tags?: string[]
+  seriesName?: string
+  seriesIndex?: number
+  description?: string
+  estimatedMinutes?: number
+}
+
+export interface BookMetadataPatch {
+  title?: string
+  author?: string
+  status?: BookStatus
+  seriesName?: string
+  seriesIndex?: number
+  shelves?: string[]
+  tags?: string[]
+  description?: string
+  estimatedMinutes?: number
+  coverDataUrl?: string | null
+  finishedAt?: number | undefined
+}
+
+export interface ShelfRecord {
+  id: string
+  name: string
+  createdAt: number
+}
+
+export type ReaderTheme = 'dark' | 'sepia' | 'light' | 'midnight'
+export type ReaderFontFamily = 'serif' | 'literary' | 'sans' | 'mono'
+export type ReaderTextAlign = 'left' | 'justify'
+export type ReaderFlow = 'paginated' | 'scrolled'
+export type PdfTheme = 'original' | 'sepia' | 'dark'
+
+export interface ReaderPreferences {
+  theme: ReaderTheme
+  fontFamily: ReaderFontFamily
+  fontSize: number
+  lineHeight: number
+  maxWidth: number
+  textAlign: ReaderTextAlign
+  hyphenate: boolean
+  flow: ReaderFlow
+  visualSafeDark: boolean
+  pdfTheme: PdfTheme
+}
+
+export const DEFAULT_READER_PREFERENCES: ReaderPreferences = {
+  theme: 'dark',
+  fontFamily: 'literary',
+  fontSize: 105,
+  lineHeight: 1.65,
+  maxWidth: 740,
+  textAlign: 'left',
+  hyphenate: true,
+  flow: 'paginated',
+  visualSafeDark: true,
+  pdfTheme: 'original',
 }
 
 export interface MountedFolderRecord {

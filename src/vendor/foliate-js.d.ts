@@ -87,6 +87,7 @@ declare module 'foliate-js/view.js' {
   export interface FoliateRenderer extends HTMLElement {
     setStyles?: (styles: string | [string, string]) => void
     setAttribute: (name: string, value: string) => void
+    getContents?: () => Array<{ index?: number; doc?: Document }>
     destroy?: () => void
   }
 

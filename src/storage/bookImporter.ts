@@ -40,6 +40,58 @@ export interface ExtractedMetadata {
   title: string
   author: string
   coverDataUrl: string | null
+  estimatedMinutes: number
+}
+
+const MIN_ESTIMATED_MINUTES = 5
+const MAX_ESTIMATED_MINUTES = 3000
+
+/**
+ * Pure heuristic estimating reading minutes for existing or imported books.
+ * Technical PDFs average ~2.2 min/page; reflowable books scale by format-adjusted size.
+ */
+export function estimateReadingMinutes(
+  book: Pick<BookRecord, 'format' | 'fileSize' | 'estimatedMinutes'>,
+  pageCount?: number,
+): number {
+  if (
+    typeof book.estimatedMinutes === 'number' &&
+    Number.isFinite(book.estimatedMinutes) &&
+    book.estimatedMinutes > 0
+  ) {
+    return Math.round(
+      Math.min(MAX_ESTIMATED_MINUTES, Math.max(MIN_ESTIMATED_MINUTES, book.estimatedMinutes)),
+    )
+  }
+
+  let raw = 0
+  if (book.format === 'pdf' && typeof pageCount === 'number' && pageCount > 0) {
+    raw = pageCount * 2.2
+  } else {
+    const kb = Math.max(1, book.fileSize / 1024)
+    switch (book.format) {
+      case 'pdf':
+        raw = kb / 28
+        break
+      case 'cbz':
+        raw = kb / 600
+        break
+      case 'epub':
+        raw = kb / 10
+        break
+      case 'mobi':
+      case 'azw3':
+        raw = kb / 12
+        break
+      case 'fb2':
+        raw = kb / 8
+        break
+    }
+  }
+
+  return Math.round(
+    Math.min(MAX_ESTIMATED_MINUTES, Math.max(MIN_ESTIMATED_MINUTES, raw)),
+  )
 }
 
 export type PreparedBookOutcome =
@@ -179,7 +231,11 @@ async function extractPdfMetadata(
 
     const title = sanitizeText(rawTitle) || fallbackTitleFromFileName(fileName)
     const author = sanitizeText(rawAuthor) || 'Unknown Author'
-    return { title, author, coverDataUrl }
+    const estimatedMinutes = estimateReadingMinutes(
+      { format: 'pdf', fileSize: buffer.byteLength },
+      pdf.numPages,
+    )
+    return { title, author, coverDataUrl, estimatedMinutes }
   } finally {
     await loadingTask.destroy().catch(() => undefined)
   }
@@ -188,6 +244,7 @@ async function extractPdfMetadata(
 async function extractFoliateMetadata(
   file: File,
   fileName: string,
+  format: BookFormat,
 ): Promise<ExtractedMetadata> {
   const { makeBook } = await import('foliate-js/view.js')
   const book = await makeBook(file)
@@ -206,7 +263,27 @@ async function extractFoliateMetadata(
       coverDataUrl = null
     }
 
-    return { title, author, coverDataUrl }
+    const totalSectionBytes =
+      book.sections?.reduce(
+        (sum, section) =>
+          section.linear !== 'no' && (section.size ?? 0) > 0
+            ? sum + (section.size ?? 0)
+            : sum,
+        0,
+      ) ?? 0
+
+    // Average ~1,400 bytes of markup per ~200 words (~235 wpm reading pace for technical prose).
+    const estimatedMinutes =
+      totalSectionBytes > 0
+        ? Math.round(
+            Math.min(
+              MAX_ESTIMATED_MINUTES,
+              Math.max(MIN_ESTIMATED_MINUTES, totalSectionBytes / 1600),
+            ),
+          )
+        : estimateReadingMinutes({ format, fileSize: file.size })
+
+    return { title, author, coverDataUrl, estimatedMinutes }
   } finally {
     book.destroy?.()
   }
@@ -292,7 +369,7 @@ export async function validateAndExtractBook(
   const metadata =
     format === 'pdf'
       ? await extractPdfMetadata(buffer, file.name)
-      : await extractFoliateMetadata(normalizedFile, file.name)
+      : await extractFoliateMetadata(normalizedFile, file.name, format)
 
   return {
     ok: true,
@@ -355,6 +432,7 @@ export async function importBookFiles(
         addedAt: Date.now(),
         lastOpenedAt: null,
         storageType: 'managed',
+        estimatedMinutes: outcome.metadata.estimatedMinutes,
       }
 
       await saveBook(record)

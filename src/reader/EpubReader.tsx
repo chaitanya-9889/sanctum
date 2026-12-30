@@ -11,7 +11,12 @@ import {
   sanitizeText,
 } from '../security/sanitizer'
 import { saveProgress } from '../storage/db'
-import type { BookRecord, ReadingProgress, TocItem } from '../types/book'
+import type {
+  BookRecord,
+  ReaderPreferences,
+  ReadingProgress,
+  TocItem,
+} from '../types/book'
 import type {
   FoliateLoadDetail,
   FoliateRelocateDetail,
@@ -20,43 +25,12 @@ import type {
   FoliateTransformLoadDetail,
   FoliateViewElement,
 } from 'foliate-js/view.js'
-
-const READER_STYLES = `
-  @namespace epub "http://www.idpf.org/2007/ops";
-  html, body {
-    color-scheme: dark;
-    background-color: #131c2e !important;
-    color: #e2e8f0 !important;
-  }
-  body {
-    font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    line-height: 1.65;
-  }
-  a:link, a:visited {
-    color: #7dd3fc !important;
-  }
-  pre, code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    background-color: #0f172a !important;
-    color: #e2e8f0 !important;
-  }
-  pre {
-    white-space: pre-wrap !important;
-    padding: 0.75rem;
-    border-radius: 0.5rem;
-    border: 1px solid #263244;
-  }
-  img, svg {
-    max-width: 100%;
-    height: auto;
-  }
-  aside[epub|type~="endnote"],
-  aside[epub|type~="footnote"],
-  aside[epub|type~="note"],
-  aside[epub|type~="rearnote"] {
-    display: none;
-  }
-`
+import {
+  buildReaderCss,
+  isDarkReaderTheme,
+  READER_THEME_PALETTES,
+} from './readerStyles'
+import { applyVisualSafeDarkMode } from './visualSafeDark'
 
 const MARKUP_MIME_TYPES = new Set([
   'application/xhtml+xml',
@@ -104,8 +78,15 @@ function isTypingTarget(target: EventTarget | null): boolean {
 interface EpubReaderProps {
   book: BookRecord
   blob: Blob
+  preferences: ReaderPreferences
   initialProgress?: ReadingProgress
   onProgressChange: (fraction: number, label: string) => void
+}
+
+interface AttachedDocEntry {
+  doc: Document
+  handler: (event: KeyboardEvent) => void
+  cleanupVisuals: () => void
 }
 
 function TocList({
@@ -161,15 +142,20 @@ function TocList({
 export function EpubReader({
   book,
   blob,
+  preferences,
   initialProgress,
   onProgressChange,
 }: EpubReaderProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const viewRef = useRef<FoliateViewElement | null>(null)
+  const docEntriesRef = useRef<AttachedDocEntry[]>([])
   const pendingProgressRef = useRef<ReadingProgress | null>(null)
   const saveTimerRef = useRef<number | null>(null)
   const onProgressChangeRef = useRef(onProgressChange)
   const initialCfiRef = useRef(initialProgress?.cfi)
+  const lastCfiRef = useRef<string | undefined>(initialProgress?.cfi)
+  const preferencesRef = useRef(preferences)
+  const prevFlowRef = useRef(preferences.flow)
 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -182,6 +168,23 @@ export function EpubReader({
   useEffect(() => {
     onProgressChangeRef.current = onProgressChange
   }, [onProgressChange])
+
+  useEffect(() => {
+    preferencesRef.current = preferences
+  }, [preferences])
+
+  const pruneDetachedDocs = useCallback(() => {
+    const kept: AttachedDocEntry[] = []
+    for (const entry of docEntriesRef.current) {
+      if (!entry.doc.defaultView || !entry.doc.isConnected) {
+        entry.doc.removeEventListener('keydown', entry.handler)
+        entry.cleanupVisuals()
+      } else {
+        kept.push(entry)
+      }
+    }
+    docEntriesRef.current = kept
+  }, [])
 
   const flushPendingProgress = useCallback(() => {
     if (saveTimerRef.current !== null) {
@@ -229,16 +232,13 @@ export function EpubReader({
     })
   }, [])
 
+  // Mount foliate-view once per book/blob
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
 
     let cancelled = false
     let mountedView: FoliateViewElement | null = null
-    const docListeners: Array<{
-      doc: Document
-      handler: (event: KeyboardEvent) => void
-    }> = []
 
     const handleKeydown = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) return
@@ -256,6 +256,9 @@ export function EpubReader({
     const handleRelocate = (event: Event) => {
       const detail = (event as CustomEvent<FoliateRelocateDetail>).detail
       if (!detail) return
+      if (detail.cfi) {
+        lastCfiRef.current = detail.cfi
+      }
       const nextFraction = Math.min(1, Math.max(0, detail.fraction ?? 0))
       const label = detail.pageItem?.label
         ? `Page ${sanitizeText(detail.pageItem.label)}`
@@ -282,9 +285,21 @@ export function EpubReader({
     const handleSectionLoad = (event: Event) => {
       const detail = (event as CustomEvent<FoliateLoadDetail>).detail
       if (!detail?.doc) return
+      pruneDetachedDocs()
       stripResidualScripts(detail.doc)
+      const currentPrefs = preferencesRef.current
+      const enableVisualSafe =
+        isDarkReaderTheme(currentPrefs.theme) && currentPrefs.visualSafeDark
+      const cleanupVisuals = applyVisualSafeDarkMode(
+        detail.doc,
+        enableVisualSafe,
+      )
       detail.doc.addEventListener('keydown', handleKeydown)
-      docListeners.push({ doc: detail.doc, handler: handleKeydown })
+      docEntriesRef.current.push({
+        doc: detail.doc,
+        handler: handleKeydown,
+        cleanupVisuals,
+      })
     }
 
     const handleTransformLoad = (event: Event) => {
@@ -351,10 +366,12 @@ export function EpubReader({
         view.addEventListener('load', handleSectionLoad)
         view.addEventListener('relocate', handleRelocate)
 
-        view.renderer?.setAttribute('flow', 'paginated')
+        const initialPrefs = preferencesRef.current
+        prevFlowRef.current = initialPrefs.flow
+        view.renderer?.setAttribute('flow', initialPrefs.flow)
         view.renderer?.setAttribute('gap', '5%')
-        view.renderer?.setAttribute('max-inline-size', '720px')
-        view.renderer?.setStyles?.(READER_STYLES)
+        view.renderer?.setAttribute('max-inline-size', `${initialPrefs.maxWidth}px`)
+        view.renderer?.setStyles?.(buildReaderCss(initialPrefs))
 
         setToc(normalizeToc(view.book?.toc))
 
@@ -392,9 +409,11 @@ export function EpubReader({
       window.removeEventListener('keydown', handleKeydown)
       flushPendingProgress()
 
-      for (const { doc, handler } of docListeners) {
-        doc.removeEventListener('keydown', handler)
+      for (const entry of docEntriesRef.current) {
+        entry.doc.removeEventListener('keydown', entry.handler)
+        entry.cleanupVisuals()
       }
+      docEntriesRef.current = []
 
       if (mountedView) {
         const target = mountedView.book?.transformTarget
@@ -425,11 +444,54 @@ export function EpubReader({
     book.id,
     book.mimeType,
     flushPendingProgress,
+    pruneDetachedDocs,
     scheduleProgressSave,
   ])
 
+  // Apply ReaderPreferences reactively without tearing down the book
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view || loading || error) return
+    const renderer = view.renderer
+    if (!renderer) return
+
+    const flowChanged = prevFlowRef.current !== preferences.flow
+    prevFlowRef.current = preferences.flow
+    const savedCfi = lastCfiRef.current
+
+    renderer.setAttribute('flow', preferences.flow)
+    renderer.setAttribute('max-inline-size', `${preferences.maxWidth}px`)
+    renderer.setStyles?.(buildReaderCss(preferences))
+
+    const enableVisualSafe =
+      isDarkReaderTheme(preferences.theme) && preferences.visualSafeDark
+    pruneDetachedDocs()
+    const tempCleanups: Array<() => void> = []
+    const contents = renderer.getContents?.() ?? []
+    for (const item of contents) {
+      if (item.doc && item.doc.isConnected) {
+        tempCleanups.push(applyVisualSafeDarkMode(item.doc, enableVisualSafe))
+      }
+    }
+
+    if (flowChanged && savedCfi) {
+      void view.goTo(savedCfi).catch(() => undefined)
+    }
+
+    return () => {
+      for (const cleanup of tempCleanups) {
+        cleanup()
+      }
+    }
+  }, [error, loading, preferences, pruneDetachedDocs])
+
+  const palette = READER_THEME_PALETTES[preferences.theme]
+
   return (
-    <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--reader-page-bg)]">
+    <div
+      className="relative flex h-full w-full flex-col overflow-hidden transition-colors duration-200"
+      style={{ backgroundColor: palette.pageBg }}
+    >
       <div className="relative flex-1 overflow-hidden">
         <div
           ref={containerRef}

@@ -18,6 +18,30 @@ const PRODUCTION_CSP = [
   "base-uri 'self'",
 ].join('; ')
 
+const FOLIATE_VIEW_PATH = fileURLToPath(
+  new URL('./src/vendor/foliate-js/view.js', import.meta.url),
+)
+const FOLIATE_PDF_STUB_PATH = fileURLToPath(
+  new URL('./src/reader/foliatePdfStub.ts', import.meta.url),
+)
+
+function foliatePdfStubPlugin(): Plugin {
+  return {
+    name: 'sanctum-foliate-pdf-stub',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (
+        source === './pdf.js' &&
+        importer &&
+        importer.replace(/\\/g, '/').endsWith('/src/vendor/foliate-js/view.js')
+      ) {
+        return FOLIATE_PDF_STUB_PATH
+      }
+      return null
+    },
+  }
+}
+
 function sanctumCspPlugin(): Plugin {
   return {
     name: 'sanctum-production-csp',
@@ -31,16 +55,13 @@ function sanctumCspPlugin(): Plugin {
 
 export default defineConfig({
   resolve: {
-    alias: {
-      'foliate-js/view.js': fileURLToPath(
-        new URL('./src/vendor/foliate-js/view.js', import.meta.url),
-      ),
-    },
+    alias: [{ find: 'foliate-js/view.js', replacement: FOLIATE_VIEW_PATH }],
   },
   devtools: {
     apply: 'serve',
   },
   plugins: [
+    foliatePdfStubPlugin(),
     react(),
     tailwindcss(),
     sanctumCspPlugin(),
@@ -49,11 +70,11 @@ export default defineConfig({
       manifest: false,
       injectRegister: 'script',
       workbox: {
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,mjs,wasm}'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,
-        clientsClaim: true,
-        skipWaiting: true,
       },
     }),
   ],

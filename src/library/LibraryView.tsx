@@ -2,12 +2,16 @@ import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
+  Clock,
   Database,
   Folder,
   FolderPlus,
   HardDrive,
   Loader2,
+  Pencil,
+  Plus,
   RefreshCw,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Trash2,
@@ -17,6 +21,7 @@ import {
 } from 'lucide-react'
 import {
   useCallback,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
@@ -25,16 +30,35 @@ import {
 import {
   SUPPORTED_EXTENSIONS,
   type BookFormat,
+  type BookMetadataPatch,
   type BookRecord,
+  type BookStatus,
   type FolderScanResult,
   type ImportResult,
   type MountedFolderRecord,
   type ReadingProgress,
+  type ShelfRecord,
   type StorageStatus,
 } from '../types/book'
+import {
+  collectAllTags,
+  computeStatusCounts,
+  DEFAULT_LIBRARY_FILTER_STATE,
+  filterAndSortBooks,
+  formatReadingTime,
+  getEffectiveReadingMinutes,
+  STATUS_LABELS,
+  type LibraryFilterState,
+  type LibrarySortOption,
+  type ReadingTimeFilter,
+  type StatusFilter,
+} from './libraryFilters'
+import { MetadataEditorModal } from './MetadataEditorModal'
+import { sanitizeText } from '../security/sanitizer'
 
 interface LibraryViewProps {
   books: BookRecord[]
+  shelves: ShelfRecord[]
   mountedFolders: MountedFolderRecord[]
   folderSupported: boolean
   folderBusyId: string | null
@@ -50,6 +74,12 @@ interface LibraryViewProps {
   onMountFolder: () => Promise<void>
   onRescanFolder: (folderId: string) => Promise<void>
   onUnmountFolder: (folderId: string) => Promise<void>
+  onCreateShelf: (name: string) => Promise<ShelfRecord>
+  onDeleteShelf: (shelfId: string) => Promise<void>
+  onUpdateBookMetadata: (
+    bookId: string,
+    patch: BookMetadataPatch,
+  ) => Promise<void>
   onOpenBook: (book: BookRecord) => void
   onDeleteBook: (book: BookRecord) => Promise<void>
 }
@@ -71,6 +101,21 @@ const COVER_GRADIENTS: Record<BookFormat, string> = {
   fb2: 'from-slate-800 via-indigo-950/60 to-slate-900',
   cbz: 'from-slate-800 via-amber-950/60 to-slate-900',
 }
+
+const STATUS_BADGE_STYLES: Record<BookStatus, string> = {
+  reading: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+  want_to_read: 'bg-slate-800/80 text-slate-300 border-slate-700',
+  finished: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+  paused: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+}
+
+const STATUS_TABS: Array<{ id: StatusFilter; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'reading', label: 'Reading' },
+  { id: 'want_to_read', label: 'Want to Read' },
+  { id: 'finished', label: 'Finished' },
+  { id: 'paused', label: 'Paused / DNF' },
+]
 
 function formatMegabytes(bytes: number): string {
   const mb = bytes / (1024 * 1024)
@@ -187,6 +232,7 @@ function ImportNotification({
 
 export function LibraryView({
   books,
+  shelves,
   mountedFolders,
   folderSupported,
   folderBusyId,
@@ -202,6 +248,9 @@ export function LibraryView({
   onMountFolder,
   onRescanFolder,
   onUnmountFolder,
+  onCreateShelf,
+  onDeleteShelf,
+  onUpdateBookMetadata,
   onOpenBook,
   onDeleteBook,
 }: LibraryViewProps) {
@@ -211,6 +260,30 @@ export function LibraryView({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [confirmUnmountId, setConfirmUnmountId] = useState<string | null>(null)
+  const [editingBook, setEditingBook] = useState<BookRecord | null>(null)
+  const [showShelfCreator, setShowShelfCreator] = useState(false)
+  const [shelfDraft, setShelfDraft] = useState('')
+  const [filters, setFilters] = useState<LibraryFilterState>(
+    DEFAULT_LIBRARY_FILTER_STATE,
+  )
+
+  const shelfNameMap = useMemo(
+    () => new Map(shelves.map((shelf) => [shelf.id, shelf.name])),
+    [shelves],
+  )
+  const statusCounts = useMemo(() => computeStatusCounts(books), [books])
+  const allTags = useMemo(() => collectAllTags(books), [books])
+  const visibleBooks = useMemo(
+    () => filterAndSortBooks(books, progressMap, filters),
+    [books, filters, progressMap],
+  )
+
+  const hasActiveFilters =
+    filters.status !== 'all' ||
+    filters.shelfId !== null ||
+    filters.tag !== null ||
+    filters.query.trim() !== '' ||
+    filters.readingTime !== 'any'
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files
@@ -278,6 +351,25 @@ export function LibraryView({
     }
     setConfirmUnmountId(null)
     await onUnmountFolder(folder.id)
+  }
+
+  const handleQuickCreateShelf = async () => {
+    const cleaned = sanitizeText(shelfDraft)
+    if (!cleaned) return
+    const created = await onCreateShelf(cleaned)
+    setFilters((prev) => ({ ...prev, shelfId: created.id }))
+    setShelfDraft('')
+    setShowShelfCreator(false)
+  }
+
+  const handleDeleteActiveShelf = async () => {
+    if (!filters.shelfId) return
+    const targetId = filters.shelfId
+    await onDeleteShelf(targetId)
+    setFilters((prev) => ({
+      ...prev,
+      shelfId: prev.shelfId === targetId ? null : prev.shelfId,
+    }))
   }
 
   const backendLabel = storageStatus?.backend === 'opfs' ? 'OPFS' : 'IDB'
@@ -562,179 +654,486 @@ export function LibraryView({
             </button>
           </div>
         ) : (
-          <section aria-label="Library books">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-sm font-medium text-slate-300">
-                Library{' '}
-                <span className="ml-1 tabular-nums text-slate-500">
-                  ({books.length})
-                </span>
-              </h2>
-              <p className="hidden text-xs text-slate-500 sm:block">
-                Drag and drop files anywhere to add more books
-              </p>
-            </div>
+          <section aria-label="Library books" className="space-y-4">
+            <div className="space-y-3 rounded-xl border border-slate-800/80 bg-slate-900/45 p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap gap-1.5" role="tablist">
+                  {STATUS_TABS.map((tab) => {
+                    const active = filters.status === tab.id
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() =>
+                          setFilters((prev) => ({ ...prev, status: tab.id }))
+                        }
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                          active
+                            ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
+                            : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                        }`}
+                      >
+                        <span>{tab.label}</span>
+                        <span className="tabular-nums text-[10px] opacity-75">
+                          {statusCounts[tab.id]}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
 
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-              {books.map((book) => {
-                const progress = progressMap.get(book.id)
-                const percent = Math.round(
-                  Math.min(1, Math.max(0, progress?.fraction ?? 0)) * 100,
-                )
-                const isLinked = book.storageType === 'folder'
-                const isConfirming = confirmDeleteId === book.id
-                const isDeleting = deletingId === book.id
+                <div className="relative w-full sm:w-64">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                  <input
+                    type="search"
+                    value={filters.query}
+                    onChange={(e) =>
+                      setFilters((prev) => ({ ...prev, query: e.target.value }))
+                    }
+                    placeholder="Filter title, author, series, tag…"
+                    aria-label="Filter library"
+                    className="w-full rounded-lg border border-slate-700/90 bg-slate-950 py-1.5 pl-8 pr-3 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-500"
+                  />
+                </div>
+              </div>
 
-                return (
-                  <article
-                    key={book.id}
-                    className="group relative flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900/70 transition-all hover:border-slate-700 hover:bg-slate-900"
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1">
+                    <select
+                      aria-label="Filter by shelf"
+                      value={filters.shelfId ?? ''}
+                      onChange={(e) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          shelfId: e.target.value || null,
+                        }))
+                      }
+                      className="rounded-lg border border-slate-700/90 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500"
+                    >
+                      <option value="">All Shelves</option>
+                      {shelves.map((shelf) => (
+                        <option key={shelf.id} value={shelf.id}>
+                          {shelf.name}
+                        </option>
+                      ))}
+                    </select>
+
+                    {filters.shelfId && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteActiveShelf()}
+                        title="Delete selected shelf (books remain in library)"
+                        aria-label="Delete selected shelf"
+                        className="rounded-lg border border-slate-700/90 bg-slate-950 p-1.5 text-slate-400 transition-colors hover:border-red-500/40 hover:text-red-300"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+
+                    {showShelfCreator ? (
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="text"
+                          value={shelfDraft}
+                          onChange={(e) => setShelfDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault()
+                              void handleQuickCreateShelf()
+                            } else if (e.key === 'Escape') {
+                              setShowShelfCreator(false)
+                            }
+                          }}
+                          placeholder="Shelf name…"
+                          autoFocus
+                          className="w-28 rounded-lg border border-sky-500/60 bg-slate-950 px-2 py-1 text-xs text-slate-100 outline-none"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleQuickCreateShelf()}
+                          className="rounded-lg bg-sky-500 px-2 py-1 text-xs font-medium text-slate-950 hover:bg-sky-400"
+                        >
+                          Add
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowShelfCreator(false)}
+                          aria-label="Cancel new shelf"
+                          className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setShowShelfCreator(true)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-700/90 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-300 transition-colors hover:border-sky-500/50 hover:text-sky-300"
+                      >
+                        <Plus className="h-3 w-3" />
+                        New Shelf
+                      </button>
+                    )}
+                  </div>
+
+                  <select
+                    aria-label="Filter by reading time"
+                    value={filters.readingTime}
+                    onChange={(e) =>
+                      setFilters((prev) => ({
+                        ...prev,
+                        readingTime: e.target.value as ReadingTimeFilter,
+                      }))
+                    }
+                    className="rounded-lg border border-slate-700/90 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500"
                   >
+                    <option value="any">Any length</option>
+                    <option value="quick">Quick (&lt; 2h)</option>
+                    <option value="medium">Medium (2–6h)</option>
+                    <option value="long">Long (6h+)</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {hasActiveFilters && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setConfirmDeleteId(null)
-                        onOpenBook(book)
-                      }}
-                      className="flex flex-1 flex-col text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                      onClick={() =>
+                        setFilters((prev) => ({
+                          ...DEFAULT_LIBRARY_FILTER_STATE,
+                          sort: prev.sort,
+                        }))
+                      }
+                      className="text-xs text-sky-400 hover:text-sky-300"
                     >
-                      <div className="relative aspect-[2/3] w-full overflow-hidden bg-slate-950">
-                        {book.coverDataUrl ? (
-                          <img
-                            src={book.coverDataUrl}
-                            alt={`${book.title} cover`}
-                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <div
-                            className={`flex h-full w-full flex-col justify-between bg-gradient-to-br p-4 ${COVER_GRADIENTS[book.format]}`}
+                      Clear filters
+                    </button>
+                  )}
+
+                  <select
+                    aria-label="Sort books"
+                    value={filters.sort}
+                    onChange={(e) =>
+                      setFilters((prev) => ({
+                        ...prev,
+                        sort: e.target.value as LibrarySortOption,
+                      }))
+                    }
+                    className="rounded-lg border border-slate-700/90 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500"
+                  >
+                    <option value="recently_opened">Recently Opened</option>
+                    <option value="recently_added">Recently Added</option>
+                    <option value="title_asc">Title (A–Z)</option>
+                    <option value="author_asc">Author (A–Z)</option>
+                    <option value="progress_desc">Progress</option>
+                    <option value="reading_time_asc">Reading Time</option>
+                    <option value="series_order">Series Order</option>
+                  </select>
+                </div>
+              </div>
+
+              {allTags.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-800/70 pt-2.5">
+                  <span className="mr-1 text-[11px] uppercase tracking-wider text-slate-500">
+                    Tags:
+                  </span>
+                  {allTags.map((tag) => {
+                    const active = filters.tag === tag
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() =>
+                          setFilters((prev) => ({
+                            ...prev,
+                            tag: prev.tag === tag ? null : tag,
+                          }))
+                        }
+                        className={`rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
+                          active
+                            ? 'border-sky-500/50 bg-sky-500/20 text-sky-200'
+                            : 'border-slate-700/80 bg-slate-950/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                        }`}
+                      >
+                        #{tag}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            {visibleBooks.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-700 bg-slate-900/30 px-6 py-12 text-center">
+                <p className="text-sm font-medium text-slate-300">
+                  No books match your active filters.
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFilters((prev) => ({
+                      ...DEFAULT_LIBRARY_FILTER_STATE,
+                      sort: prev.sort,
+                    }))
+                  }
+                  className="mt-3 text-xs font-medium text-sky-400 hover:text-sky-300"
+                >
+                  Reset filters
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                {visibleBooks.map((book) => {
+                  const progress = progressMap.get(book.id)
+                  const percent = Math.round(
+                    Math.min(1, Math.max(0, progress?.fraction ?? 0)) * 100,
+                  )
+                  const isLinked = book.storageType === 'folder'
+                  const isConfirming = confirmDeleteId === book.id
+                  const isDeleting = deletingId === book.id
+                  const readMinutes = getEffectiveReadingMinutes(book)
+                  const bookShelfNames = (book.shelves ?? [])
+                    .map((id) => shelfNameMap.get(id))
+                    .filter((name): name is string => Boolean(name))
+
+                  return (
+                    <article
+                      key={book.id}
+                      className="group relative flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900/70 transition-all hover:border-slate-700 hover:bg-slate-900"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmDeleteId(null)
+                          onOpenBook(book)
+                        }}
+                        className="flex flex-1 flex-col text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                      >
+                        <div className="relative aspect-[2/3] w-full overflow-hidden bg-slate-950">
+                          {book.coverDataUrl ? (
+                            <img
+                              src={book.coverDataUrl}
+                              alt={`${book.title} cover`}
+                              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                              loading="lazy"
+                            />
+                          ) : (
+                            <div
+                              className={`flex h-full w-full flex-col justify-between bg-gradient-to-br p-4 ${COVER_GRADIENTS[book.format]}`}
+                            >
+                              <span className="font-mono text-[10px] uppercase tracking-widest text-slate-400">
+                                {book.format}
+                              </span>
+                              <div className="space-y-1.5">
+                                <p className="line-clamp-4 text-sm font-semibold leading-snug text-slate-100">
+                                  {book.title}
+                                </p>
+                                <p className="line-clamp-2 text-xs text-slate-400">
+                                  {book.author}
+                                </p>
+                              </div>
+                              <div className="h-px w-8 bg-sky-400/50" />
+                            </div>
+                          )}
+
+                          <span
+                            className={`absolute left-2 top-2 rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide backdrop-blur ${FORMAT_BADGE_STYLES[book.format]}`}
                           >
-                            <span className="font-mono text-[10px] uppercase tracking-widest text-slate-400">
-                              {book.format}
+                            {book.format}
+                          </span>
+
+                          {isLinked && (
+                            <span
+                              title={`Zero-copy link from mounted folder${book.relativePath ? `: ${book.relativePath}` : ''}`}
+                              className="absolute right-2 top-2 inline-flex items-center gap-1 rounded border border-slate-500/40 bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-medium text-sky-200 backdrop-blur"
+                            >
+                              <Folder className="h-2.5 w-2.5 text-sky-400" />
+                              Linked
                             </span>
-                            <div className="space-y-1.5">
-                              <p className="line-clamp-4 text-sm font-semibold leading-snug text-slate-100">
+                          )}
+
+                          {book.seriesName && (
+                            <span className="absolute bottom-2 left-2 max-w-[90%] truncate rounded border border-slate-600/50 bg-slate-950/85 px-1.5 py-0.5 text-[10px] font-medium text-slate-200 backdrop-blur">
+                              {book.seriesName}
+                              {book.seriesIndex !== undefined
+                                ? ` #${book.seriesIndex}`
+                                : ''}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex flex-1 flex-col justify-between gap-2 p-3">
+                          <div className="space-y-1.5">
+                            <div>
+                              <h3 className="line-clamp-2 text-sm font-medium leading-snug text-slate-100 group-hover:text-sky-300">
                                 {book.title}
-                              </p>
-                              <p className="line-clamp-2 text-xs text-slate-400">
+                              </h3>
+                              <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">
                                 {book.author}
                               </p>
                             </div>
-                            <div className="h-px w-8 bg-sky-400/50" />
-                          </div>
-                        )}
 
-                        <span
-                          className={`absolute left-2 top-2 rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide backdrop-blur ${FORMAT_BADGE_STYLES[book.format]}`}
-                        >
-                          {book.format}
-                        </span>
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span
+                                className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${STATUS_BADGE_STYLES[book.status]}`}
+                              >
+                                {STATUS_LABELS[book.status]}
+                              </span>
+                              <span className="inline-flex items-center gap-0.5 text-[10px] tabular-nums text-slate-400">
+                                <Clock className="h-2.5 w-2.5" />
+                                {formatReadingTime(readMinutes)}
+                              </span>
+                            </div>
 
-                        {isLinked && (
-                          <span
-                            title={`Zero-copy link from mounted folder${book.relativePath ? `: ${book.relativePath}` : ''}`}
-                            className="absolute right-2 top-2 inline-flex items-center gap-1 rounded border border-slate-500/40 bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-medium text-sky-200 backdrop-blur"
-                          >
-                            <Folder className="h-2.5 w-2.5 text-sky-400" />
-                            Linked
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex flex-1 flex-col justify-between gap-2 p-3">
-                        <div>
-                          <h3 className="line-clamp-2 text-sm font-medium leading-snug text-slate-100 group-hover:text-sky-300">
-                            {book.title}
-                          </h3>
-                          <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">
-                            {book.author}
-                          </p>
-                        </div>
-
-                        <div className="space-y-1">
-                          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                            <div
-                              className="h-full rounded-full bg-sky-400 transition-[width] duration-200"
-                              style={{ width: `${percent}%` }}
-                            />
-                          </div>
-                          <div className="flex items-center justify-between text-[11px] tabular-nums text-slate-500">
-                            <span>{percent}% read</span>
-                            <span>{formatMegabytes(book.fileSize)}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </button>
-
-                    <div className="flex items-center justify-end border-t border-slate-800/80 px-2 py-1.5">
-                      {isConfirming ? (
-                        <div className="flex w-full items-center justify-between gap-1">
-                          <button
-                            type="button"
-                            onClick={() => setConfirmDeleteId(null)}
-                            className="rounded px-2 py-1 text-[11px] text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isDeleting}
-                            onClick={() => void handleDeleteClick(book)}
-                            title={
-                              isLinked
-                                ? 'Removes library entry only — keeps file on disk'
-                                : 'Deletes stored copy and reading progress'
-                            }
-                            className="inline-flex items-center gap-1 rounded bg-red-500/20 px-2 py-1 text-[11px] font-medium text-red-300 transition-colors hover:bg-red-500/30 disabled:opacity-50"
-                          >
-                            {isDeleting ? (
-                              <Loader2 className="h-3 w-3 animate-spin" />
-                            ) : isLinked ? (
-                              <Unlink className="h-3 w-3" />
-                            ) : (
-                              <Trash2 className="h-3 w-3" />
+                            {(bookShelfNames.length > 0 ||
+                              (book.tags?.length ?? 0) > 0) && (
+                              <div className="flex flex-wrap gap-1">
+                                {bookShelfNames.slice(0, 2).map((name) => (
+                                  <span
+                                    key={name}
+                                    className="max-w-full truncate rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] text-sky-300"
+                                  >
+                                    {name}
+                                  </span>
+                                ))}
+                                {(book.tags ?? []).slice(0, 2).map((tag) => (
+                                  <span
+                                    key={tag}
+                                    className="max-w-full truncate rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400"
+                                  >
+                                    #{tag}
+                                  </span>
+                                ))}
+                              </div>
                             )}
-                            {isLinked ? 'Remove link' : 'Confirm'}
-                          </button>
+                          </div>
+
+                          <div className="space-y-1">
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                              <div
+                                className="h-full rounded-full bg-sky-400 transition-[width] duration-200"
+                                style={{ width: `${percent}%` }}
+                              />
+                            </div>
+                            <div className="flex items-center justify-between text-[11px] tabular-nums text-slate-500">
+                              <span>{percent}% read</span>
+                              <span>{formatMegabytes(book.fileSize)}</span>
+                            </div>
+                          </div>
                         </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteClick(book)}
-                          aria-label={
-                            isLinked
-                              ? `Remove ${book.title} from library (keeps file on disk)`
-                              : `Delete ${book.title}`
-                          }
-                          title={
-                            isLinked
-                              ? 'Removes only the library entry; file remains on disk'
-                              : 'Delete book copy and progress'
-                          }
-                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] text-slate-500 transition-colors hover:bg-red-500/15 hover:text-red-300"
-                        >
-                          {isLinked ? (
-                            <>
-                              <Unlink className="h-3 w-3" />
-                              Unlink
-                            </>
-                          ) : (
-                            <>
-                              <Trash2 className="h-3 w-3" />
-                              Delete
-                            </>
-                          )}
-                        </button>
-                      )}
-                    </div>
-                  </article>
-                )
-              })}
-            </div>
+                      </button>
+
+                      <div className="flex items-center justify-between gap-1 border-t border-slate-800/80 px-2 py-1.5">
+                        {isConfirming ? (
+                          <div className="flex w-full items-center justify-between gap-1">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="rounded px-2 py-1 text-[11px] text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              disabled={isDeleting}
+                              onClick={() => void handleDeleteClick(book)}
+                              title={
+                                isLinked
+                                  ? 'Removes library entry only — keeps file on disk'
+                                  : 'Deletes stored copy and reading progress'
+                              }
+                              className="inline-flex items-center gap-1 rounded bg-red-500/20 px-2 py-1 text-[11px] font-medium text-red-300 transition-colors hover:bg-red-500/30 disabled:opacity-50"
+                            >
+                              {isDeleting ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : isLinked ? (
+                                <Unlink className="h-3 w-3" />
+                              ) : (
+                                <Trash2 className="h-3 w-3" />
+                              )}
+                              {isLinked ? 'Remove link' : 'Confirm'}
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <select
+                              aria-label={`Change status for ${book.title}`}
+                              value={book.status}
+                              onChange={(e) =>
+                                void onUpdateBookMetadata(book.id, {
+                                  status: e.target.value as BookStatus,
+                                })
+                              }
+                              className="max-w-[92px] truncate rounded border border-slate-800 bg-slate-950 px-1.5 py-0.5 text-[10px] text-slate-300 outline-none focus:border-sky-500"
+                            >
+                              {(
+                                Object.entries(STATUS_LABELS) as Array<
+                                  [BookStatus, string]
+                                >
+                              ).map(([value, label]) => (
+                                <option key={value} value={value}>
+                                  {label}
+                                </option>
+                              ))}
+                            </select>
+
+                            <div className="flex items-center gap-0.5">
+                              <button
+                                type="button"
+                                onClick={() => setEditingBook(book)}
+                                aria-label={`Edit metadata for ${book.title}`}
+                                title="Edit metadata & cover"
+                                className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-sky-300"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => void handleDeleteClick(book)}
+                                aria-label={
+                                  isLinked
+                                    ? `Remove ${book.title} from library (keeps file on disk)`
+                                    : `Delete ${book.title}`
+                                }
+                                title={
+                                  isLinked
+                                    ? 'Unlink from library (keeps file on disk)'
+                                    : 'Delete book copy and progress'
+                                }
+                                className="rounded p-1 text-slate-500 transition-colors hover:bg-red-500/15 hover:text-red-300"
+                              >
+                                {isLinked ? (
+                                  <Unlink className="h-3.5 w-3.5" />
+                                ) : (
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </article>
+                  )
+                })}
+              </div>
+            )}
           </section>
         )}
       </main>
+
+      {editingBook && (
+        <MetadataEditorModal
+          book={editingBook}
+          shelves={shelves}
+          onCreateShelf={onCreateShelf}
+          onSave={onUpdateBookMetadata}
+          onClose={() => setEditingBook(null)}
+        />
+      )}
 
       {isDragging && (
         <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-6 backdrop-blur-sm">

@@ -1,6 +1,7 @@
 import {
   ChevronLeft,
   ChevronRight,
+  Eye,
   Loader2,
   RotateCcw,
   ZoomIn,
@@ -9,6 +10,7 @@ import {
 import {
   getDocument,
   type PDFDocumentProxy,
+  type PDFPageProxy,
   type RenderTask,
 } from 'pdfjs-dist'
 import {
@@ -19,12 +21,18 @@ import {
   type FormEvent,
 } from 'react'
 import { saveProgress } from '../storage/db'
-import type { BookRecord, ReadingProgress } from '../types/book'
+import type { BookRecord, PdfTheme, ReadingProgress } from '../types/book'
 import { ensurePdfWorker } from './pdfWorker'
 
 const MIN_ZOOM = 0.5
 const MAX_ZOOM = 3.0
 const ZOOM_STEP = 0.25
+
+const PDF_CANVAS_FILTERS: Record<PdfTheme, string> = {
+  original: 'none',
+  sepia: 'sepia(0.28) brightness(0.96) contrast(0.96)',
+  dark: 'invert(0.88) hue-rotate(180deg) brightness(0.95) contrast(0.95)',
+}
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -40,6 +48,8 @@ function isTypingTarget(target: EventTarget | null): boolean {
 interface PdfReaderProps {
   book: BookRecord
   blob: Blob
+  pdfTheme: PdfTheme
+  onPdfThemeChange: (nextTheme: PdfTheme) => void
   initialProgress?: ReadingProgress
   onProgressChange: (fraction: number, label: string) => void
 }
@@ -47,6 +57,8 @@ interface PdfReaderProps {
 export function PdfReader({
   book,
   blob,
+  pdfTheme,
+  onPdfThemeChange,
   initialProgress,
   onProgressChange,
 }: PdfReaderProps) {
@@ -57,6 +69,9 @@ export function PdfReader({
   const pendingProgressRef = useRef<ReadingProgress | null>(null)
   const onProgressChangeRef = useRef(onProgressChange)
   const initialPageRef = useRef(initialProgress?.page ?? 1)
+  const lastComfortThemeRef = useRef<'sepia' | 'dark'>(
+    pdfTheme === 'sepia' ? 'sepia' : 'dark',
+  )
 
   const [loading, setLoading] = useState(true)
   const [rendering, setRendering] = useState(false)
@@ -73,6 +88,12 @@ export function PdfReader({
   useEffect(() => {
     onProgressChangeRef.current = onProgressChange
   }, [onProgressChange])
+
+  useEffect(() => {
+    if (pdfTheme === 'sepia' || pdfTheme === 'dark') {
+      lastComfortThemeRef.current = pdfTheme
+    }
+  }, [pdfTheme])
 
   const flushPendingProgress = useCallback(() => {
     if (saveTimerRef.current !== null) {
@@ -168,7 +189,7 @@ export function PdfReader({
     }
   }, [blob, flushPendingProgress])
 
-  // Render active page with devicePixelRatio scaling
+  // Render active page with devicePixelRatio scaling and guaranteed cleanup
   useEffect(() => {
     const doc = pdfDocRef.current
     const canvas = canvasRef.current
@@ -182,8 +203,9 @@ export function PdfReader({
 
     const renderPage = async () => {
       setRendering(true)
+      let page: PDFPageProxy | null = null
       try {
-        const page = await doc.getPage(pageNumber)
+        page = await doc.getPage(pageNumber)
         if (cancelled) return
 
         const dpr = Math.min(window.devicePixelRatio || 1, 3)
@@ -213,7 +235,6 @@ export function PdfReader({
         if (!cancelled) {
           renderTaskRef.current = null
           setRendering(false)
-          page.cleanup()
         }
       } catch (err: unknown) {
         if (
@@ -230,6 +251,8 @@ export function PdfReader({
               : 'Failed to render PDF page.',
           )
         }
+      } finally {
+        page?.cleanup()
       }
     }
 
@@ -304,6 +327,8 @@ export function PdfReader({
     }
   }
 
+  const isComfortMode = pdfTheme !== 'original'
+
   return (
     <div className="flex h-full w-full flex-col overflow-hidden bg-[#0b1120]">
       <div className="relative flex-1 overflow-auto p-4 sm:p-6">
@@ -328,7 +353,11 @@ export function PdfReader({
         {!loading && !error && (
           <div className="mx-auto flex min-h-full w-fit items-start justify-center">
             <div className="relative rounded-md bg-white shadow-2xl ring-1 ring-slate-700/60">
-              <canvas ref={canvasRef} className="block rounded-md" />
+              <canvas
+                ref={canvasRef}
+                className="block rounded-md transition-[filter] duration-200"
+                style={{ filter: PDF_CANVAS_FILTERS[pdfTheme] }}
+              />
               {rendering && (
                 <div className="pointer-events-none absolute right-2 top-2 rounded-full bg-slate-900/75 p-1.5 text-sky-400">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -382,7 +411,10 @@ export function PdfReader({
             type="button"
             onClick={() => goToPage(pageNumber + 1)}
             disabled={
-              loading || Boolean(error) || totalPages === 0 || pageNumber >= totalPages
+              loading ||
+              Boolean(error) ||
+              totalPages === 0 ||
+              pageNumber >= totalPages
             }
             aria-label="Next page"
             className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
@@ -393,6 +425,31 @@ export function PdfReader({
         </div>
 
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() =>
+              onPdfThemeChange(
+                isComfortMode ? 'original' : lastComfortThemeRef.current,
+              )
+            }
+            aria-pressed={!isComfortMode}
+            title={
+              isComfortMode
+                ? 'Switch to unaltered original PDF colors for photos and diagrams'
+                : 'Re-apply comfort PDF display theme'
+            }
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-medium transition-colors ${
+              isComfortMode
+                ? 'border-sky-500/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
+                : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600 hover:bg-slate-800'
+            }`}
+          >
+            <Eye className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">
+              {isComfortMode ? 'Original colors' : 'Comfort mode'}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() =>

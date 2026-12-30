@@ -231,6 +231,7 @@ async function syncFolderBooks(
         storageType: 'folder',
         folderId: folder.id,
         relativePath: entry.relativePath,
+        estimatedMinutes: outcome.metadata.estimatedMinutes,
       }
 
       await saveBook(record)

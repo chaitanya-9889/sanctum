@@ -4,10 +4,14 @@ import { LibraryView } from './library/LibraryView'
 import { importBookFiles } from './storage/bookImporter'
 import {
   deleteBookRecords,
+  deleteShelf,
   getAllProgress,
   listBooks,
   listBooksByFolder,
   listMountedFolders,
+  listShelves,
+  saveShelf,
+  updateBookMetadata,
   updateMountedFolderCount,
 } from './storage/db'
 import {
@@ -22,10 +26,12 @@ import {
   requestStoragePersistence,
 } from './storage/persistence'
 import type {
+  BookMetadataPatch,
   BookRecord,
   ImportResult,
   MountedFolderRecord,
   ReadingProgress,
+  ShelfRecord,
   StorageStatus,
 } from './types/book'
 
@@ -37,6 +43,7 @@ const ReaderShell = lazy(() =>
 
 export default function App() {
   const [books, setBooks] = useState<BookRecord[]>([])
+  const [shelves, setShelves] = useState<ShelfRecord[]>([])
   const [mountedFolders, setMountedFolders] = useState<MountedFolderRecord[]>(
     [],
   )
@@ -60,14 +67,16 @@ export default function App() {
   const folderSupported = isFolderMountSupported()
 
   const refreshLibrary = useCallback(async () => {
-    const [nextBooks, nextFolders, nextProgress, nextStorage] =
+    const [nextBooks, nextShelves, nextFolders, nextProgress, nextStorage] =
       await Promise.all([
         listBooks(),
+        listShelves(),
         listMountedFolders(),
         getAllProgress(),
         getStorageEstimate(),
       ])
     setBooks(nextBooks)
+    setShelves(nextShelves)
     setMountedFolders(nextFolders)
     setProgressMap(nextProgress)
     setStorageStatus(nextStorage)
@@ -81,17 +90,20 @@ export default function App() {
         const [
           initialStorage,
           initialBooks,
+          initialShelves,
           initialFolders,
           initialProgress,
         ] = await Promise.all([
           requestStoragePersistence(),
           listBooks(),
+          listShelves(),
           listMountedFolders(),
           getAllProgress(),
         ])
         if (cancelled) return
         setStorageStatus(initialStorage)
         setBooks(initialBooks)
+        setShelves(initialShelves)
         setMountedFolders(initialFolders)
         setProgressMap(initialProgress)
       } catch (err: unknown) {
@@ -200,6 +212,47 @@ export default function App() {
     [folderBusyId, refreshLibrary],
   )
 
+  const handleCreateShelf = useCallback(
+    async (name: string): Promise<ShelfRecord> => {
+      const existing = shelves.find(
+        (shelf) => shelf.name.toLowerCase() === name.toLowerCase(),
+      )
+      if (existing) return existing
+      const record: ShelfRecord = {
+        id: crypto.randomUUID(),
+        name,
+        createdAt: Date.now(),
+      }
+      await saveShelf(record)
+      setShelves((prev) =>
+        [...prev, record].sort((a, b) => a.name.localeCompare(b.name)),
+      )
+      return record
+    },
+    [shelves],
+  )
+
+  const handleDeleteShelf = useCallback(
+    async (shelfId: string) => {
+      await deleteShelf(shelfId)
+      await refreshLibrary()
+    },
+    [refreshLibrary],
+  )
+
+  const handleUpdateBookMetadata = useCallback(
+    async (bookId: string, patch: BookMetadataPatch) => {
+      const updated = await updateBookMetadata(bookId, patch)
+      if (updated) {
+        setBooks((prev) =>
+          prev.map((item) => (item.id === bookId ? updated : item)),
+        )
+        setSelectedBook((prev) => (prev?.id === bookId ? updated : prev))
+      }
+    },
+    [],
+  )
+
   const handleDeleteBook = useCallback(
     async (book: BookRecord) => {
       if (book.storageType !== 'folder') {
@@ -239,7 +292,16 @@ export default function App() {
           </div>
         }
       >
-        <ReaderShell book={selectedBook} onBack={handleBackToLibrary} />
+        <ReaderShell
+          book={selectedBook}
+          onBookUpdated={(updated) => {
+            setSelectedBook(updated)
+            setBooks((prev) =>
+              prev.map((item) => (item.id === updated.id ? updated : item)),
+            )
+          }}
+          onBack={handleBackToLibrary}
+        />
       </Suspense>
     )
   }
@@ -247,6 +309,7 @@ export default function App() {
   return (
     <LibraryView
       books={books}
+      shelves={shelves}
       mountedFolders={mountedFolders}
       folderSupported={folderSupported}
       folderBusyId={folderBusyId}
@@ -262,6 +325,9 @@ export default function App() {
       onMountFolder={handleMountFolder}
       onRescanFolder={handleRescanFolder}
       onUnmountFolder={handleUnmountFolder}
+      onCreateShelf={handleCreateShelf}
+      onDeleteShelf={handleDeleteShelf}
+      onUpdateBookMetadata={handleUpdateBookMetadata}
       onOpenBook={setSelectedBook}
       onDeleteBook={handleDeleteBook}
     />

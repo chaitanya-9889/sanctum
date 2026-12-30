@@ -1,15 +1,20 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
-import type {
-  AnnotationRecord,
-  BookBlobRecord,
-  BookRecord,
-  MountedFolderRecord,
-  ReadingProgress,
-  SettingRecord,
+import {
+  DEFAULT_READER_PREFERENCES,
+  type AnnotationRecord,
+  type BookBlobRecord,
+  type BookMetadataPatch,
+  type BookRecord,
+  type MountedFolderRecord,
+  type ReaderPreferences,
+  type ReadingProgress,
+  type SettingRecord,
+  type ShelfRecord,
 } from '../types/book'
 
 export const DB_NAME = 'sanctum-db'
-export const DB_VERSION = 2
+export const DB_VERSION = 3
+const READER_PREFS_KEY = 'readerPreferences'
 
 export interface SanctumDbSchema extends DBSchema {
   books: {
@@ -17,6 +22,7 @@ export interface SanctumDbSchema extends DBSchema {
     value: BookRecord
     indexes: {
       'by-hash': string
+      'by-folderId': string
     }
   }
   progress: {
@@ -42,6 +48,10 @@ export interface SanctumDbSchema extends DBSchema {
     key: string
     value: MountedFolderRecord
   }
+  shelves: {
+    key: string
+    value: ShelfRecord
+  }
 }
 
 let dbPromise: Promise<IDBPDatabase<SanctumDbSchema>> | null = null
@@ -49,7 +59,7 @@ let dbPromise: Promise<IDBPDatabase<SanctumDbSchema>> | null = null
 export function getDb(): Promise<IDBPDatabase<SanctumDbSchema>> {
   if (!dbPromise) {
     dbPromise = openDB<SanctumDbSchema>(DB_NAME, DB_VERSION, {
-      upgrade(db, oldVersion) {
+      upgrade(db, oldVersion, _newVersion, transaction) {
         if (oldVersion < 1) {
           if (!db.objectStoreNames.contains('books')) {
             const booksStore = db.createObjectStore('books', { keyPath: 'id' })
@@ -78,6 +88,19 @@ export function getDb(): Promise<IDBPDatabase<SanctumDbSchema>> {
             db.createObjectStore('mountedFolders', { keyPath: 'id' })
           }
         }
+        if (oldVersion < 3) {
+          if (!db.objectStoreNames.contains('shelves')) {
+            db.createObjectStore('shelves', { keyPath: 'id' })
+          }
+          if (db.objectStoreNames.contains('books')) {
+            const booksStore = transaction.objectStore('books')
+            if (!booksStore.indexNames.contains('by-folderId')) {
+              booksStore.createIndex('by-folderId', 'folderId', {
+                unique: false,
+              })
+            }
+          }
+        }
       },
     }).catch((err: unknown) => {
       dbPromise = null
@@ -99,10 +122,8 @@ export async function listBooksByFolder(
   folderId: string,
 ): Promise<BookRecord[]> {
   const db = await getDb()
-  const all = await db.getAll('books')
-  return all.filter(
-    (book) => book.storageType === 'folder' && book.folderId === folderId,
-  )
+  const books = await db.getAllFromIndex('books', 'by-folderId', folderId)
+  return books.filter((book) => book.storageType === 'folder')
 }
 
 export async function getBook(id: string): Promise<BookRecord | undefined> {
@@ -120,6 +141,31 @@ export async function getBookByHash(
 export async function saveBook(book: BookRecord): Promise<void> {
   const db = await getDb()
   await db.put('books', book)
+}
+
+export async function updateBookMetadata(
+  bookId: string,
+  patch: BookMetadataPatch,
+): Promise<BookRecord | undefined> {
+  const db = await getDb()
+  const existing = await db.get('books', bookId)
+  if (!existing) return undefined
+
+  const updated: BookRecord = {
+    ...existing,
+    ...patch,
+    id: existing.id,
+    sha256: existing.sha256,
+  }
+
+  if (patch.status === 'finished' && !updated.finishedAt) {
+    updated.finishedAt = Date.now()
+  } else if (patch.status && patch.status !== 'finished') {
+    delete updated.finishedAt
+  }
+
+  await db.put('books', updated)
+  return updated
 }
 
 export async function updateBookLastOpened(bookId: string): Promise<void> {
@@ -143,6 +189,36 @@ export async function deleteBookRecords(bookId: string): Promise<void> {
   let cursor = await annotationsIndex.openCursor(bookId)
   while (cursor) {
     await cursor.delete()
+    cursor = await cursor.continue()
+  }
+
+  await tx.done
+}
+
+export async function listShelves(): Promise<ShelfRecord[]> {
+  const db = await getDb()
+  const shelves = await db.getAll('shelves')
+  return shelves.sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export async function saveShelf(shelf: ShelfRecord): Promise<void> {
+  const db = await getDb()
+  await db.put('shelves', shelf)
+}
+
+export async function deleteShelf(shelfId: string): Promise<void> {
+  const db = await getDb()
+  const tx = db.transaction(['shelves', 'books'], 'readwrite')
+  await tx.objectStore('shelves').delete(shelfId)
+
+  const booksStore = tx.objectStore('books')
+  let cursor = await booksStore.openCursor()
+  while (cursor) {
+    const book = cursor.value
+    if (book.shelves && book.shelves.includes(shelfId)) {
+      const nextShelves = book.shelves.filter((id) => id !== shelfId)
+      await cursor.update({ ...book, shelves: nextShelves })
+    }
     cursor = await cursor.continue()
   }
 
@@ -194,9 +270,10 @@ export async function deleteMountedFolderRecords(
   )
 
   const booksStore = tx.objectStore('books')
-  const allBooks = await booksStore.getAll()
-  const linkedBooks = allBooks.filter(
-    (book) => book.storageType === 'folder' && book.folderId === folderId,
+  const folderIndex = booksStore.index('by-folderId')
+  const matchingBooks = await folderIndex.getAll(folderId)
+  const linkedBooks = matchingBooks.filter(
+    (book) => book.storageType === 'folder',
   )
 
   const annotationsIndex = tx.objectStore('annotations').index('by-bookId')
@@ -244,6 +321,36 @@ export async function getSetting<T>(key: string): Promise<T | undefined> {
 export async function setSetting(key: string, value: unknown): Promise<void> {
   const db = await getDb()
   await db.put('settings', { key, value })
+}
+
+export async function getReaderPreferences(): Promise<ReaderPreferences> {
+  const saved = await getSetting<Partial<ReaderPreferences>>(READER_PREFS_KEY)
+  if (!saved || typeof saved !== 'object') {
+    return { ...DEFAULT_READER_PREFERENCES }
+  }
+  return {
+    ...DEFAULT_READER_PREFERENCES,
+    ...saved,
+    fontSize: clampNumber(saved.fontSize, 80, 180, DEFAULT_READER_PREFERENCES.fontSize),
+    lineHeight: clampNumber(saved.lineHeight, 1.2, 2.2, DEFAULT_READER_PREFERENCES.lineHeight),
+    maxWidth: clampNumber(saved.maxWidth, 560, 1040, DEFAULT_READER_PREFERENCES.maxWidth),
+  }
+}
+
+export async function saveReaderPreferences(
+  prefs: ReaderPreferences,
+): Promise<void> {
+  await setSetting(READER_PREFS_KEY, prefs)
+}
+
+function clampNumber(
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback
+  return Math.min(max, Math.max(min, value))
 }
 
 export async function putFallbackBlob(
