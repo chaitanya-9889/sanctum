@@ -14,6 +14,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Unlink,
   Upload,
@@ -81,6 +82,7 @@ interface LibraryViewProps {
     patch: BookMetadataPatch,
   ) => Promise<void>
   onOpenGlobalSearch: () => void
+  onOpenConverter: (pdfBook?: BookRecord) => void
   onOpenBook: (book: BookRecord) => void
   onDeleteBook: (book: BookRecord) => Promise<void>
 }
@@ -253,6 +255,7 @@ export function LibraryView({
   onDeleteShelf,
   onUpdateBookMetadata,
   onOpenGlobalSearch,
+  onOpenConverter,
   onOpenBook,
   onDeleteBook,
 }: LibraryViewProps) {
@@ -458,6 +461,16 @@ export function LibraryView({
               <kbd className="hidden rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[10px] font-normal text-slate-400 md:inline">
                 Ctrl+K
               </kbd>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenConverter()}
+              title="Convert PDF, Markdown, DOCX, or TXT files into reflowable EPUB 3 locally"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-sky-500/50 hover:bg-slate-800"
+            >
+              <Sparkles className="h-4 w-4 text-sky-400" />
+              <span className="hidden sm:inline">Convert</span>
             </button>
 
             <button
@@ -1096,6 +1109,18 @@ export function LibraryView({
                             </select>
 
                             <div className="flex items-center gap-0.5">
+                              {book.format === 'pdf' && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenConverter(book)}
+                                  aria-label={`Convert ${book.title} to EPUB`}
+                                  title="Convert PDF to reflowable EPUB 3"
+                                  className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-sky-300"
+                                >
+                                  <Sparkles className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+
                               <button
                                 type="button"
                                 onClick={() => setEditingBook(book)}

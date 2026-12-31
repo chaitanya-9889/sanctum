@@ -8,7 +8,7 @@ Sanctum is a 100% client-side, offline-first e-book library and reader website f
 | --- | --- | --- | --- |
 | **Phase 1** | Foundation & Offline Reader | **Completed** | Zero-trust sanitizer & DRM detector, SHA-256 dedup, OPFS + IndexedDB `bookBlobs` fallback, zero-copy local folder mounting, bulk importer, `foliate-js` reader, `pdfjs-dist` local-worker reader, lazy code-splitting, Vitest unit tests, offline SW caching (`manifest: false`). |
 | **Phase 2** | Library Management, Typography & Study | **Completed (Sprint 2.2)** | `sanctum-db` v4 (`shelves`, `by-folderId`, `searchIndex`), filters/sorting, metadata & cover editor, 4 themes + typography + Visual-Safe Dark Mode, inline footnote popovers (`DOMPurify`), click-to-zoom image/SVG lightbox, CFI highlights/notes/bookmarks via `foliate-js` overlayer, PDF bookmarks/notes, Markdown (`.md`) export, in-book search, and `Ctrl+K` cross-library full-text search. |
-| **Phase 3** | Knowledge Graph & Vault Portability | Planned | Cross-book knowledge graph, topic analytics for Data Science & Cybersecurity domains, encrypted or plain JSON vault export/import, backup/restore for metadata and annotations without leaving the browser. |
+| **Phase 3** | Client-Side Converter & Knowledge Portability | **In Progress (Sprint 3.1)** | Worker-safe EPUB 3 packager (`fflate`, `mimetype` first & uncompressed), statistical PDF layout reconstruction engine in a dedicated module Web Worker (header/footer stripping, 2-column reading order, font-size mode headings, hyphenation & paragraph repair, scanned-PDF detection), Markdown (`marked`), DOCX (`mammoth`), & TXT importers, lazy `ConverterModal` integrated with library & PDF reader. Local OCR (optional Tesseract.js) planned for Sprint 3.2. |
 | **Phase 4** | Power Reader Workflows | Planned | Keyboard-first command palette, PDF text selection layer & outline navigation, split-pane reference notes, performance tuning for very large technical PDFs and EPUBs. |
 
 ## Module Boundaries
@@ -19,6 +19,7 @@ Sanctum is a 100% client-side, offline-first e-book library and reader website f
 | `src/security/` | Zero-trust validation | `DOMPurify` helpers (`sanitizeText`, `sanitizeHtml`, `sanitizeSvg`), `sanitizeBookDocumentMarkup`, `detectDrm` via `fflate`, `computeSha256` via Web Crypto. |
 | `src/storage/` | Persistence & import | `sanctum-db` v4 schema (`idb`), `BinaryStorage` (OPFS `books/` + IDB `bookBlobs` fallback), persistence & estimate helper, bulk `bookImporter`, and zero-copy `folderMount`. |
 | `src/search/` | Full-text indexing & search | `searchEngine.ts` (pure multi-term matching, ranked snippets, safe React highlight ranges) and `textIndexer.ts` (bounded plain-text chunk extraction for EPUB/foliate and lazy `pdfjs-dist`). |
+| `src/converter/` | Local document & PDF → EPUB 3 converter | Worker-safe `types.ts`, `epubPackager.ts` (`fflate`), and `pdfLayoutAnalyzer.ts`; dedicated module Web Worker `converter.worker.ts`; lazy `pdfToEpub.ts`, `docToEpub.ts` (`marked`/`mammoth`/TXT), and lazy `ConverterModal.tsx`. |
 | `src/reader/` | Format routing, study tools & rendering | Lazy `ReaderShell`, `EpubReader` (highlights/overlayer, footnote popovers, image/SVG lightbox, in-book search, Visual-Safe Dark Mode), `PdfReader` (comfort modes, page notes/bookmarks, in-book search), `foliatePdfStub.ts`, `readerStyles.ts`, `visualSafeDark.ts`, `ReaderSettingsDrawer.tsx`, `FootnotePopover.tsx`, `ImageLightbox.tsx`, `AnnotationsDrawer.tsx`, `InBookSearchDrawer.tsx`, and `markdownExport.ts`. |
 | `src/library/` | Library management & UI | `LibraryView`, `libraryFilters.ts`, `MetadataEditorModal.tsx`, and `GlobalSearchModal.tsx` (`Ctrl+K` cross-library search + indexing progress). |
 | `src/vendor/` | Vendored third-party code | `foliate-js/` tracked as plain files (excluded from ESLint) plus `foliate-js.d.ts` boundary declarations (`view.js` and `overlayer.js`). |
@@ -40,7 +41,7 @@ Upgrade guards preserve all prior records cleanly (`oldVersion < 1`, `< 2`, `< 3
 
 ## Code-Splitting, Bundle Hygiene & Testing
 
-- **Code-splitting:** `App.tsx` lazy-loads `ReaderShell`; `ReaderShell.tsx` lazy-loads `EpubReader` and `PdfReader` inside `<Suspense>`; `bookImporter.ts` and `textIndexer.ts` dynamically import `pdfjs-dist` only when processing PDFs.
+- **Code-splitting:** `App.tsx` lazy-loads `ReaderShell` and `ConverterModal`; `ReaderShell.tsx` lazy-loads `EpubReader`, `PdfReader`, and `ConverterModal` inside `<Suspense>`; `bookImporter.ts`, `textIndexer.ts`, and `pdfToEpub.ts` dynamically import `pdfjs-dist` only when processing PDFs; `docToEpub.ts` dynamically imports `marked` and `mammoth` only when converting Markdown/DOCX files.
 - **PDF.js deduplication:** `vite.config.ts` and `vitest.config.ts` intercept `./pdf.js` imported from `src/vendor/foliate-js/view.js` and route it to `src/reader/foliatePdfStub.ts`.
 - **Automated testing:** Vitest (`vitest.config.ts`, `jsdom`, `VitePWA` excluded) runs `npm test` covering:
   - `src/security/sanitizer.test.ts`
@@ -49,6 +50,9 @@ Upgrade guards preserve all prior records cleanly (`oldVersion < 1`, `< 2`, `< 3
   - `src/reader/readerStyles.test.ts`
   - `src/reader/markdownExport.test.ts`
   - `src/search/searchEngine.test.ts`
+  - `src/converter/epubPackager.test.ts`
+  - `src/converter/pdfLayoutAnalyzer.test.ts`
+  - `src/converter/docToEpub.test.ts`
 
 ## Diagrams
 
@@ -86,6 +90,29 @@ flowchart TD
     Policy --> Lightbox["ImageLightbox (DOMPurify sanitizeSvg data URI + Light Matte)"]
     Policy --> VisualSafe["visualSafeDark.ts (Alpha Sample -> Soft Matte, Zero Invert)"]
     Shell --> Export["markdownExport.ts (.md Blob Download, Immediately Revoked)"]
+```
+
+### 3. Client-Side Converter & Statistical PDF Layout Pipeline
+
+```mermaid
+flowchart LR
+    Source["External File (.pdf, .md, .docx, .txt) or Library PDF"] --> Kind{"Input Format?"}
+    Kind -->|".md / .markdown"| Marked["Lazy marked.parse"]
+    Kind -->|".docx"| Mammoth["Lazy mammoth.convertToHtml"]
+    Kind -->|".txt"| TxtSplit["Normalize + Chapter/Paragraph Split"]
+    Marked --> Purify["DOMPurify sanitizeHtml"]
+    Mammoth --> Purify
+    Purify --> Xhtml["DOMParser -> XHTML XMLSerializer"]
+    Xhtml --> Pack["epubPackager.ts (fflate, mimetype first, level 0)"]
+    TxtSplit --> Pack
+    Kind -->|".pdf"| PdfExtract["Lazy pdfjs-dist Local Worker (spans + outline, cleanup in finally)"]
+    PdfExtract --> Worker["converter.worker.ts (Module Web Worker, AbortSignal cancel)"]
+    Worker --> Margin["Strip Recurring Headers/Footers & Page Numbers"]
+    Margin --> Cols["Detect 2-Column Gutter & Reading Order"]
+    Cols --> Headings["Font-Size Mode + Outline Heading/Chapter Split"]
+    Headings --> Para["Paragraph Rebuild & Hyphenation Repair + Scanned Check"]
+    Para --> Pack
+    Pack --> Output["Transfer ArrayBuffer -> Report + Save to Library / Download .epub"]
 ```
 
 ## Security Notes

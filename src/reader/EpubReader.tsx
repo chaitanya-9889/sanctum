@@ -324,7 +324,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
     const lastChapterRef = useRef<string | undefined>(undefined)
     const preferencesRef = useRef(preferences)
     const prevFlowRef = useRef(preferences.flow)
-    const searchCancelRef = useRef(false)
+    const searchGenRef = useRef(0)
 
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
@@ -457,7 +457,8 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
     const runInBookSearch = useCallback(async (query: string) => {
       const view = viewRef.current
       if (!view) return
-      searchCancelRef.current = false
+      const gen = searchGenRef.current + 1
+      searchGenRef.current = gen
       setSearching(true)
       setHasSearched(true)
       setSearchProgress(0)
@@ -466,7 +467,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
       try {
         let counter = 0
         for await (const yielded of view.search({ query })) {
-          if (searchCancelRef.current) break
+          if (searchGenRef.current !== gen) break
           if (yielded === 'done') {
             setSearchProgress(1)
             break
@@ -478,7 +479,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
             const batch: InBookSearchResult[] = yielded.subitems.map((sub) => {
               counter += 1
               return {
-                id: `epub-sr-${counter}`,
+                id: `epub-sr-${gen}-${counter}`,
                 label,
                 pre: sub.excerpt.pre,
                 match: sub.excerpt.match,
@@ -486,25 +487,31 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
                 cfi: sub.cfi,
               }
             })
-            setSearchResults((prev) => [...prev, ...batch])
+            if (searchGenRef.current === gen) {
+              setSearchResults((prev) => [...prev, ...batch])
+            }
           }
         }
       } catch (err: unknown) {
-        console.warn('In-book search error:', err)
+        if (searchGenRef.current === gen) {
+          console.warn('In-book search error:', err)
+        }
       } finally {
-        setSearching(false)
+        if (searchGenRef.current === gen) {
+          setSearching(false)
+        }
       }
     }, [])
 
     const cancelInBookSearch = useCallback(() => {
-      searchCancelRef.current = true
+      searchGenRef.current += 1
       setSearching(false)
     }, [])
 
     // Clear search highlights when closing search drawer
     useEffect(() => {
       if (!searchOpen) {
-        searchCancelRef.current = true
+        searchGenRef.current += 1
         try {
           viewRef.current?.clearSearch()
         } catch {
@@ -880,7 +887,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
 
       return () => {
         cancelled = true
-        searchCancelRef.current = true
+        searchGenRef.current += 1
         window.removeEventListener('keydown', handleKeydown)
         if (selectionTimerRef.current !== null) {
           window.clearTimeout(selectionTimerRef.current)

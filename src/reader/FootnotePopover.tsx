@@ -1,5 +1,5 @@
 import { ArrowUpRight, X } from 'lucide-react'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, type MouseEvent } from 'react'
 import { sanitizeHtml } from '../security/sanitizer'
 
 export interface FootnotePopoverData {
@@ -28,6 +28,17 @@ export function FootnotePopover({
   onClose,
 }: FootnotePopoverProps) {
   const safeHtml = useMemo(() => sanitizeHtml(footnote.html), [footnote.html])
+
+  const handleContentClick = (event: MouseEvent<HTMLDivElement>) => {
+    const target = event.target
+    if (!(target instanceof Element)) return
+    const anchor = target.closest('a[href]')
+    if (!anchor) return
+    const href = anchor.getAttribute('href')?.trim() ?? ''
+    if (href.startsWith('#')) {
+      event.preventDefault()
+    }
+  }
 
   useEffect(() => {
     const onKeydown = (event: KeyboardEvent) => {
@@ -78,6 +89,7 @@ export function FootnotePopover({
 
         <div
           className="max-h-[50vh] overflow-y-auto px-4 py-3 text-sm leading-relaxed text-slate-200 [&_a]:text-sky-400 [&_a]:underline [&_code]:rounded [&_code]:bg-slate-950 [&_code]:px-1 [&_p+p]:mt-2"
+          onClick={handleContentClick}
           dangerouslySetInnerHTML={{ __html: safeHtml }}
         />
 
