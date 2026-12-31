@@ -419,6 +419,19 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
       }
     }, [])
 
+    // Closing a tab or switching apps skips unmount, so save right away.
+    useEffect(() => {
+      const onHide = () => {
+        if (document.visibilityState === 'hidden') flushPendingProgress()
+      }
+      document.addEventListener('visibilitychange', onHide)
+      window.addEventListener('pagehide', flushPendingProgress)
+      return () => {
+        document.removeEventListener('visibilitychange', onHide)
+        window.removeEventListener('pagehide', flushPendingProgress)
+      }
+    }, [flushPendingProgress])
+
     const scheduleProgressSave = useCallback((progress: ReadingProgress) => {
       pendingProgressRef.current = progress
       if (saveTimerRef.current !== null) {

@@ -18,6 +18,7 @@ const PRODUCTION_CSP = [
   "frame-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",
+  "form-action 'none'",
 ].join('; ')
 
 const FOLIATE_VIEW_PATH = fileURLToPath(

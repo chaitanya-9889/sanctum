@@ -274,7 +274,8 @@ async function extractFoliateMetadata(
 
     // Average ~1,400 bytes of markup per ~200 words (~235 wpm reading pace for technical prose).
     const estimatedMinutes =
-      totalSectionBytes > 0
+      // CBZ sections are images, so their byte size says nothing about words.
+      format !== 'cbz' && totalSectionBytes > 0
         ? Math.round(
             Math.min(
               MAX_ESTIMATED_MINUTES,

@@ -97,6 +97,8 @@ export const binaryStorage: BinaryStorage = {
             'OPFS write failed; switching to IndexedDB bookBlobs fallback.',
             err,
           )
+          // Drop the empty/partial file so it can't shadow the fallback copy.
+          await dir.removeEntry(fileName).catch(() => undefined)
           cachedBooksDir = null
           resolvedBackend = 'indexeddb'
         }
@@ -118,7 +120,10 @@ export const binaryStorage: BinaryStorage = {
       if (dir) {
         try {
           const handle = await dir.getFileHandle(fileName)
-          return await handle.getFile()
+          const file = await handle.getFile()
+          if (file.size > 0) return file
+          // Empty leftover from a failed write: use the IndexedDB copy.
+          return (await getFallbackBlob(bookId)) ?? null
         } catch (err: unknown) {
           if (err instanceof DOMException && err.name === 'NotFoundError') {
             // Check fallback store in case this book was saved prior to OPFS availability.
