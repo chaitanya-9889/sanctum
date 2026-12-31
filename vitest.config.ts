@@ -5,13 +5,19 @@ import { defineConfig } from 'vitest/config'
 const FOLIATE_VIEW_PATH = fileURLToPath(
   new URL('./src/vendor/foliate-js/view.js', import.meta.url),
 )
+const FOLIATE_OVERLAYER_PATH = fileURLToPath(
+  new URL('./src/vendor/foliate-js/overlayer.js', import.meta.url),
+)
 const FOLIATE_PDF_STUB_PATH = fileURLToPath(
   new URL('./src/reader/foliatePdfStub.ts', import.meta.url),
 )
 
 export default defineConfig({
   resolve: {
-    alias: [{ find: 'foliate-js/view.js', replacement: FOLIATE_VIEW_PATH }],
+    alias: [
+      { find: 'foliate-js/view.js', replacement: FOLIATE_VIEW_PATH },
+      { find: 'foliate-js/overlayer.js', replacement: FOLIATE_OVERLAYER_PATH },
+    ],
   },
   plugins: [
     {

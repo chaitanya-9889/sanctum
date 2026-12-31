@@ -1,5 +1,6 @@
 import { Loader2 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { GlobalSearchModal } from './library/GlobalSearchModal'
 import { LibraryView } from './library/LibraryView'
 import { importBookFiles } from './storage/bookImporter'
 import {
@@ -30,6 +31,7 @@ import type {
   BookRecord,
   ImportResult,
   MountedFolderRecord,
+  PendingJumpTarget,
   ReadingProgress,
   ShelfRecord,
   StorageStatus,
@@ -52,6 +54,10 @@ export default function App() {
   )
   const [storageStatus, setStorageStatus] = useState<StorageStatus | null>(null)
   const [selectedBook, setSelectedBook] = useState<BookRecord | null>(null)
+  const [pendingTarget, setPendingTarget] = useState<PendingJumpTarget | null>(
+    null,
+  )
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
   const [initializing, setInitializing] = useState(true)
   const [importing, setImporting] = useState(false)
   const [folderBusyId, setFolderBusyId] = useState<string | null>(null)
@@ -120,6 +126,19 @@ export default function App() {
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    const onKeydown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        if (!selectedBook) {
+          event.preventDefault()
+          setGlobalSearchOpen((open) => !open)
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeydown)
+    return () => window.removeEventListener('keydown', onKeydown)
+  }, [selectedBook])
 
   const handleImportFiles = useCallback(
     async (files: FileList | File[]) => {
@@ -268,8 +287,23 @@ export default function App() {
     [refreshLibrary],
   )
 
+  const handleOpenBook = useCallback((book: BookRecord) => {
+    setPendingTarget(null)
+    setSelectedBook(book)
+  }, [])
+
+  const handleSelectSearchResult = useCallback(
+    (book: BookRecord, target: PendingJumpTarget) => {
+      setGlobalSearchOpen(false)
+      setPendingTarget(target)
+      setSelectedBook(book)
+    },
+    [],
+  )
+
   const handleBackToLibrary = useCallback(() => {
     setSelectedBook(null)
+    setPendingTarget(null)
     void refreshLibrary()
   }, [refreshLibrary])
 
@@ -294,6 +328,7 @@ export default function App() {
       >
         <ReaderShell
           book={selectedBook}
+          initialTarget={pendingTarget}
           onBookUpdated={(updated) => {
             setSelectedBook(updated)
             setBooks((prev) =>
@@ -307,29 +342,39 @@ export default function App() {
   }
 
   return (
-    <LibraryView
-      books={books}
-      shelves={shelves}
-      mountedFolders={mountedFolders}
-      folderSupported={folderSupported}
-      folderBusyId={folderBusyId}
-      folderError={folderError}
-      progressMap={progressMap}
-      storageStatus={storageStatus}
-      importing={importing}
-      importProgress={importProgress}
-      lastImportResult={lastImportResult}
-      onDismissImportResult={() => setLastImportResult(null)}
-      onDismissFolderError={() => setFolderError(null)}
-      onImportFiles={handleImportFiles}
-      onMountFolder={handleMountFolder}
-      onRescanFolder={handleRescanFolder}
-      onUnmountFolder={handleUnmountFolder}
-      onCreateShelf={handleCreateShelf}
-      onDeleteShelf={handleDeleteShelf}
-      onUpdateBookMetadata={handleUpdateBookMetadata}
-      onOpenBook={setSelectedBook}
-      onDeleteBook={handleDeleteBook}
-    />
+    <>
+      <LibraryView
+        books={books}
+        shelves={shelves}
+        mountedFolders={mountedFolders}
+        folderSupported={folderSupported}
+        folderBusyId={folderBusyId}
+        folderError={folderError}
+        progressMap={progressMap}
+        storageStatus={storageStatus}
+        importing={importing}
+        importProgress={importProgress}
+        lastImportResult={lastImportResult}
+        onDismissImportResult={() => setLastImportResult(null)}
+        onDismissFolderError={() => setFolderError(null)}
+        onImportFiles={handleImportFiles}
+        onMountFolder={handleMountFolder}
+        onRescanFolder={handleRescanFolder}
+        onUnmountFolder={handleUnmountFolder}
+        onCreateShelf={handleCreateShelf}
+        onDeleteShelf={handleDeleteShelf}
+        onUpdateBookMetadata={handleUpdateBookMetadata}
+        onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
+        onOpenBook={handleOpenBook}
+        onDeleteBook={handleDeleteBook}
+      />
+      {globalSearchOpen && (
+        <GlobalSearchModal
+          books={books}
+          onSelectResult={handleSelectSearchResult}
+          onClose={() => setGlobalSearchOpen(false)}
+        />
+      )}
+    </>
   )
 }

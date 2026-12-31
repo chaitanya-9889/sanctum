@@ -101,15 +101,44 @@ export interface ReadingProgress {
   updatedAt: number
 }
 
+export type AnnotationType = 'highlight' | 'bookmark' | 'note'
+export type HighlightColor = 'amber' | 'emerald' | 'sky' | 'rose'
+
 export interface AnnotationRecord {
   id: string
   bookId: string
-  locator: string
+  type: AnnotationType
+  color?: HighlightColor
+  cfi?: string
+  page?: number
+  chapterTitle?: string
   quote: string
-  note: string
-  color: string
+  note?: string
+  locator?: string
   createdAt: number
   updatedAt: number
+}
+
+export interface SearchChunk {
+  index: number
+  label: string
+  href?: string
+  page?: number
+  text: string
+}
+
+export interface SearchIndexEntry {
+  bookId: string
+  updatedAt: number
+  chunkCount: number
+  chunks: SearchChunk[]
+}
+
+export interface PendingJumpTarget {
+  cfi?: string
+  href?: string
+  page?: number
+  query?: string
 }
 
 export interface SettingRecord {

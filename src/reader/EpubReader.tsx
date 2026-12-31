@@ -1,44 +1,121 @@
 import {
   ChevronLeft,
   ChevronRight,
+  Copy,
   List,
   Loader2,
+  StickyNote,
   X,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  sanitizeBookDocumentMarkup,
-  sanitizeText,
-} from '../security/sanitizer'
-import { saveProgress } from '../storage/db'
+import { Overlayer } from 'foliate-js/overlayer.js'
 import type {
-  BookRecord,
-  ReaderPreferences,
-  ReadingProgress,
-  TocItem,
-} from '../types/book'
-import type {
+  FoliateAnnotation,
+  FoliateDrawAnnotationDetail,
+  FoliateLinkDetail,
   FoliateLoadDetail,
   FoliateRelocateDetail,
+  FoliateShowAnnotationDetail,
   FoliateTocItem,
   FoliateTransformDataDetail,
   FoliateTransformLoadDetail,
   FoliateViewElement,
 } from 'foliate-js/view.js'
 import {
+  forwardRef,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react'
+import {
+  sanitizeBookDocumentMarkup,
+  sanitizeHtml,
+  sanitizeText,
+} from '../security/sanitizer'
+import { saveProgress } from '../storage/db'
+import type {
+  AnnotationRecord,
+  BookRecord,
+  HighlightColor,
+  PendingJumpTarget,
+  ReaderPreferences,
+  ReadingProgress,
+  TocItem,
+} from '../types/book'
+import { FootnotePopover, type FootnotePopoverData } from './FootnotePopover'
+import { HIGHLIGHT_COLOR_HEX } from './markdownExport'
+import { ImageLightbox, type LightboxVisual } from './ImageLightbox'
+import {
+  InBookSearchDrawer,
+  type InBookSearchResult,
+} from './InBookSearchDrawer'
+import {
   buildReaderCss,
   isDarkReaderTheme,
   READER_THEME_PALETTES,
 } from './readerStyles'
-import { applyVisualSafeDarkMode } from './visualSafeDark'
+import {
+  applyVisualSafeDarkMode,
+  TRANSPARENT_VISUAL_CLASS,
+} from './visualSafeDark'
 
+const EPUB_OPS_NS = 'http://www.idpf.org/2007/ops'
 const MARKUP_MIME_TYPES = new Set([
   'application/xhtml+xml',
   'text/html',
   'image/svg+xml',
 ])
+const MIN_LIGHTBOX_IMG_SIZE = 48
+const MIN_LIGHTBOX_SVG_SIZE = 64
+const HIGHLIGHT_COLORS: HighlightColor[] = ['amber', 'emerald', 'sky', 'rose']
 
 const textDecoder = new TextDecoder()
+
+export interface EpubReaderHandle {
+  getCurrentLocation: () => { cfi?: string; chapterTitle?: string }
+  goToTarget: (target: { cfi?: string; href?: string }) => Promise<void>
+  syncAnnotationRemoved: (cfi: string) => void
+  syncAnnotationAdded: (annotation: AnnotationRecord) => void
+}
+
+interface EpubReaderProps {
+  book: BookRecord
+  blob: Blob
+  preferences: ReaderPreferences
+  annotations: AnnotationRecord[]
+  searchOpen: boolean
+  initialProgress?: ReadingProgress
+  initialTarget?: PendingJumpTarget | null
+  onProgressChange: (fraction: number, label: string) => void
+  onCreateHighlight: (payload: {
+    cfi: string
+    quote: string
+    color: HighlightColor
+    chapterTitle?: string
+    openNoteEditor: boolean
+  }) => Promise<AnnotationRecord | undefined>
+  onOpenAnnotation: (annotationId: string) => void
+  onCloseSearch: () => void
+}
+
+interface AttachedDocEntry {
+  doc: Document
+  index: number
+  keydownHandler: (event: KeyboardEvent) => void
+  mouseupHandler: () => void
+  selectionHandler: () => void
+  imageCleanups: Array<() => void>
+  cleanupVisuals: () => void
+}
+
+interface SelectionToolbarState {
+  x: number
+  y: number
+  quote: string
+  cfi: string
+  sectionIndex: number
+}
 
 function normalizeToc(items: FoliateTocItem[] | null | undefined): TocItem[] {
   if (!items || items.length === 0) return []
@@ -75,18 +152,94 @@ function isTypingTarget(target: EventTarget | null): boolean {
   )
 }
 
-interface EpubReaderProps {
-  book: BookRecord
-  blob: Blob
-  preferences: ReaderPreferences
-  initialProgress?: ReadingProgress
-  onProgressChange: (fraction: number, label: string) => void
+function getFootnoteKind(el: Element | null): FootnotePopoverData['kind'] {
+  const types = new Set(
+    el?.getAttributeNS(EPUB_OPS_NS, 'type')?.split(/\s+/) ?? [],
+  )
+  const roles = new Set(el?.getAttribute('role')?.split(/\s+/) ?? [])
+  if (roles.has('doc-endnote') || types.has('endnote') || types.has('rearnote')) {
+    return 'endnote'
+  }
+  if (roles.has('doc-footnote') || types.has('footnote')) {
+    return 'footnote'
+  }
+  if (roles.has('doc-biblioentry') || types.has('biblioentry')) {
+    return 'reference'
+  }
+  return 'note'
 }
 
-interface AttachedDocEntry {
-  doc: Document
-  handler: (event: KeyboardEvent) => void
-  cleanupVisuals: () => void
+function isFootnoteAnchor(a: HTMLAnchorElement): boolean {
+  const types = new Set(
+    a.getAttributeNS(EPUB_OPS_NS, 'type')?.split(/\s+/) ?? [],
+  )
+  const roles = new Set(a.getAttribute('role')?.split(/\s+/) ?? [])
+  if (types.has('backlink') || roles.has('doc-backlink')) return false
+  if (
+    types.has('noteref') ||
+    types.has('biblioref') ||
+    types.has('glossref') ||
+    roles.has('doc-noteref') ||
+    roles.has('doc-biblioref') ||
+    roles.has('doc-glossref')
+  ) {
+    return true
+  }
+  if (a.querySelector('sup') || a.closest('sup')) {
+    return true
+  }
+  const win = a.ownerDocument.defaultView
+  const verticalAlign = win?.getComputedStyle(a).verticalAlign ?? ''
+  return verticalAlign === 'super' || verticalAlign === 'text-top'
+}
+
+function extractFootnoteBlockHtml(
+  doc: Document,
+  anchorNode: Element | Range | number | null,
+): { html: string; kind: FootnotePopoverData['kind'] } | null {
+  if (!anchorNode || typeof anchorNode === 'number') return null
+  const el =
+    anchorNode instanceof Element
+      ? anchorNode
+      : anchorNode.startContainer instanceof Element
+        ? anchorNode.startContainer
+        : anchorNode.startContainer.parentElement
+  if (!el) return null
+
+  const inlineTags = new Set(['A', 'SPAN', 'SUP', 'SUB', 'EM', 'STRONG', 'I', 'B', 'SMALL'])
+  let block: Element = el
+  while (inlineTags.has(block.tagName.toUpperCase()) && block.parentElement && block.parentElement !== doc.body) {
+    block = block.parentElement
+  }
+
+  const rawHtml =
+    block === doc.body
+      ? el.nextElementSibling?.outerHTML ?? el.outerHTML
+      : block.matches('aside, li')
+        ? block.innerHTML
+        : block.outerHTML
+  const sanitized = sanitizeHtml(rawHtml)
+  if (!sanitized.trim()) return null
+  return { html: sanitized, kind: getFootnoteKind(block) }
+}
+
+function getViewportRectForRange(
+  doc: Document,
+  range: Range,
+): { x: number; y: number } | null {
+  const rect = range.getBoundingClientRect()
+  if (rect.width === 0 && rect.height === 0) return null
+  const frameEl = doc.defaultView?.frameElement
+  const frameRect = frameEl?.getBoundingClientRect()
+  const offsetX = frameRect?.left ?? 0
+  const offsetY = frameRect?.top ?? 0
+  const x = Math.min(
+    window.innerWidth - 150,
+    Math.max(150, offsetX + rect.left + rect.width / 2),
+  )
+  const preferredTop = offsetY + rect.top - 52
+  const y = preferredTop > 64 ? preferredTop : Math.min(window.innerHeight - 96, offsetY + rect.bottom + 12)
+  return { x, y }
 }
 
 function TocList({
@@ -139,469 +292,923 @@ function TocList({
   )
 }
 
-export function EpubReader({
-  book,
-  blob,
-  preferences,
-  initialProgress,
-  onProgressChange,
-}: EpubReaderProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null)
-  const viewRef = useRef<FoliateViewElement | null>(null)
-  const docEntriesRef = useRef<AttachedDocEntry[]>([])
-  const pendingProgressRef = useRef<ReadingProgress | null>(null)
-  const saveTimerRef = useRef<number | null>(null)
-  const onProgressChangeRef = useRef(onProgressChange)
-  const initialCfiRef = useRef(initialProgress?.cfi)
-  const lastCfiRef = useRef<string | undefined>(initialProgress?.cfi)
-  const preferencesRef = useRef(preferences)
-  const prevFlowRef = useRef(preferences.flow)
+export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
+  function EpubReader(
+    {
+      book,
+      blob,
+      preferences,
+      annotations,
+      searchOpen,
+      initialProgress,
+      initialTarget,
+      onProgressChange,
+      onCreateHighlight,
+      onOpenAnnotation,
+      onCloseSearch,
+    },
+    ref,
+  ) {
+    const containerRef = useRef<HTMLDivElement | null>(null)
+    const viewRef = useRef<FoliateViewElement | null>(null)
+    const docEntriesRef = useRef<AttachedDocEntry[]>([])
+    const pendingProgressRef = useRef<ReadingProgress | null>(null)
+    const saveTimerRef = useRef<number | null>(null)
+    const selectionTimerRef = useRef<number | null>(null)
+    const onProgressChangeRef = useRef(onProgressChange)
+    const onOpenAnnotationRef = useRef(onOpenAnnotation)
+    const annotationsRef = useRef<AnnotationRecord[]>(annotations)
+    const initialCfiRef = useRef(initialTarget?.cfi ?? initialProgress?.cfi)
+    const initialHrefRef = useRef(initialTarget?.href)
+    const lastCfiRef = useRef<string | undefined>(initialProgress?.cfi)
+    const lastChapterRef = useRef<string | undefined>(undefined)
+    const preferencesRef = useRef(preferences)
+    const prevFlowRef = useRef(preferences.flow)
+    const searchCancelRef = useRef(false)
 
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [toc, setToc] = useState<TocItem[]>([])
-  const [tocOpen, setTocOpen] = useState(false)
-  const [activeHref, setActiveHref] = useState<string | null>(null)
-  const [fraction, setFraction] = useState(initialProgress?.fraction ?? 0)
-  const [locationLabel, setLocationLabel] = useState('')
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState<string | null>(null)
+    const [toc, setToc] = useState<TocItem[]>([])
+    const [tocOpen, setTocOpen] = useState(false)
+    const [activeHref, setActiveHref] = useState<string | null>(null)
+    const [fraction, setFraction] = useState(initialProgress?.fraction ?? 0)
+    const [locationLabel, setLocationLabel] = useState('')
+    const [footnote, setFootnote] = useState<FootnotePopoverData | null>(null)
+    const [lightbox, setLightbox] = useState<LightboxVisual | null>(null)
+    const [selectionBar, setSelectionBar] =
+      useState<SelectionToolbarState | null>(null)
 
-  useEffect(() => {
-    onProgressChangeRef.current = onProgressChange
-  }, [onProgressChange])
+    const [searching, setSearching] = useState(false)
+    const [searchProgress, setSearchProgress] = useState(0)
+    const [searchResults, setSearchResults] = useState<InBookSearchResult[]>([])
+    const [hasSearched, setHasSearched] = useState(false)
 
-  useEffect(() => {
-    preferencesRef.current = preferences
-  }, [preferences])
+    useEffect(() => {
+      onProgressChangeRef.current = onProgressChange
+    }, [onProgressChange])
 
-  const pruneDetachedDocs = useCallback(() => {
-    const kept: AttachedDocEntry[] = []
-    for (const entry of docEntriesRef.current) {
-      if (!entry.doc.defaultView || !entry.doc.isConnected) {
-        entry.doc.removeEventListener('keydown', entry.handler)
-        entry.cleanupVisuals()
-      } else {
-        kept.push(entry)
+    useEffect(() => {
+      onOpenAnnotationRef.current = onOpenAnnotation
+    }, [onOpenAnnotation])
+
+    useEffect(() => {
+      annotationsRef.current = annotations
+    }, [annotations])
+
+    useEffect(() => {
+      preferencesRef.current = preferences
+    }, [preferences])
+
+    useImperativeHandle(ref, () => ({
+      getCurrentLocation() {
+        return {
+          cfi: lastCfiRef.current,
+          chapterTitle: lastChapterRef.current,
+        }
+      },
+      async goToTarget(target) {
+        const view = viewRef.current
+        if (!view) return
+        if (target.cfi) {
+          await view.goTo(target.cfi).catch(() => undefined)
+        } else if (target.href) {
+          await view.goTo(target.href).catch(() => undefined)
+        }
+      },
+      syncAnnotationRemoved(cfi) {
+        void viewRef.current?.deleteAnnotation({ value: cfi }).catch(() => undefined)
+      },
+      syncAnnotationAdded(annotation) {
+        if (!annotation.cfi || annotation.type !== 'highlight') return
+        const payload: FoliateAnnotation = {
+          value: annotation.cfi,
+          color: annotation.color ?? 'amber',
+          note: annotation.note,
+        }
+        void viewRef.current?.addAnnotation(payload).catch(() => undefined)
+      },
+    }))
+
+    const pruneDetachedDocs = useCallback(() => {
+      const kept: AttachedDocEntry[] = []
+      for (const entry of docEntriesRef.current) {
+        if (!entry.doc.defaultView || !entry.doc.isConnected) {
+          entry.doc.removeEventListener('keydown', entry.keydownHandler)
+          entry.doc.removeEventListener('mouseup', entry.mouseupHandler)
+          entry.doc.removeEventListener('selectionchange', entry.selectionHandler)
+          for (const cleanup of entry.imageCleanups) cleanup()
+          entry.cleanupVisuals()
+        } else {
+          kept.push(entry)
+        }
       }
-    }
-    docEntriesRef.current = kept
-  }, [])
+      docEntriesRef.current = kept
+    }, [])
 
-  const flushPendingProgress = useCallback(() => {
-    if (saveTimerRef.current !== null) {
-      window.clearTimeout(saveTimerRef.current)
-      saveTimerRef.current = null
-    }
-    const pending = pendingProgressRef.current
-    if (pending) {
-      pendingProgressRef.current = null
-      void saveProgress(pending).catch((err: unknown) => {
-        console.warn('Failed to persist reading progress:', err)
-      })
-    }
-  }, [])
-
-  const scheduleProgressSave = useCallback((progress: ReadingProgress) => {
-    pendingProgressRef.current = progress
-    if (saveTimerRef.current !== null) {
-      window.clearTimeout(saveTimerRef.current)
-    }
-    saveTimerRef.current = window.setTimeout(() => {
-      saveTimerRef.current = null
-      const latest = pendingProgressRef.current
-      if (latest) {
+    const flushPendingProgress = useCallback(() => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current)
+        saveTimerRef.current = null
+      }
+      const pending = pendingProgressRef.current
+      if (pending) {
         pendingProgressRef.current = null
-        void saveProgress(latest).catch((err: unknown) => {
+        void saveProgress(pending).catch((err: unknown) => {
           console.warn('Failed to persist reading progress:', err)
         })
       }
-    }, 350)
-  }, [])
+    }, [])
 
-  const goPrev = useCallback(() => {
-    void viewRef.current?.goLeft().catch(() => undefined)
-  }, [])
-
-  const goNext = useCallback(() => {
-    void viewRef.current?.goRight().catch(() => undefined)
-  }, [])
-
-  const handleSelectToc = useCallback((href: string) => {
-    setTocOpen(false)
-    void viewRef.current?.goTo(href).catch((err: unknown) => {
-      console.warn('Failed to jump to TOC item:', err)
-    })
-  }, [])
-
-  // Mount foliate-view once per book/blob
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-
-    let cancelled = false
-    let mountedView: FoliateViewElement | null = null
-
-    const handleKeydown = (event: KeyboardEvent) => {
-      if (isTypingTarget(event.target)) return
-      if (event.key === 'ArrowLeft') {
-        event.preventDefault()
-        void mountedView?.goLeft().catch(() => undefined)
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault()
-        void mountedView?.goRight().catch(() => undefined)
-      } else if (event.key === 'Escape') {
-        setTocOpen(false)
+    const scheduleProgressSave = useCallback((progress: ReadingProgress) => {
+      pendingProgressRef.current = progress
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current)
       }
-    }
+      saveTimerRef.current = window.setTimeout(() => {
+        saveTimerRef.current = null
+        const latest = pendingProgressRef.current
+        if (latest) {
+          pendingProgressRef.current = null
+          void saveProgress(latest).catch((err: unknown) => {
+            console.warn('Failed to persist reading progress:', err)
+          })
+        }
+      }, 350)
+    }, [])
 
-    const handleRelocate = (event: Event) => {
-      const detail = (event as CustomEvent<FoliateRelocateDetail>).detail
-      if (!detail) return
-      if (detail.cfi) {
-        lastCfiRef.current = detail.cfi
-      }
-      const nextFraction = Math.min(1, Math.max(0, detail.fraction ?? 0))
-      const label = detail.pageItem?.label
-        ? `Page ${sanitizeText(detail.pageItem.label)}`
-        : detail.location?.current !== undefined &&
-            detail.location?.total !== undefined
-          ? `Loc ${detail.location.current} / ${detail.location.total}`
-          : `${Math.round(nextFraction * 100)}%`
+    const goPrev = useCallback(() => {
+      setSelectionBar(null)
+      void viewRef.current?.goLeft().catch(() => undefined)
+    }, [])
 
-      setFraction(nextFraction)
-      setLocationLabel(label)
-      setActiveHref(detail.tocItem?.href ?? null)
-      onProgressChangeRef.current(nextFraction, label)
+    const goNext = useCallback(() => {
+      setSelectionBar(null)
+      void viewRef.current?.goRight().catch(() => undefined)
+    }, [])
 
-      scheduleProgressSave({
-        bookId: book.id,
-        format: book.format,
-        cfi: detail.cfi,
-        location: detail.location?.current,
-        fraction: nextFraction,
-        updatedAt: Date.now(),
+    const handleSelectToc = useCallback((href: string) => {
+      setTocOpen(false)
+      setSelectionBar(null)
+      void viewRef.current?.goTo(href).catch((err: unknown) => {
+        console.warn('Failed to jump to TOC item:', err)
       })
-    }
+    }, [])
 
-    const handleSectionLoad = (event: Event) => {
-      const detail = (event as CustomEvent<FoliateLoadDetail>).detail
-      if (!detail?.doc) return
-      pruneDetachedDocs()
-      stripResidualScripts(detail.doc)
-      const currentPrefs = preferencesRef.current
-      const enableVisualSafe =
-        isDarkReaderTheme(currentPrefs.theme) && currentPrefs.visualSafeDark
-      const cleanupVisuals = applyVisualSafeDarkMode(
-        detail.doc,
-        enableVisualSafe,
-      )
-      detail.doc.addEventListener('keydown', handleKeydown)
-      docEntriesRef.current.push({
-        doc: detail.doc,
-        handler: handleKeydown,
-        cleanupVisuals,
-      })
-    }
+    const runInBookSearch = useCallback(async (query: string) => {
+      const view = viewRef.current
+      if (!view) return
+      searchCancelRef.current = false
+      setSearching(true)
+      setHasSearched(true)
+      setSearchProgress(0)
+      setSearchResults([])
 
-    const handleTransformLoad = (event: Event) => {
-      const detail = (event as CustomEvent<FoliateTransformLoadDetail>).detail
-      if (!detail) return
-      if (detail.isScript) {
-        detail.allow = false
-      }
-    }
-
-    const handleTransformData = (event: Event) => {
-      const detail = (event as CustomEvent<FoliateTransformDataDetail>).detail
-      if (!detail) return
-      const mimeType = detail.type?.split(';')[0]?.trim().toLowerCase() ?? ''
-      if (!MARKUP_MIME_TYPES.has(mimeType)) return
-
-      detail.data = Promise.resolve(detail.data)
-        .then(async (payload) => {
-          let text: string
-          if (typeof payload === 'string') {
-            text = payload
-          } else if (payload instanceof Blob) {
-            text = await payload.text()
-          } else {
-            text = textDecoder.decode(new Uint8Array(payload))
-          }
-          return sanitizeBookDocumentMarkup(text, mimeType)
-        })
-        .catch((err: unknown) => {
-          console.warn(`Failed to sanitize resource ${detail.name}:`, err)
-          return ''
-        })
-    }
-
-    const mount = async () => {
-      setLoading(true)
-      setError(null)
       try {
-        await import('foliate-js/view.js')
-        if (cancelled) return
+        let counter = 0
+        for await (const yielded of view.search({ query })) {
+          if (searchCancelRef.current) break
+          if (yielded === 'done') {
+            setSearchProgress(1)
+            break
+          }
+          if ('progress' in yielded) {
+            setSearchProgress(yielded.progress)
+          } else if ('subitems' in yielded) {
+            const label = sanitizeText(yielded.label) || 'Section'
+            const batch: InBookSearchResult[] = yielded.subitems.map((sub) => {
+              counter += 1
+              return {
+                id: `epub-sr-${counter}`,
+                label,
+                pre: sub.excerpt.pre,
+                match: sub.excerpt.match,
+                post: sub.excerpt.post,
+                cfi: sub.cfi,
+              }
+            })
+            setSearchResults((prev) => [...prev, ...batch])
+          }
+        }
+      } catch (err: unknown) {
+        console.warn('In-book search error:', err)
+      } finally {
+        setSearching(false)
+      }
+    }, [])
 
-        const view = document.createElement('foliate-view') as FoliateViewElement
-        view.style.width = '100%'
-        view.style.height = '100%'
-        view.style.display = 'block'
+    const cancelInBookSearch = useCallback(() => {
+      searchCancelRef.current = true
+      setSearching(false)
+    }, [])
 
-        container.replaceChildren(view)
-        mountedView = view
-        viewRef.current = view
+    // Clear search highlights when closing search drawer
+    useEffect(() => {
+      if (!searchOpen) {
+        searchCancelRef.current = true
+        try {
+          viewRef.current?.clearSearch()
+        } catch {
+          // Ignore if view unmounted.
+        }
+      }
+    }, [searchOpen])
 
-        const file = new File([blob], book.fileName, { type: book.mimeType })
-        await view.open(file)
-        if (cancelled) {
-          view.close()
-          view.book?.destroy?.()
-          view.remove()
+    // Mount foliate-view once per book/blob
+    useEffect(() => {
+      const container = containerRef.current
+      if (!container) return
+
+      let cancelled = false
+      let mountedView: FoliateViewElement | null = null
+
+      const handleKeydown = (event: KeyboardEvent) => {
+        if (isTypingTarget(event.target)) return
+        if (event.key === 'ArrowLeft') {
+          event.preventDefault()
+          setSelectionBar(null)
+          void mountedView?.goLeft().catch(() => undefined)
+        } else if (event.key === 'ArrowRight') {
+          event.preventDefault()
+          setSelectionBar(null)
+          void mountedView?.goRight().catch(() => undefined)
+        } else if (event.key === 'Escape') {
+          setTocOpen(false)
+          setSelectionBar(null)
+        }
+      }
+
+      const handleRelocate = (event: Event) => {
+        const detail = (event as CustomEvent<FoliateRelocateDetail>).detail
+        if (!detail) return
+        if (detail.cfi) {
+          lastCfiRef.current = detail.cfi
+        }
+        if (detail.tocItem?.label) {
+          lastChapterRef.current = sanitizeText(detail.tocItem.label)
+        }
+        const nextFraction = Math.min(1, Math.max(0, detail.fraction ?? 0))
+        const label = detail.pageItem?.label
+          ? `Page ${sanitizeText(detail.pageItem.label)}`
+          : detail.location?.current !== undefined &&
+              detail.location?.total !== undefined
+            ? `Loc ${detail.location.current} / ${detail.location.total}`
+            : `${Math.round(nextFraction * 100)}%`
+
+        setFraction(nextFraction)
+        setLocationLabel(label)
+        setActiveHref(detail.tocItem?.href ?? null)
+        onProgressChangeRef.current(nextFraction, label)
+
+        scheduleProgressSave({
+          bookId: book.id,
+          format: book.format,
+          cfi: detail.cfi,
+          location: detail.location?.current,
+          fraction: nextFraction,
+          updatedAt: Date.now(),
+        })
+      }
+
+      const handleLink = (event: Event) => {
+        const customEvent = event as CustomEvent<FoliateLinkDetail>
+        const { a, href } = customEvent.detail ?? {}
+        if (!a || !href || !mountedView?.book?.resolveHref) return
+        if (!isFootnoteAnchor(a)) return
+
+        customEvent.preventDefault()
+        const resolved = mountedView.book.resolveHref(href)
+        const section =
+          resolved && mountedView.book.sections
+            ? mountedView.book.sections[resolved.index]
+            : undefined
+        if (!resolved || !section || typeof section.createDocument !== 'function') {
+          void mountedView.goTo(href).catch(() => undefined)
           return
         }
 
-        const target = view.book?.transformTarget
-        target?.addEventListener('load', handleTransformLoad)
-        target?.addEventListener('data', handleTransformData)
+        const label = sanitizeText(a.textContent) || 'Note'
+        void Promise.resolve(section.createDocument())
+          .then((doc) => {
+            const extracted = extractFootnoteBlockHtml(doc, resolved.anchor(doc))
+            if (!extracted) {
+              void mountedView?.goTo(href).catch(() => undefined)
+              return
+            }
+            setFootnote({
+              label,
+              html: extracted.html,
+              href,
+              kind: extracted.kind,
+            })
+          })
+          .catch(() => {
+            void mountedView?.goTo(href).catch(() => undefined)
+          })
+      }
 
-        view.addEventListener('load', handleSectionLoad)
-        view.addEventListener('relocate', handleRelocate)
+      const handleCreateOverlay = () => {
+        const view = mountedView
+        if (!view) return
+        for (const ann of annotationsRef.current) {
+          if (ann.type === 'highlight' && ann.cfi) {
+            void view
+              .addAnnotation({
+                value: ann.cfi,
+                color: ann.color ?? 'amber',
+                note: ann.note,
+              })
+              .catch(() => undefined)
+          }
+        }
+      }
 
-        const initialPrefs = preferencesRef.current
-        prevFlowRef.current = initialPrefs.flow
-        view.renderer?.setAttribute('flow', initialPrefs.flow)
-        view.renderer?.setAttribute('gap', '5%')
-        view.renderer?.setAttribute('max-inline-size', `${initialPrefs.maxWidth}px`)
-        view.renderer?.setStyles?.(buildReaderCss(initialPrefs))
+      const handleDrawAnnotation = (event: Event) => {
+        const detail = (event as CustomEvent<FoliateDrawAnnotationDetail>).detail
+        if (!detail) return
+        const colorKey = (detail.annotation.color ?? 'amber') as HighlightColor
+        const hex = HIGHLIGHT_COLOR_HEX[colorKey] ?? HIGHLIGHT_COLOR_HEX.amber
+        detail.draw(Overlayer.highlight, { color: hex })
+      }
 
-        setToc(normalizeToc(view.book?.toc))
+      const handleShowAnnotation = (event: Event) => {
+        const detail = (event as CustomEvent<FoliateShowAnnotationDetail>).detail
+        if (!detail?.value) return
+        const found = annotationsRef.current.find(
+          (ann) => ann.cfi === detail.value,
+        )
+        if (found) {
+          onOpenAnnotationRef.current(found.id)
+        }
+      }
 
-        const savedCfi = initialCfiRef.current
-        if (savedCfi) {
-          try {
-            await view.init({ lastLocation: savedCfi, showTextStart: false })
-          } catch {
+      const handleSectionLoad = (event: Event) => {
+        const detail = (event as CustomEvent<FoliateLoadDetail>).detail
+        if (!detail?.doc) return
+        const { doc, index } = detail
+        pruneDetachedDocs()
+        stripResidualScripts(doc)
+
+        const currentPrefs = preferencesRef.current
+        const enableVisualSafe =
+          isDarkReaderTheme(currentPrefs.theme) && currentPrefs.visualSafeDark
+        const cleanupVisuals = applyVisualSafeDarkMode(doc, enableVisualSafe)
+
+        const updateSelection = () => {
+          const sel = doc.defaultView?.getSelection()
+          if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+            setSelectionBar(null)
+            return
+          }
+          const rawText = sel.toString().trim()
+          if (!rawText) {
+            setSelectionBar(null)
+            return
+          }
+          const range = sel.getRangeAt(0)
+          const pos = getViewportRectForRange(doc, range)
+          const view = mountedView
+          if (!pos || !view) return
+          const cfi = view.getCFI(index, range)
+          setSelectionBar({
+            x: pos.x,
+            y: pos.y,
+            quote: sanitizeText(rawText),
+            cfi,
+            sectionIndex: index,
+          })
+        }
+
+        const mouseupHandler = () => {
+          if (selectionTimerRef.current !== null) {
+            window.clearTimeout(selectionTimerRef.current)
+          }
+          selectionTimerRef.current = window.setTimeout(() => {
+            selectionTimerRef.current = null
+            updateSelection()
+          }, 40)
+        }
+
+        const selectionHandler = () => {
+          const sel = doc.defaultView?.getSelection()
+          if (!sel || sel.isCollapsed) {
+            setSelectionBar((prev) =>
+              prev?.sectionIndex === index ? null : prev,
+            )
+          }
+        }
+
+        const imageCleanups: Array<() => void> = []
+
+        for (const img of Array.from(doc.querySelectorAll('img'))) {
+          if (img.closest('a')) {
+            const anchor = img.closest('a') as HTMLAnchorElement
+            if (isFootnoteAnchor(anchor)) continue
+          }
+          const onClick = (ev: MouseEvent) => {
+            const width = img.getBoundingClientRect().width || img.naturalWidth
+            const height = img.getBoundingClientRect().height || img.naturalHeight
+            if (width < MIN_LIGHTBOX_IMG_SIZE && height < MIN_LIGHTBOX_IMG_SIZE) {
+              return
+            }
+            ev.preventDefault()
+            ev.stopPropagation()
+            setLightbox({
+              kind: 'img',
+              src: img.currentSrc || img.src,
+              alt: img.alt || '',
+              isTransparent: img.classList.contains(TRANSPARENT_VISUAL_CLASS),
+            })
+          }
+          img.style.cursor = 'zoom-in'
+          img.addEventListener('click', onClick)
+          imageCleanups.push(() => img.removeEventListener('click', onClick))
+        }
+
+        for (const svg of Array.from(doc.querySelectorAll('svg'))) {
+          if (svg.closest('svg') !== svg) continue
+          const rect = svg.getBoundingClientRect()
+          const attrW = Number.parseFloat(svg.getAttribute('width') ?? '')
+          const attrH = Number.parseFloat(svg.getAttribute('height') ?? '')
+          const w = rect.width || (Number.isFinite(attrW) ? attrW : 0)
+          const h = rect.height || (Number.isFinite(attrH) ? attrH : 0)
+          if (w < MIN_LIGHTBOX_SVG_SIZE && h < MIN_LIGHTBOX_SVG_SIZE) continue
+
+          const onClick = (ev: MouseEvent) => {
+            ev.preventDefault()
+            ev.stopPropagation()
+            const markup = new XMLSerializer().serializeToString(svg)
+            const alt = svg.querySelector('title')?.textContent ?? ''
+            setLightbox({
+              kind: 'svg',
+              markup,
+              alt,
+              isTransparent: true,
+            })
+          }
+          ;(svg as SVGSVGElement).style.cursor = 'zoom-in'
+          svg.addEventListener('click', onClick)
+          imageCleanups.push(() => svg.removeEventListener('click', onClick))
+        }
+
+        doc.addEventListener('keydown', handleKeydown)
+        doc.addEventListener('mouseup', mouseupHandler)
+        doc.addEventListener('selectionchange', selectionHandler)
+
+        docEntriesRef.current.push({
+          doc,
+          index,
+          keydownHandler: handleKeydown,
+          mouseupHandler,
+          selectionHandler,
+          imageCleanups,
+          cleanupVisuals,
+        })
+      }
+
+      const handleTransformLoad = (event: Event) => {
+        const detail = (event as CustomEvent<FoliateTransformLoadDetail>).detail
+        if (!detail) return
+        if (detail.isScript) {
+          detail.allow = false
+        }
+      }
+
+      const handleTransformData = (event: Event) => {
+        const detail = (event as CustomEvent<FoliateTransformDataDetail>).detail
+        if (!detail) return
+        const mimeType = detail.type?.split(';')[0]?.trim().toLowerCase() ?? ''
+        if (!MARKUP_MIME_TYPES.has(mimeType)) return
+
+        detail.data = Promise.resolve(detail.data)
+          .then(async (payload) => {
+            let text: string
+            if (typeof payload === 'string') {
+              text = payload
+            } else if (payload instanceof Blob) {
+              text = await payload.text()
+            } else {
+              text = textDecoder.decode(new Uint8Array(payload))
+            }
+            return sanitizeBookDocumentMarkup(text, mimeType)
+          })
+          .catch((err: unknown) => {
+            console.warn(`Failed to sanitize resource ${detail.name}:`, err)
+            return ''
+          })
+      }
+
+      const mount = async () => {
+        setLoading(true)
+        setError(null)
+        try {
+          await import('foliate-js/view.js')
+          if (cancelled) return
+
+          const view = document.createElement('foliate-view') as FoliateViewElement
+          view.style.width = '100%'
+          view.style.height = '100%'
+          view.style.display = 'block'
+
+          container.replaceChildren(view)
+          mountedView = view
+          viewRef.current = view
+
+          const file = new File([blob], book.fileName, { type: book.mimeType })
+          await view.open(file)
+          if (cancelled) {
+            view.close()
+            view.book?.destroy?.()
+            view.remove()
+            return
+          }
+
+          const target = view.book?.transformTarget
+          target?.addEventListener('load', handleTransformLoad)
+          target?.addEventListener('data', handleTransformData)
+
+          view.addEventListener('load', handleSectionLoad)
+          view.addEventListener('relocate', handleRelocate)
+          view.addEventListener('link', handleLink)
+          view.addEventListener('create-overlay', handleCreateOverlay)
+          view.addEventListener('draw-annotation', handleDrawAnnotation)
+          view.addEventListener('show-annotation', handleShowAnnotation)
+
+          const initialPrefs = preferencesRef.current
+          prevFlowRef.current = initialPrefs.flow
+          view.renderer?.setAttribute('flow', initialPrefs.flow)
+          view.renderer?.setAttribute('gap', '5%')
+          view.renderer?.setAttribute(
+            'max-inline-size',
+            `${initialPrefs.maxWidth}px`,
+          )
+          view.renderer?.setStyles?.(buildReaderCss(initialPrefs))
+
+          setToc(normalizeToc(view.book?.toc))
+
+          const savedCfi = initialCfiRef.current
+          const targetHref = initialHrefRef.current
+          if (savedCfi) {
+            try {
+              await view.init({ lastLocation: savedCfi, showTextStart: false })
+            } catch {
+              await view.init({ showTextStart: true })
+            }
+          } else if (targetHref) {
+            await view.init({ showTextStart: true })
+            await view.goTo(targetHref).catch(() => undefined)
+          } else {
             await view.init({ showTextStart: true })
           }
-        } else {
-          await view.init({ showTextStart: true })
-        }
 
-        if (!cancelled) {
-          setLoading(false)
+          if (!cancelled) {
+            setLoading(false)
+          }
+        } catch (err: unknown) {
+          if (!cancelled) {
+            const message =
+              err instanceof Error
+                ? err.message
+                : 'Unable to open this book file.'
+            setError(message)
+            setLoading(false)
+          }
         }
-      } catch (err: unknown) {
-        if (!cancelled) {
-          const message =
-            err instanceof Error
-              ? err.message
-              : 'Unable to open this book file.'
-          setError(message)
-          setLoading(false)
+      }
+
+      window.addEventListener('keydown', handleKeydown)
+      void mount()
+
+      return () => {
+        cancelled = true
+        searchCancelRef.current = true
+        window.removeEventListener('keydown', handleKeydown)
+        if (selectionTimerRef.current !== null) {
+          window.clearTimeout(selectionTimerRef.current)
+          selectionTimerRef.current = null
         }
+        flushPendingProgress()
+
+        for (const entry of docEntriesRef.current) {
+          entry.doc.removeEventListener('keydown', entry.keydownHandler)
+          entry.doc.removeEventListener('mouseup', entry.mouseupHandler)
+          entry.doc.removeEventListener('selectionchange', entry.selectionHandler)
+          for (const cleanup of entry.imageCleanups) cleanup()
+          entry.cleanupVisuals()
+        }
+        docEntriesRef.current = []
+
+        if (mountedView) {
+          const target = mountedView.book?.transformTarget
+          target?.removeEventListener('load', handleTransformLoad)
+          target?.removeEventListener('data', handleTransformData)
+          mountedView.removeEventListener('load', handleSectionLoad)
+          mountedView.removeEventListener('relocate', handleRelocate)
+          mountedView.removeEventListener('link', handleLink)
+          mountedView.removeEventListener('create-overlay', handleCreateOverlay)
+          mountedView.removeEventListener('draw-annotation', handleDrawAnnotation)
+          mountedView.removeEventListener('show-annotation', handleShowAnnotation)
+          try {
+            mountedView.clearSearch()
+          } catch {
+            // Ignore search cleanup errors.
+          }
+          try {
+            mountedView.close()
+          } catch {
+            // Ignore teardown errors if view failed mid-open.
+          }
+          try {
+            mountedView.book?.destroy?.()
+          } catch {
+            // Ignore book cleanup errors.
+          }
+          mountedView.remove()
+        }
+        if (viewRef.current === mountedView) {
+          viewRef.current = null
+        }
+      }
+    }, [
+      blob,
+      book.fileName,
+      book.format,
+      book.id,
+      book.mimeType,
+      flushPendingProgress,
+      pruneDetachedDocs,
+      scheduleProgressSave,
+    ])
+
+    // Apply ReaderPreferences reactively without tearing down the book
+    useEffect(() => {
+      const view = viewRef.current
+      if (!view || loading || error) return
+      const renderer = view.renderer
+      if (!renderer) return
+
+      const flowChanged = prevFlowRef.current !== preferences.flow
+      prevFlowRef.current = preferences.flow
+      const savedCfi = lastCfiRef.current
+
+      renderer.setAttribute('flow', preferences.flow)
+      renderer.setAttribute('max-inline-size', `${preferences.maxWidth}px`)
+      renderer.setStyles?.(buildReaderCss(preferences))
+
+      const enableVisualSafe =
+        isDarkReaderTheme(preferences.theme) && preferences.visualSafeDark
+      pruneDetachedDocs()
+      const tempCleanups: Array<() => void> = []
+      const contents = renderer.getContents?.() ?? []
+      for (const item of contents) {
+        if (item.doc && item.doc.isConnected) {
+          tempCleanups.push(applyVisualSafeDarkMode(item.doc, enableVisualSafe))
+        }
+      }
+
+      if (flowChanged && savedCfi) {
+        void view.goTo(savedCfi).catch(() => undefined)
+      }
+
+      return () => {
+        for (const cleanup of tempCleanups) {
+          cleanup()
+        }
+      }
+    }, [error, loading, preferences, pruneDetachedDocs])
+
+    const handleHighlightSelection = async (
+      color: HighlightColor,
+      openNoteEditor: boolean,
+    ) => {
+      const sel = selectionBar
+      if (!sel) return
+      setSelectionBar(null)
+
+      const docEntry = docEntriesRef.current.find(
+        (entry) => entry.index === sel.sectionIndex,
+      )
+      docEntry?.doc.defaultView?.getSelection()?.removeAllRanges()
+
+      const created = await onCreateHighlight({
+        cfi: sel.cfi,
+        quote: sel.quote,
+        color,
+        chapterTitle: lastChapterRef.current,
+        openNoteEditor,
+      })
+
+      if (created?.cfi) {
+        void viewRef.current
+          ?.addAnnotation({
+            value: created.cfi,
+            color: created.color ?? color,
+            note: created.note,
+          })
+          .catch(() => undefined)
       }
     }
 
-    window.addEventListener('keydown', handleKeydown)
-    void mount()
-
-    return () => {
-      cancelled = true
-      window.removeEventListener('keydown', handleKeydown)
-      flushPendingProgress()
-
-      for (const entry of docEntriesRef.current) {
-        entry.doc.removeEventListener('keydown', entry.handler)
-        entry.cleanupVisuals()
+    const handleCopySelection = async () => {
+      if (!selectionBar) return
+      try {
+        await navigator.clipboard.writeText(selectionBar.quote)
+      } catch {
+        // Ignore clipboard errors when denied.
       }
-      docEntriesRef.current = []
-
-      if (mountedView) {
-        const target = mountedView.book?.transformTarget
-        target?.removeEventListener('load', handleTransformLoad)
-        target?.removeEventListener('data', handleTransformData)
-        mountedView.removeEventListener('load', handleSectionLoad)
-        mountedView.removeEventListener('relocate', handleRelocate)
-        try {
-          mountedView.close()
-        } catch {
-          // Ignore teardown errors if view failed mid-open.
-        }
-        try {
-          mountedView.book?.destroy?.()
-        } catch {
-          // Ignore book cleanup errors.
-        }
-        mountedView.remove()
-      }
-      if (viewRef.current === mountedView) {
-        viewRef.current = null
-      }
-    }
-  }, [
-    blob,
-    book.fileName,
-    book.format,
-    book.id,
-    book.mimeType,
-    flushPendingProgress,
-    pruneDetachedDocs,
-    scheduleProgressSave,
-  ])
-
-  // Apply ReaderPreferences reactively without tearing down the book
-  useEffect(() => {
-    const view = viewRef.current
-    if (!view || loading || error) return
-    const renderer = view.renderer
-    if (!renderer) return
-
-    const flowChanged = prevFlowRef.current !== preferences.flow
-    prevFlowRef.current = preferences.flow
-    const savedCfi = lastCfiRef.current
-
-    renderer.setAttribute('flow', preferences.flow)
-    renderer.setAttribute('max-inline-size', `${preferences.maxWidth}px`)
-    renderer.setStyles?.(buildReaderCss(preferences))
-
-    const enableVisualSafe =
-      isDarkReaderTheme(preferences.theme) && preferences.visualSafeDark
-    pruneDetachedDocs()
-    const tempCleanups: Array<() => void> = []
-    const contents = renderer.getContents?.() ?? []
-    for (const item of contents) {
-      if (item.doc && item.doc.isConnected) {
-        tempCleanups.push(applyVisualSafeDarkMode(item.doc, enableVisualSafe))
-      }
+      setSelectionBar(null)
     }
 
-    if (flowChanged && savedCfi) {
-      void view.goTo(savedCfi).catch(() => undefined)
-    }
+    const palette = READER_THEME_PALETTES[preferences.theme]
 
-    return () => {
-      for (const cleanup of tempCleanups) {
-        cleanup()
-      }
-    }
-  }, [error, loading, preferences, pruneDetachedDocs])
+    return (
+      <div
+        className="relative flex h-full w-full flex-col overflow-hidden transition-colors duration-200"
+        style={{ backgroundColor: palette.pageBg }}
+      >
+        <div className="relative flex-1 overflow-hidden">
+          <div
+            ref={containerRef}
+            className="h-full w-full"
+            aria-label={book.title}
+          />
 
-  const palette = READER_THEME_PALETTES[preferences.theme]
-
-  return (
-    <div
-      className="relative flex h-full w-full flex-col overflow-hidden transition-colors duration-200"
-      style={{ backgroundColor: palette.pageBg }}
-    >
-      <div className="relative flex-1 overflow-hidden">
-        <div
-          ref={containerRef}
-          className="h-full w-full"
-          aria-label={book.title}
-        />
-
-        {loading && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#0f172a]/90 text-slate-300">
-            <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
-            <p className="text-sm">Opening book…</p>
-          </div>
-        )}
-
-        {error && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#0f172a] p-6">
-            <div className="max-w-md rounded-xl border border-red-500/30 bg-slate-900 p-6 text-center">
-              <h2 className="text-base font-semibold text-slate-100">
-                Could not render book
-              </h2>
-              <p className="mt-2 text-sm text-slate-400">{error}</p>
+          {loading && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#0f172a]/90 text-slate-300">
+              <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
+              <p className="text-sm">Opening book…</p>
             </div>
-          </div>
-        )}
+          )}
 
-        {tocOpen && (
-          <div className="absolute inset-0 z-20 flex">
-            <div
-              className="flex h-full w-80 max-w-[85vw] flex-col border-r border-slate-800 bg-slate-950/95 shadow-2xl backdrop-blur"
-              role="dialog"
-              aria-label="Table of contents"
-            >
-              <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-                <h2 className="text-sm font-semibold text-slate-100">
-                  Contents
+          {error && (
+            <div className="absolute inset-0 flex items-center justify-center bg-[#0f172a] p-6">
+              <div className="max-w-md rounded-xl border border-red-500/30 bg-slate-900 p-6 text-center">
+                <h2 className="text-base font-semibold text-slate-100">
+                  Could not render book
                 </h2>
-                <button
-                  type="button"
-                  onClick={() => setTocOpen(false)}
-                  aria-label="Close table of contents"
-                  className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              <div className="flex-1 overflow-y-auto p-2">
-                {toc.length > 0 ? (
-                  <TocList
-                    items={toc}
-                    activeHref={activeHref}
-                    onSelect={handleSelectToc}
-                  />
-                ) : (
-                  <p className="px-3 py-6 text-center text-sm text-slate-500">
-                    No table of contents available.
-                  </p>
-                )}
+                <p className="mt-2 text-sm text-slate-400">{error}</p>
               </div>
             </div>
+          )}
+
+          {selectionBar && (
+            <div
+              role="toolbar"
+              aria-label="Selection actions"
+              className="fixed z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-slate-700 bg-slate-900/95 px-2 py-1.5 shadow-2xl backdrop-blur"
+              style={{ left: selectionBar.x, top: selectionBar.y }}
+            >
+              {HIGHLIGHT_COLORS.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  title={`Highlight (${color})`}
+                  aria-label={`Highlight ${color}`}
+                  onClick={() => void handleHighlightSelection(color, false)}
+                  className="h-5 w-5 rounded-full border border-slate-950/60 transition-transform hover:scale-110"
+                  style={{ backgroundColor: HIGHLIGHT_COLOR_HEX[color] }}
+                />
+              ))}
+              <div className="mx-1 h-4 w-px bg-slate-700" />
+              <button
+                type="button"
+                title="Highlight and add note"
+                onClick={() => void handleHighlightSelection('amber', true)}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-800"
+              >
+                <StickyNote className="h-3.5 w-3.5 text-amber-300" />
+                Note
+              </button>
+              <button
+                type="button"
+                title="Copy selected text"
+                onClick={() => void handleCopySelection()}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-800"
+              >
+                <Copy className="h-3.5 w-3.5 text-sky-300" />
+                Copy
+              </button>
+            </div>
+          )}
+
+          {tocOpen && (
+            <div className="absolute inset-0 z-20 flex">
+              <div
+                className="flex h-full w-80 max-w-[85vw] flex-col border-r border-slate-800 bg-slate-950/95 shadow-2xl backdrop-blur"
+                role="dialog"
+                aria-label="Table of contents"
+              >
+                <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+                  <h2 className="text-sm font-semibold text-slate-100">
+                    Contents
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setTocOpen(false)}
+                    aria-label="Close table of contents"
+                    className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="flex-1 overflow-y-auto p-2">
+                  {toc.length > 0 ? (
+                    <TocList
+                      items={toc}
+                      activeHref={activeHref}
+                      onSelect={handleSelectToc}
+                    />
+                  ) : (
+                    <p className="px-3 py-6 text-center text-sm text-slate-500">
+                      No table of contents available.
+                    </p>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss contents backdrop"
+                onClick={() => setTocOpen(false)}
+                className="flex-1 cursor-default bg-black/50"
+              />
+            </div>
+          )}
+
+          {searchOpen && (
+            <InBookSearchDrawer
+              searching={searching}
+              progress={searchProgress}
+              results={searchResults}
+              hasSearched={hasSearched}
+              initialQuery={initialTarget?.query ?? ''}
+              onSearch={(q) => void runInBookSearch(q)}
+              onCancel={cancelInBookSearch}
+              onSelect={(res) => {
+                if (res.cfi) {
+                  void viewRef.current?.goTo(res.cfi).catch(() => undefined)
+                }
+              }}
+              onClose={onCloseSearch}
+            />
+          )}
+        </div>
+
+        {footnote && (
+          <FootnotePopover
+            footnote={footnote}
+            onJump={(href) => {
+              setFootnote(null)
+              void viewRef.current?.goTo(href).catch(() => undefined)
+            }}
+            onClose={() => setFootnote(null)}
+          />
+        )}
+
+        {lightbox && (
+          <ImageLightbox visual={lightbox} onClose={() => setLightbox(null)} />
+        )}
+
+        <footer className="flex items-center justify-between border-t border-slate-800 bg-slate-950/90 px-4 py-2 text-xs text-slate-300">
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              aria-label="Dismiss contents backdrop"
-              onClick={() => setTocOpen(false)}
-              className="flex-1 cursor-default bg-black/50"
-            />
+              onClick={() => setTocOpen((open) => !open)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800"
+            >
+              <List className="h-3.5 w-3.5" />
+              Contents
+            </button>
+            <span className="hidden text-slate-400 sm:inline">
+              {locationLabel || `${Math.round(fraction * 100)}%`}
+            </span>
           </div>
-        )}
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={goPrev}
+              disabled={loading || Boolean(error)}
+              aria-label="Previous page"
+              className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              Prev
+            </button>
+            <span className="min-w-[3.5rem] text-center tabular-nums text-slate-400">
+              {Math.round(fraction * 100)}%
+            </span>
+            <button
+              type="button"
+              onClick={goNext}
+              disabled={loading || Boolean(error)}
+              aria-label="Next page"
+              className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Next
+              <ChevronRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </footer>
       </div>
-
-      <footer className="flex items-center justify-between border-t border-slate-800 bg-slate-950/90 px-4 py-2 text-xs text-slate-300">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setTocOpen((open) => !open)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800"
-          >
-            <List className="h-3.5 w-3.5" />
-            Contents
-          </button>
-          <span className="hidden text-slate-400 sm:inline">
-            {locationLabel || `${Math.round(fraction * 100)}%`}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={goPrev}
-            disabled={loading || Boolean(error)}
-            aria-label="Previous page"
-            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-            Prev
-          </button>
-          <span className="min-w-[3.5rem] text-center tabular-nums text-slate-400">
-            {Math.round(fraction * 100)}%
-          </span>
-          <button
-            type="button"
-            onClick={goNext}
-            disabled={loading || Boolean(error)}
-            aria-label="Next page"
-            className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            Next
-            <ChevronRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </footer>
-    </div>
-  )
-}
+    )
+  },
+)

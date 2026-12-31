@@ -8,12 +8,13 @@ import {
   type MountedFolderRecord,
   type ReaderPreferences,
   type ReadingProgress,
+  type SearchIndexEntry,
   type SettingRecord,
   type ShelfRecord,
 } from '../types/book'
 
 export const DB_NAME = 'sanctum-db'
-export const DB_VERSION = 3
+export const DB_VERSION = 4
 const READER_PREFS_KEY = 'readerPreferences'
 
 export interface SanctumDbSchema extends DBSchema {
@@ -51,6 +52,10 @@ export interface SanctumDbSchema extends DBSchema {
   shelves: {
     key: string
     value: ShelfRecord
+  }
+  searchIndex: {
+    key: string
+    value: SearchIndexEntry
   }
 }
 
@@ -99,6 +104,11 @@ export function getDb(): Promise<IDBPDatabase<SanctumDbSchema>> {
                 unique: false,
               })
             }
+          }
+        }
+        if (oldVersion < 4) {
+          if (!db.objectStoreNames.contains('searchIndex')) {
+            db.createObjectStore('searchIndex', { keyPath: 'bookId' })
           }
         }
       },
@@ -178,12 +188,13 @@ export async function updateBookLastOpened(bookId: string): Promise<void> {
 export async function deleteBookRecords(bookId: string): Promise<void> {
   const db = await getDb()
   const tx = db.transaction(
-    ['books', 'progress', 'annotations', 'bookBlobs'],
+    ['books', 'progress', 'annotations', 'bookBlobs', 'searchIndex'],
     'readwrite',
   )
   await tx.objectStore('books').delete(bookId)
   await tx.objectStore('progress').delete(bookId)
   await tx.objectStore('bookBlobs').delete(bookId)
+  await tx.objectStore('searchIndex').delete(bookId)
 
   const annotationsIndex = tx.objectStore('annotations').index('by-bookId')
   let cursor = await annotationsIndex.openCursor(bookId)
@@ -193,6 +204,54 @@ export async function deleteBookRecords(bookId: string): Promise<void> {
   }
 
   await tx.done
+}
+
+export async function listAnnotationsByBook(
+  bookId: string,
+): Promise<AnnotationRecord[]> {
+  const db = await getDb()
+  const items = await db.getAllFromIndex('annotations', 'by-bookId', bookId)
+  return items.sort((a, b) => b.createdAt - a.createdAt)
+}
+
+export async function listAllAnnotations(): Promise<AnnotationRecord[]> {
+  const db = await getDb()
+  const items = await db.getAll('annotations')
+  return items.sort((a, b) => b.createdAt - a.createdAt)
+}
+
+export async function saveAnnotation(
+  annotation: AnnotationRecord,
+): Promise<void> {
+  const db = await getDb()
+  await db.put('annotations', annotation)
+}
+
+export async function deleteAnnotationRecord(id: string): Promise<void> {
+  const db = await getDb()
+  await db.delete('annotations', id)
+}
+
+export async function getSearchIndex(
+  bookId: string,
+): Promise<SearchIndexEntry | undefined> {
+  const db = await getDb()
+  return db.get('searchIndex', bookId)
+}
+
+export async function saveSearchIndex(entry: SearchIndexEntry): Promise<void> {
+  const db = await getDb()
+  await db.put('searchIndex', entry)
+}
+
+export async function listAllSearchIndexes(): Promise<SearchIndexEntry[]> {
+  const db = await getDb()
+  return db.getAll('searchIndex')
+}
+
+export async function deleteSearchIndex(bookId: string): Promise<void> {
+  const db = await getDb()
+  await db.delete('searchIndex', bookId)
 }
 
 export async function listShelves(): Promise<ShelfRecord[]> {
@@ -265,7 +324,14 @@ export async function deleteMountedFolderRecords(
 ): Promise<number> {
   const db = await getDb()
   const tx = db.transaction(
-    ['mountedFolders', 'books', 'progress', 'annotations', 'bookBlobs'],
+    [
+      'mountedFolders',
+      'books',
+      'progress',
+      'annotations',
+      'bookBlobs',
+      'searchIndex',
+    ],
     'readwrite',
   )
 
@@ -281,6 +347,7 @@ export async function deleteMountedFolderRecords(
     await booksStore.delete(book.id)
     await tx.objectStore('progress').delete(book.id)
     await tx.objectStore('bookBlobs').delete(book.id)
+    await tx.objectStore('searchIndex').delete(book.id)
 
     let cursor = await annotationsIndex.openCursor(book.id)
     while (cursor) {
@@ -331,9 +398,24 @@ export async function getReaderPreferences(): Promise<ReaderPreferences> {
   return {
     ...DEFAULT_READER_PREFERENCES,
     ...saved,
-    fontSize: clampNumber(saved.fontSize, 80, 180, DEFAULT_READER_PREFERENCES.fontSize),
-    lineHeight: clampNumber(saved.lineHeight, 1.2, 2.2, DEFAULT_READER_PREFERENCES.lineHeight),
-    maxWidth: clampNumber(saved.maxWidth, 560, 1040, DEFAULT_READER_PREFERENCES.maxWidth),
+    fontSize: clampNumber(
+      saved.fontSize,
+      80,
+      180,
+      DEFAULT_READER_PREFERENCES.fontSize,
+    ),
+    lineHeight: clampNumber(
+      saved.lineHeight,
+      1.2,
+      2.2,
+      DEFAULT_READER_PREFERENCES.lineHeight,
+    ),
+    maxWidth: clampNumber(
+      saved.maxWidth,
+      560,
+      1040,
+      DEFAULT_READER_PREFERENCES.maxWidth,
+    ),
   }
 }
 
