@@ -1,12 +1,22 @@
+import { gunzipSync, strFromU8 } from 'fflate'
 import { sanitizeText } from '../security/sanitizer'
 import { getSetting, setSetting } from '../storage/db'
 
 const CUSTOM_DICT_SETTINGS_KEY = 'customDictionary'
 const MAX_CUSTOM_DICT_ENTRIES = 50_000
+export const DICT_CACHE_NAME = 'sanctum-dict-assets'
+const MAX_SHARD_CACHE_SIZE = 24
+const PRELOAD_BATCH_SIZE = 6
+const MAX_REDIRECT_DEPTH = 2
 
 export interface DictionaryEntry {
   pos: string
   def: string
+}
+
+export interface DictionarySense {
+  partOfSpeech: string
+  definition: string
 }
 
 export interface DictionaryLookupResult {
@@ -15,6 +25,59 @@ export interface DictionaryLookupResult {
   partOfSpeech: string
   definition: string
   source: 'custom' | 'builtin'
+}
+
+export interface RichDictionaryLookup {
+  word: string
+  matchedWord: string
+  ipa?: string
+  senses: DictionarySense[]
+  inflectionNote?: string
+  source: 'custom' | 'wiktionary' | 'starter'
+}
+
+export interface DictionaryManifestShard {
+  bytes: number
+  words: number
+}
+
+export interface DictionaryManifest {
+  version: number
+  generatedAt: string
+  source: string
+  license: string
+  totalWords: number
+  totalRedirects: number
+  totalBytes: number
+  shards: Record<string, DictionaryManifestShard>
+}
+
+export interface DictionaryOfflineStatus {
+  available: boolean
+  totalWords: number
+  totalShards: number
+  cachedShards: number
+  totalBytes: number
+  isFullyCached: boolean
+  source: string
+  license: string
+}
+
+export interface DictionaryPreloadProgress {
+  loadedShards: number
+  totalShards: number
+  loadedBytes: number
+  totalBytes: number
+}
+
+interface CompactShardEntry {
+  p?: string
+  d?: Array<[string, string]>
+  r?: [string, string]
+}
+
+interface CompactShardPayload {
+  w: Record<string, CompactShardEntry>
 }
 
 export type CustomDictionaryMap = Record<string, DictionaryEntry>
@@ -360,8 +423,416 @@ export function generateLemmaCandidates(normalized: string): string[] {
   if (normalized.endsWith('ness') && normalized.length > 6) {
     push(normalized.slice(0, -4))
   }
+  if (normalized.endsWith('ier') && normalized.length > 5) {
+    push(`${normalized.slice(0, -3)}y`)
+  }
+  if (normalized.endsWith('iest') && normalized.length > 6) {
+    push(`${normalized.slice(0, -4)}y`)
+  }
+  if (normalized.endsWith('er') && normalized.length > 4) {
+    const stem = normalized.slice(0, -2)
+    push(stem)
+    push(`${stem}e`)
+  }
+  if (normalized.endsWith('est') && normalized.length > 5) {
+    const stem = normalized.slice(0, -3)
+    push(stem)
+    push(`${stem}e`)
+  }
 
   return candidates
+}
+
+export function getShardPrefix(rawWord: string): string {
+  const lower = rawWord.trim().toLowerCase()
+  const match = lower.match(/^([a-z]{2})/)
+  return match ? match[1] : '_'
+}
+
+let manifestPromise: Promise<DictionaryManifest | null> | null = null
+const shardLruCache = new Map<string, Record<string, CompactShardEntry>>()
+const shardInFlight = new Map<
+  string,
+  Promise<Record<string, CompactShardEntry> | null>
+>()
+
+/**
+ * Clears in-memory manifest, LRU shard cache, and in-flight maps (used in tests
+ * or after updating local dictionary shards).
+ */
+export function clearDictionaryRuntimeCache(): void {
+  manifestPromise = null
+  shardLruCache.clear()
+  shardInFlight.clear()
+}
+
+function getLruShard(
+  prefix: string,
+): Record<string, CompactShardEntry> | undefined {
+  const existing = shardLruCache.get(prefix)
+  if (!existing) return undefined
+  // Refresh recency in Map insertion order.
+  shardLruCache.delete(prefix)
+  shardLruCache.set(prefix, existing)
+  return existing
+}
+
+function setLruShard(
+  prefix: string,
+  data: Record<string, CompactShardEntry>,
+): void {
+  if (shardLruCache.has(prefix)) {
+    shardLruCache.delete(prefix)
+  }
+  shardLruCache.set(prefix, data)
+  while (shardLruCache.size > MAX_SHARD_CACHE_SIZE) {
+    const oldestKey = shardLruCache.keys().next().value
+    if (oldestKey === undefined) break
+    shardLruCache.delete(oldestKey)
+  }
+}
+
+export function getDictionaryManifest(): Promise<DictionaryManifest | null> {
+  if (manifestPromise) return manifestPromise
+  manifestPromise = (async () => {
+    try {
+      const response = await fetch('/dict/manifest.json')
+      if (!response.ok) return null
+      const json: unknown = await response.json()
+      if (!json || typeof json !== 'object' || Array.isArray(json)) {
+        return null
+      }
+      const rec = json as Partial<DictionaryManifest>
+      if (
+        !rec.shards ||
+        typeof rec.shards !== 'object' ||
+        typeof rec.totalWords !== 'number'
+      ) {
+        return null
+      }
+      return {
+        version: typeof rec.version === 'number' ? rec.version : 1,
+        generatedAt:
+          typeof rec.generatedAt === 'string' ? rec.generatedAt : '',
+        source:
+          typeof rec.source === 'string'
+            ? sanitizeText(rec.source)
+            : 'English Wiktionary via Kaikki.org',
+        license:
+          typeof rec.license === 'string'
+            ? sanitizeText(rec.license)
+            : 'CC-BY-SA 4.0 / GFDL',
+        totalWords: rec.totalWords,
+        totalRedirects:
+          typeof rec.totalRedirects === 'number' ? rec.totalRedirects : 0,
+        totalBytes: typeof rec.totalBytes === 'number' ? rec.totalBytes : 0,
+        shards: rec.shards,
+      }
+    } catch {
+      return null
+    }
+  })()
+  return manifestPromise
+}
+
+async function loadDictionaryShard(
+  prefix: string,
+): Promise<Record<string, CompactShardEntry> | null> {
+  const cached = getLruShard(prefix)
+  if (cached) return cached
+
+  const pending = shardInFlight.get(prefix)
+  if (pending) return pending
+
+  const promise = (async () => {
+    try {
+      const manifest = await getDictionaryManifest()
+      if (!manifest || !(prefix in manifest.shards)) {
+        return null
+      }
+      const response = await fetch(`/dict/${prefix}.bin`)
+      if (!response.ok) return null
+      const buffer = new Uint8Array(await response.arrayBuffer())
+      const decompressed = gunzipSync(buffer)
+      const parsed = JSON.parse(strFromU8(decompressed)) as CompactShardPayload
+      if (!parsed || typeof parsed.w !== 'object' || !parsed.w) {
+        return null
+      }
+      setLruShard(prefix, parsed.w)
+      return parsed.w
+    } catch {
+      return null
+    } finally {
+      shardInFlight.delete(prefix)
+    }
+  })()
+
+  shardInFlight.set(prefix, promise)
+  return promise
+}
+
+function sanitizeSenses(
+  rawSenses: Array<[string, string]> | undefined,
+): DictionarySense[] {
+  if (!Array.isArray(rawSenses)) return []
+  const senses: DictionarySense[] = []
+  for (const pair of rawSenses) {
+    if (!Array.isArray(pair) || pair.length < 2) continue
+    const def = sanitizeText(String(pair[1] ?? '')).trim()
+    if (!def) continue
+    const pos = sanitizeText(String(pair[0] ?? '')).trim()
+    senses.push({ partOfSpeech: pos, definition: def })
+  }
+  return senses
+}
+
+async function resolveWiktionaryEntry(
+  candidate: string,
+  originalWord: string,
+): Promise<RichDictionaryLookup | null> {
+  let currentWord = candidate
+  let inflectionNote: string | undefined
+  const visited = new Set<string>()
+
+  for (let depth = 0; depth <= MAX_REDIRECT_DEPTH; depth += 1) {
+    if (visited.has(currentWord)) return null
+    visited.add(currentWord)
+
+    const prefix = getShardPrefix(currentWord)
+    const shard = await loadDictionaryShard(prefix)
+    if (!shard) return null
+
+    const entry = shard[currentWord]
+    if (!entry) return null
+
+    const senses = sanitizeSenses(entry.d)
+    const ipa =
+      typeof entry.p === 'string' && entry.p.trim()
+        ? sanitizeText(entry.p).trim()
+        : undefined
+
+    if (senses.length > 0) {
+      return {
+        word: originalWord,
+        matchedWord: currentWord,
+        ipa,
+        senses,
+        inflectionNote:
+          inflectionNote ??
+          (entry.r?.[1] ? sanitizeText(entry.r[1]).trim() : undefined),
+        source: 'wiktionary',
+      }
+    }
+
+    if (
+      Array.isArray(entry.r) &&
+      typeof entry.r[0] === 'string' &&
+      depth < MAX_REDIRECT_DEPTH
+    ) {
+      const target = normalizeWord(entry.r[0])
+      if (!target || visited.has(target)) return null
+      inflectionNote ??= entry.r[1] ? sanitizeText(entry.r[1]).trim() : undefined
+      currentWord = target
+      continue
+    }
+
+    return null
+  }
+
+  return null
+}
+
+/**
+ * Full async offline lookup prioritizing:
+ * 1. User-imported custom JSON dictionary pack.
+ * 2. Sharded English Wiktionary (/dict/<prefix>.bin) with IPA, multiple senses,
+ *    multi-word idioms, and loop-safe inflection redirects.
+ * 3. Built-in 200+ term starter dictionary fallback.
+ */
+export async function lookupOfflineWordAsync(
+  rawQuery: string,
+  customDictionary?: CustomDictionaryMap | null,
+): Promise<RichDictionaryLookup | null> {
+  const normalized = normalizeWord(rawQuery)
+  if (!normalized) return null
+
+  const candidates = generateLemmaCandidates(normalized)
+  const effectiveCustom: CustomDictionaryMap | null =
+    customDictionary !== undefined
+      ? customDictionary
+      : await loadCustomDictionary().catch((): CustomDictionaryMap => ({}))
+
+  // 1. Custom user JSON dictionary pack
+  for (const candidate of candidates) {
+    const hit = effectiveCustom?.[candidate]
+    if (hit) {
+      return {
+        word: normalized,
+        matchedWord: candidate,
+        senses: [{ partOfSpeech: hit.pos, definition: hit.def }],
+        inflectionNote:
+          candidate !== normalized ? `from “${candidate}”` : undefined,
+        source: 'custom',
+      }
+    }
+  }
+
+  // 2. Sharded Wiktionary dictionary (/dict/)
+  const manifest = await getDictionaryManifest()
+  if (manifest) {
+    for (const candidate of candidates) {
+      const prefix = getShardPrefix(candidate)
+      if (!(prefix in manifest.shards)) continue
+      const hit = await resolveWiktionaryEntry(candidate, normalized)
+      if (hit) return hit
+    }
+  }
+
+  // 3. Built-in starter dictionary fallback
+  for (const candidate of candidates) {
+    const hit = BUILTIN_DICTIONARY[candidate]
+    if (hit) {
+      return {
+        word: normalized,
+        matchedWord: candidate,
+        senses: [{ partOfSpeech: hit.pos, definition: hit.def }],
+        inflectionNote:
+          candidate !== normalized ? `from “${candidate}”` : undefined,
+        source: 'starter',
+      }
+    }
+  }
+
+  return null
+}
+
+/**
+ * Reports availability and Cache Storage progress for the sharded offline
+ * Wiktionary dictionary. Safely degrades when Cache API is unavailable.
+ */
+export async function getDictionaryOfflineStatus(): Promise<DictionaryOfflineStatus> {
+  const manifest = await getDictionaryManifest()
+  if (!manifest) {
+    return {
+      available: false,
+      totalWords: 0,
+      totalShards: 0,
+      cachedShards: 0,
+      totalBytes: 0,
+      isFullyCached: false,
+      source: 'English Wiktionary via Kaikki.org',
+      license: 'CC-BY-SA 4.0 / GFDL',
+    }
+  }
+
+  const shardNames = Object.keys(manifest.shards)
+  let cachedShards = 0
+
+  if (typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open(DICT_CACHE_NAME)
+      const keys = await cache.keys()
+      const cachedPaths = new Set(
+        keys.map((request) => {
+          try {
+            return new URL(request.url).pathname
+          } catch {
+            return request.url
+          }
+        }),
+      )
+      for (const prefix of shardNames) {
+        if (cachedPaths.has(`/dict/${prefix}.bin`)) {
+          cachedShards += 1
+        }
+      }
+    } catch {
+      cachedShards = 0
+    }
+  }
+
+  const totalShards = shardNames.length
+  return {
+    available: totalShards > 0,
+    totalWords: manifest.totalWords,
+    totalShards,
+    cachedShards,
+    totalBytes: manifest.totalBytes,
+    isFullyCached: totalShards > 0 && cachedShards >= totalShards,
+    source: manifest.source,
+    license: manifest.license,
+  }
+}
+
+/**
+ * Downloads all uncached dictionary shards into Cache Storage (`sanctum-dict-assets`)
+ * in controlled batches of 6 concurrent requests with AbortSignal cancellation.
+ */
+export async function preloadFullOfflineDictionary(
+  onProgress?: (progress: DictionaryPreloadProgress) => void,
+  signal?: AbortSignal,
+): Promise<{ cachedShards: number; totalShards: number }> {
+  const manifest = await getDictionaryManifest()
+  if (!manifest) {
+    throw new Error(
+      'Offline Wiktionary shards are not deployed yet. Run npm run build:dict first.',
+    )
+  }
+
+  const prefixes = Object.keys(manifest.shards).sort()
+  const totalShards = prefixes.length
+  const totalBytes = manifest.totalBytes
+  const hasCaches = typeof caches !== 'undefined'
+  const cache = hasCaches ? await caches.open(DICT_CACHE_NAME) : null
+
+  const alreadyCached = new Set<string>()
+  let loadedBytes = 0
+  if (cache) {
+    const keys = await cache.keys()
+    const cachedPaths = new Set(
+      keys.map((req) => {
+        try {
+          return new URL(req.url).pathname
+        } catch {
+          return req.url
+        }
+      }),
+    )
+    for (const prefix of prefixes) {
+      if (cachedPaths.has(`/dict/${prefix}.bin`)) {
+        alreadyCached.add(prefix)
+        loadedBytes += manifest.shards[prefix].bytes
+      }
+    }
+  }
+
+  let loadedShards = alreadyCached.size
+  onProgress?.({ loadedShards, totalShards, loadedBytes, totalBytes })
+
+  const pending = prefixes.filter((prefix) => !alreadyCached.has(prefix))
+  for (let i = 0; i < pending.length; i += PRELOAD_BATCH_SIZE) {
+    if (signal?.aborted) {
+      throw new DOMException('Dictionary download cancelled.', 'AbortError')
+    }
+    const batch = pending.slice(i, i + PRELOAD_BATCH_SIZE)
+    await Promise.all(
+      batch.map(async (prefix) => {
+        const url = `/dict/${prefix}.bin`
+        const response = await fetch(url, { signal })
+        if (!response.ok) {
+          throw new Error(`Failed to fetch dictionary shard ${prefix}.bin (HTTP ${response.status}).`)
+        }
+        if (cache) {
+          await cache.put(url, response.clone())
+        }
+        loadedShards += 1
+        loadedBytes += manifest.shards[prefix].bytes
+        onProgress?.({ loadedShards, totalShards, loadedBytes, totalBytes })
+      }),
+    )
+  }
+
+  return { cachedShards: loadedShards, totalShards }
 }
 
 /**

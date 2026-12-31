@@ -19,7 +19,6 @@ const PRODUCTION_CSP = [
   "object-src 'none'",
   "form-action 'none'",
   "base-uri 'self'",
-  "form-action 'none'",
 ].join('; ')
 
 const FOLIATE_VIEW_PATH = fileURLToPath(
@@ -186,7 +185,7 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,mjs,wasm}'],
-        globIgnores: ['ocr/**', '_headers'],
+        globIgnores: ['ocr/**', 'dict/**', '_headers'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         runtimeCaching: [
@@ -197,6 +196,20 @@ export default defineConfig({
               cacheName: 'sanctum-ocr-assets',
               expiration: {
                 maxEntries: 16,
+                maxAgeSeconds: 60 * 60 * 24 * 365,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            urlPattern: /\/dict\//,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'sanctum-dict-assets',
+              expiration: {
+                maxEntries: 800,
                 maxAgeSeconds: 60 * 60 * 24 * 365,
               },
               cacheableResponse: {

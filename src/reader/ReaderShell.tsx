@@ -213,6 +213,12 @@ export function ReaderShell({
     definition: string
     contextSentence?: string
     cfi: string
+    loading: boolean
+    ipa?: string
+    inflectionNote?: string
+    senses: Array<{ partOfSpeech: string; definition: string }>
+    selectedSenseIndex: number
+    sourceBadge?: 'Wiktionary Offline' | 'Custom Pack' | 'Starter'
     sourceLabel: string
   } | null>(null)
   const [savingVocab, setSavingVocab] = useState(false)
@@ -222,6 +228,7 @@ export function ReaderShell({
   const epubRef = useRef<EpubReaderHandle | null>(null)
   const pdfRef = useRef<PdfReaderHandle | null>(null)
   const toastTimerRef = useRef<number | null>(null)
+  const defineGenRef = useRef(0)
 
   useEffect(() => {
     bookRef.current = book
@@ -571,20 +578,47 @@ export function ReaderShell({
     }) => {
       const cleanWord = sanitizeText(payload.word).trim()
       if (!cleanWord) return
-      const dict = await import('../study/offlineDictionary')
-      const customDict = await dict.loadCustomDictionary().catch(() => ({}))
-      const lookup = dict.lookupOfflineDefinition(cleanWord, customDict)
+      const gen = defineGenRef.current + 1
+      defineGenRef.current = gen
       setDefineDraft({
         word: cleanWord,
-        partOfSpeech: lookup?.partOfSpeech ?? '',
-        definition: lookup?.definition ?? '',
+        partOfSpeech: '',
+        definition: '',
         contextSentence: payload.contextSentence,
         cfi: payload.cfi,
+        loading: true,
+        senses: [],
+        selectedSenseIndex: 0,
+        sourceLabel: 'Looking up offline dictionary…',
+      })
+      const dict = await import('../study/offlineDictionary')
+      const lookup = await dict.lookupOfflineWordAsync(cleanWord)
+      if (defineGenRef.current !== gen) return
+
+      const topSense = lookup?.senses[0]
+      const sourceBadge =
+        lookup?.source === 'wiktionary'
+          ? 'Wiktionary Offline'
+          : lookup?.source === 'custom'
+            ? 'Custom Pack'
+            : lookup?.source === 'starter'
+              ? 'Starter'
+              : undefined
+      setDefineDraft({
+        word: cleanWord,
+        partOfSpeech: topSense?.partOfSpeech ?? '',
+        definition: topSense?.definition ?? '',
+        contextSentence: payload.contextSentence,
+        cfi: payload.cfi,
+        loading: false,
+        ipa: lookup?.ipa,
+        inflectionNote: lookup?.inflectionNote,
+        senses: lookup?.senses ?? [],
+        selectedSenseIndex: 0,
+        sourceBadge,
         sourceLabel: lookup
-          ? lookup.source === 'custom'
-            ? 'Custom offline dictionary'
-            : `Offline dictionary${lookup.lemma !== lookup.word ? ` (from “${lookup.lemma}”)` : ''}`
-          : 'Not in offline dictionary — enter a definition below',
+          ? sourceBadge ?? 'Offline dictionary'
+          : 'Not found offline — enter a definition below',
       })
     },
     [],
@@ -1116,18 +1150,39 @@ export function ReaderShell({
             className="fixed bottom-16 right-4 z-50 w-96 max-w-[calc(100%-2rem)] rounded-2xl border border-emerald-500/40 bg-slate-900/95 p-4 shadow-2xl backdrop-blur"
           >
             <div className="mb-2.5 flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-100">
-                  <GraduationCap className="h-4 w-4 text-emerald-400" />
-                  <span className="truncate">{defineDraft.word}</span>
-                </h2>
-                <p className="text-[10px] text-slate-400">
-                  {defineDraft.sourceLabel}
-                </p>
+              <div className="min-w-0 space-y-0.5">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-100">
+                    <GraduationCap className="h-4 w-4 shrink-0 text-emerald-400" />
+                    <span className="truncate">{defineDraft.word}</span>
+                  </h2>
+                  {defineDraft.ipa && (
+                    <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
+                      {defineDraft.ipa}
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
+                  {defineDraft.sourceBadge ? (
+                    <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-medium text-emerald-200">
+                      {defineDraft.sourceBadge}
+                    </span>
+                  ) : (
+                    <span>{defineDraft.sourceLabel}</span>
+                  )}
+                  {defineDraft.inflectionNote && (
+                    <span className="italic text-slate-300">
+                      {defineDraft.inflectionNote}
+                    </span>
+                  )}
+                </div>
               </div>
               <button
                 type="button"
-                onClick={() => setDefineDraft(null)}
+                onClick={() => {
+                  defineGenRef.current += 1
+                  setDefineDraft(null)
+                }}
                 aria-label="Close definition popover"
                 className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
               >
@@ -1135,52 +1190,104 @@ export function ReaderShell({
               </button>
             </div>
 
-            <div className="space-y-2 text-xs">
-              <input
-                type="text"
-                value={defineDraft.partOfSpeech}
-                onChange={(e) =>
-                  setDefineDraft((prev) =>
-                    prev ? { ...prev, partOfSpeech: e.target.value } : null,
-                  )
-                }
-                placeholder="Part of speech (n., v., adj.)"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-200 outline-none focus:border-emerald-500"
-              />
-              <textarea
-                rows={3}
-                value={defineDraft.definition}
-                onChange={(e) =>
-                  setDefineDraft((prev) =>
-                    prev ? { ...prev, definition: e.target.value } : null,
-                  )
-                }
-                placeholder="Enter or refine definition…"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-100 outline-none focus:border-emerald-500"
-              />
-              {defineDraft.contextSentence && (
-                <p className="line-clamp-2 border-l-2 border-slate-700 pl-2 text-[11px] italic text-slate-400">
-                  “{defineDraft.contextSentence}”
-                </p>
-              )}
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => setDefineDraft(null)}
-                  className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-300 hover:bg-slate-800"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={!defineDraft.definition.trim() || savingVocab}
-                  onClick={() => void handleSaveDefinedCard()}
-                  className="rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-40"
-                >
-                  {savingVocab ? 'Saving…' : 'Save to Flashcards'}
-                </button>
+            {defineDraft.loading ? (
+              <div className="flex items-center gap-2 py-4 text-xs text-slate-400">
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
+                <span>Looking up offline dictionary…</span>
               </div>
-            </div>
+            ) : (
+              <div className="space-y-2 text-xs">
+                {defineDraft.senses.length > 1 && (
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                      Senses (click to select)
+                    </span>
+                    <div className="flex max-h-28 flex-col gap-1 overflow-y-auto pr-1">
+                      {defineDraft.senses.map((sense, idx) => {
+                        const active = defineDraft.selectedSenseIndex === idx
+                        return (
+                          <button
+                            key={`${sense.partOfSpeech}-${idx}`}
+                            type="button"
+                            onClick={() =>
+                              setDefineDraft((prev) =>
+                                prev
+                                  ? {
+                                      ...prev,
+                                      selectedSenseIndex: idx,
+                                      partOfSpeech: sense.partOfSpeech,
+                                      definition: sense.definition,
+                                    }
+                                  : null,
+                              )
+                            }
+                            className={`rounded-lg border px-2 py-1 text-left text-[11px] leading-snug transition-colors ${
+                              active
+                                ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-100'
+                                : 'border-slate-800 bg-slate-950/70 text-slate-300 hover:border-slate-700'
+                            }`}
+                          >
+                            {sense.partOfSpeech && (
+                              <span className="mr-1.5 font-mono text-[10px] text-sky-300">
+                                {sense.partOfSpeech}
+                              </span>
+                            )}
+                            <span className="line-clamp-2">{sense.definition}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+                <input
+                  type="text"
+                  value={defineDraft.partOfSpeech}
+                  onChange={(e) =>
+                    setDefineDraft((prev) =>
+                      prev ? { ...prev, partOfSpeech: e.target.value } : null,
+                    )
+                  }
+                  placeholder="Part of speech (n., v., adj.)"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-200 outline-none focus:border-emerald-500"
+                />
+                <textarea
+                  rows={3}
+                  value={defineDraft.definition}
+                  onChange={(e) =>
+                    setDefineDraft((prev) =>
+                      prev ? { ...prev, definition: e.target.value } : null,
+                    )
+                  }
+                  placeholder="Enter or refine definition…"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-100 outline-none focus:border-emerald-500"
+                />
+                {defineDraft.contextSentence && (
+                  <p className="line-clamp-2 border-l-2 border-slate-700 pl-2 text-[11px] italic text-slate-400">
+                    “{defineDraft.contextSentence}”
+                  </p>
+                )}
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      defineGenRef.current += 1
+                      setDefineDraft(null)
+                    }}
+                    className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-300 hover:bg-slate-800"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!defineDraft.definition.trim() || savingVocab}
+                    onClick={() => void handleSaveDefinedCard()}
+                    className="rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-40"
+                  >
+                    {savingVocab ? 'Saving…' : 'Save to Flashcards'}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
