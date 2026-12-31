@@ -68,13 +68,16 @@ import {
   type ReadingTimeFilter,
   type StatusFilter,
 } from './libraryFilters'
+import { useAppTheme } from '../theme/appThemes'
+import { ThemeSwitcher } from '../theme/ThemeSwitcher'
 import {
-  ForestHillsBackdrop,
-  ForestLeafLogo,
-  HeaderFireflies,
-  SaplingIllustration,
-  VineProgressBar,
-} from './ForestMotifs'
+  EmberCardRibbon,
+  ThemeBrandLogo,
+  ThemeEmptyIllustration,
+  ThemeHeaderAmbient,
+  ThemeLibraryBackdrop,
+  ThemeReadingProgress,
+} from './ThemeMotifs'
 import { ManageSeriesModal } from './ManageSeriesModal'
 import { MetadataEditorModal } from './MetadataEditorModal'
 import { normalizeAuthorName, splitTitleSubtitle } from './metadataNormalize'
@@ -286,6 +289,7 @@ export function LibraryView({
   onOpenBook,
   onDeleteBook,
 }: LibraryViewProps) {
+  const { themeId, theme } = useAppTheme()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const moreMenuRef = useRef<HTMLDivElement | null>(null)
   const storagePopoverRef = useRef<HTMLDivElement | null>(null)
@@ -536,7 +540,7 @@ export function LibraryView({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <ForestHillsBackdrop />
+      <ThemeLibraryBackdrop themeId={themeId} />
 
       <input
         ref={fileInputRef}
@@ -549,21 +553,21 @@ export function LibraryView({
       />
 
       <header className="sticky top-0 z-20 border-b border-forest-border/80 bg-forest-bg/95 backdrop-blur">
-        <HeaderFireflies />
+        <ThemeHeaderAmbient themeId={themeId} />
         <div className="relative z-10 mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <ForestLeafLogo className="h-9 w-9" />
+          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+            <ThemeBrandLogo themeId={themeId} className="h-8 w-8 sm:h-9 sm:w-9" />
             <div className="min-w-0">
-              <h1 className="truncate text-base font-semibold leading-tight tracking-tight text-forest-text sm:text-lg">
+              <h1 className="truncate text-[15px] font-semibold leading-tight tracking-tight text-forest-text sm:text-lg">
                 Sanctum
               </h1>
               <p className="truncate text-[11px] text-forest-muted sm:text-xs">
-                Your quiet corner to read
+                {theme.tagline}
               </p>
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             {storageStatus && (
               <div ref={storagePopoverRef} className="relative hidden lg:block">
                 <button
@@ -646,6 +650,8 @@ export function LibraryView({
               </div>
             )}
 
+            <ThemeSwitcher />
+
             <button
               type="button"
               onClick={onOpenGlobalSearch}
@@ -664,7 +670,7 @@ export function LibraryView({
               type="button"
               disabled={anyBusy}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-forest-accent px-3 text-sm font-medium text-forest-bg transition-colors hover:bg-forest-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:px-3.5"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-forest-accent px-2.5 text-xs font-medium text-forest-bg transition-colors hover:bg-forest-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:gap-1.5 sm:px-3.5 sm:text-sm"
             >
               {importing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -953,9 +959,9 @@ export function LibraryView({
         {books.length === 0 ? (
           <div className="flex flex-1 items-center justify-center py-12">
             <div className="flex w-full max-w-xl flex-col items-center rounded-2xl border border-dashed border-forest-border bg-forest-surface/85 px-6 py-12 text-center backdrop-blur sm:px-8">
-              <SaplingIllustration />
+              <ThemeEmptyIllustration themeId={themeId} />
               <h2 className="mt-4 text-lg font-semibold text-forest-text">
-                Plant your first book
+                {theme.emptyHeading}
               </h2>
               <p className="mt-2 max-w-md text-sm text-forest-muted">
                 Drop e-books anywhere on this page or import files. Books are
@@ -1301,6 +1307,7 @@ export function LibraryView({
                       key={book.id}
                       className="group relative flex flex-col rounded-xl border border-forest-border bg-forest-surface/70 transition-all hover:border-forest-border hover:bg-forest-surface"
                     >
+                      <EmberCardRibbon visible={themeId === 'ember' && !isLinked} />
                       <button
                         type="button"
                         onClick={() => {
@@ -1403,12 +1410,15 @@ export function LibraryView({
                           </div>
 
                           <div className="space-y-0.5">
-                            <VineProgressBar
+                            <ThemeReadingProgress
+                              themeId={themeId}
                               percent={percent}
                               label={`${mainTitle} reading progress`}
                             />
                             <div className="flex items-center justify-between text-[11px] tabular-nums text-forest-dim">
-                              <span>{percent}% grown</span>
+                              <span>
+                                {percent}% {theme.progressSuffix}
+                              </span>
                               <span>{formatMegabytes(book.fileSize)}</span>
                             </div>
                           </div>
