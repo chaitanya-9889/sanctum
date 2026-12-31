@@ -94,11 +94,13 @@ export interface ConversionStats {
   paragraphsReconstructed: number
   avgCharsPerPage: number
   isLikelyScanned: boolean
+  ocrPagesProcessed?: number
   elapsedMs: number
 }
 
 export type ConversionStage =
   | 'extracting'
+  | 'ocr'
   | 'analyzing'
   | 'packaging'
   | 'done'

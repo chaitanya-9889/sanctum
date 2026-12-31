@@ -10,8 +10,10 @@ import {
   FolderKey,
   Library,
   Loader2,
+  ScanText,
   SlidersHorizontal,
   Sparkles,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react'
@@ -32,6 +34,14 @@ import {
 import { binaryStorage } from '../storage/opfs'
 import type { BookRecord } from '../types/book'
 import { convertDocumentToEpub } from './docToEpub'
+import {
+  deleteOcrLanguagePack,
+  listStoredOcrLanguages,
+  probeSelfHostedOcrModel,
+  saveOcrLanguagePack,
+  type StoredOcrLanguage,
+} from './ocrModelStorage'
+import { convertScannedPdfToEpub } from './pdfOcr'
 import { convertPdfToEpub } from './pdfToEpub'
 import {
   DEFAULT_PDF_CONVERSION_OPTIONS,
@@ -127,6 +137,12 @@ export function ConverterModal({
     DEFAULT_PDF_CONVERSION_OPTIONS,
   )
   const [showHeuristics, setShowHeuristics] = useState(false)
+  const [useOcr, setUseOcr] = useState(false)
+  const [selfHostedEngReady, setSelfHostedEngReady] = useState(false)
+  const [storedOcrLangs, setStoredOcrLangs] = useState<StoredOcrLanguage[]>([])
+  const [ocrLang, setOcrLang] = useState('eng')
+  const [ocrModelBusy, setOcrModelBusy] = useState(false)
+  const [ocrModelError, setOcrModelError] = useState<string | null>(null)
 
   const [isDragging, setIsDragging] = useState(false)
   const [converting, setConverting] = useState(false)
@@ -138,6 +154,7 @@ export function ConverterModal({
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const ocrModelInputRef = useRef<HTMLInputElement | null>(null)
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
@@ -232,9 +249,87 @@ export function ConverterModal({
     ? preloadedBook?.format === 'pdf'
     : Boolean(sourceFile && isPdfFileName(sourceFile.name))
 
+  useEffect(() => {
+    if (!activeIsPdf) return
+    let cancelled = false
+
+    const loadOcrAvailability = async () => {
+      try {
+        const [stored, selfEng] = await Promise.all([
+          listStoredOcrLanguages(),
+          probeSelfHostedOcrModel('eng'),
+        ])
+        if (cancelled) return
+        setStoredOcrLangs(stored)
+        setSelfHostedEngReady(selfEng)
+        if (!selfEng && stored.length > 0) {
+          setOcrLang((prev) =>
+            stored.some((item) => item.lang === prev) ? prev : stored[0].lang,
+          )
+        }
+      } catch {
+        // Ignore OCR model inspection errors; user can upload a pack manually.
+      }
+    }
+
+    void loadOcrAvailability()
+    return () => {
+      cancelled = true
+    }
+  }, [activeIsPdf])
+
+  const availableOcrLangs = Array.from(
+    new Set([
+      ...(selfHostedEngReady ? ['eng'] : []),
+      ...storedOcrLangs.map((item) => item.lang),
+    ]),
+  )
+  const selectedOcrReady = availableOcrLangs.includes(ocrLang)
+
   const hasReadySource = isPreloadedMode
     ? Boolean(resolvedPreloadBlob)
     : Boolean(sourceFile)
+
+  const handleOcrModelUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setOcrModelBusy(true)
+    setOcrModelError(null)
+    try {
+      const saved = await saveOcrLanguagePack(file)
+      const next = await listStoredOcrLanguages()
+      setStoredOcrLangs(next)
+      setOcrLang(saved.lang)
+    } catch (err: unknown) {
+      setOcrModelError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to save OCR language pack locally.',
+      )
+    } finally {
+      setOcrModelBusy(false)
+    }
+  }
+
+  const handleDeleteOcrModel = async (lang: string) => {
+    setOcrModelBusy(true)
+    setOcrModelError(null)
+    try {
+      await deleteOcrLanguagePack(lang)
+      const next = await listStoredOcrLanguages()
+      setStoredOcrLangs(next)
+      if (ocrLang === lang) {
+        if (selfHostedEngReady) {
+          setOcrLang('eng')
+        } else if (next.length > 0) {
+          setOcrLang(next[0].lang)
+        }
+      }
+    } finally {
+      setOcrModelBusy(false)
+    }
+  }
 
   const handleSelectExternalFile = useCallback((file: File | undefined) => {
     if (!file) return
@@ -296,19 +391,31 @@ export function ConverterModal({
           throw new Error('Source PDF is not loaded.')
         }
         setProgress({
-          stage: 'extracting',
+          stage: useOcr ? 'ocr' : 'extracting',
           current: 0,
           total: 0,
-          message: 'Loading PDF extraction worker…',
+          message: useOcr
+            ? 'Preparing offline OCR engine…'
+            : 'Loading PDF extraction worker…',
         })
-        const result = await convertPdfToEpub(
-          pdfSource,
-          safeTitle,
-          safeAuthor,
-          pdfOptions,
-          (nextProgress) => setProgress(nextProgress),
-          controller.signal,
-        )
+        const result = useOcr
+          ? await convertScannedPdfToEpub(
+              pdfSource,
+              safeTitle,
+              safeAuthor,
+              pdfOptions,
+              ocrLang,
+              (nextProgress) => setProgress(nextProgress),
+              controller.signal,
+            )
+          : await convertPdfToEpub(
+              pdfSource,
+              safeTitle,
+              safeAuthor,
+              pdfOptions,
+              (nextProgress) => setProgress(nextProgress),
+              controller.signal,
+            )
         if (controller.signal.aborted) return
         setCompleted({
           file: result.file,
@@ -464,6 +571,13 @@ export function ConverterModal({
             type="file"
             accept=".pdf,.md,.markdown,.docx,.txt"
             onChange={handleFileInputChange}
+            className="hidden"
+          />
+          <input
+            ref={ocrModelInputRef}
+            type="file"
+            accept=".traineddata,.gz"
+            onChange={(event) => void handleOcrModelUpload(event)}
             className="hidden"
           />
 
@@ -677,6 +791,115 @@ export function ConverterModal({
                       </span>
                     </label>
                   ))}
+
+                  <div className="col-span-full space-y-2.5 rounded-lg border border-slate-800/90 bg-slate-900/75 p-3 text-xs">
+                    <label className="flex cursor-pointer items-start gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={useOcr}
+                        disabled={converting}
+                        onChange={() => setUseOcr((prev) => !prev)}
+                        className="mt-0.5 accent-sky-500"
+                      />
+                      <span className="flex-1">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-100">
+                          <ScanText className="h-3.5 w-3.5 text-sky-400" />
+                          Offline OCR (Scanned PDFs)
+                        </span>
+                        <span className="block text-[11px] text-slate-400">
+                          Self-hosted local Tesseract WASM — zero external CDN
+                          downloads. Off by default for fast digital PDFs.
+                        </span>
+                      </span>
+                    </label>
+
+                    {useOcr && (
+                      <div className="space-y-2 border-t border-slate-800 pt-2.5">
+                        {availableOcrLangs.length > 0 ? (
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+                                <CheckCircle2 className="h-3 w-3" />
+                                Ready: {ocrLang} (Offline)
+                              </span>
+                              {availableOcrLangs.length > 1 && (
+                                <select
+                                  aria-label="OCR language pack"
+                                  value={ocrLang}
+                                  disabled={converting}
+                                  onChange={(e) => setOcrLang(e.target.value)}
+                                  className="rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-[11px] text-slate-200 outline-none focus:border-sky-500"
+                                >
+                                  {availableOcrLangs.map((code) => (
+                                    <option key={code} value={code}>
+                                      {code}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={ocrModelBusy || converting}
+                                onClick={() => ocrModelInputRef.current?.click()}
+                                className="rounded border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300 transition-colors hover:bg-slate-800 hover:text-slate-100 disabled:opacity-40"
+                              >
+                                + Add pack
+                              </button>
+                              {storedOcrLangs.some(
+                                (item) => item.lang === ocrLang,
+                              ) && (
+                                <button
+                                  type="button"
+                                  disabled={ocrModelBusy || converting}
+                                  onClick={() =>
+                                    void handleDeleteOcrModel(ocrLang)
+                                  }
+                                  title={`Remove stored ${ocrLang} model`}
+                                  aria-label={`Remove stored ${ocrLang} OCR model`}
+                                  className="rounded p-1 text-slate-400 transition-colors hover:bg-red-500/15 hover:text-red-300 disabled:opacity-40"
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-500/30 bg-amber-950/25 p-2.5 text-[11px] text-amber-100">
+                            <p className="max-w-xs text-amber-100/90">
+                              Sanctum stays 100% offline with zero CDN requests.
+                              Load a Tesseract language file once (e.g.,{' '}
+                              <code className="font-mono text-amber-200">
+                                eng.traineddata.gz
+                              </code>
+                              ) and it saves locally for future OCR runs.
+                            </p>
+                            <button
+                              type="button"
+                              disabled={ocrModelBusy || converting}
+                              onClick={() => ocrModelInputRef.current?.click()}
+                              className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-amber-400 px-2.5 py-1.5 font-medium text-slate-950 transition-colors hover:bg-amber-300 disabled:opacity-50"
+                            >
+                              {ocrModelBusy ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Upload className="h-3 w-3" />
+                              )}
+                              Load local .traineddata / .traineddata.gz
+                            </button>
+                          </div>
+                        )}
+
+                        {ocrModelError && (
+                          <p className="text-[11px] text-red-300">
+                            {ocrModelError}
+                          </p>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
             </div>
@@ -738,16 +961,31 @@ export function ConverterModal({
                   className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-950/30 p-3.5 text-xs text-amber-100"
                 >
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
-                  <div>
+                  <div className="flex-1">
                     <p className="font-semibold text-amber-200">
                       This PDF appears to be image-scanned
                     </p>
                     <p className="mt-0.5 text-amber-100/80">
                       Average extracted text was only{' '}
                       {Math.round(completed.stats.avgCharsPerPage)} chars/page.
-                      Keep reading the original PDF for now — optional local OCR
-                      support is planned for Sprint 3.2.
+                      Retry with self-hosted offline OCR to reconstruct text
+                      locally.
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCompleted(null)
+                        setError(null)
+                        setSavedBook(null)
+                        setSaveFeedback(null)
+                        setUseOcr(true)
+                        setShowHeuristics(true)
+                      }}
+                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-md bg-amber-400 px-2.5 py-1 font-medium text-slate-950 transition-colors hover:bg-amber-300"
+                    >
+                      <ScanText className="h-3.5 w-3.5" />
+                      Retry with Offline OCR
+                    </button>
                   </div>
                 </div>
               )}
@@ -791,6 +1029,14 @@ export function ConverterModal({
                         label: 'Paragraphs rebuilt',
                         value: String(completed.stats.paragraphsReconstructed),
                       },
+                      ...(completed.stats.ocrPagesProcessed !== undefined
+                        ? [
+                            {
+                              label: 'OCR Pages',
+                              value: String(completed.stats.ocrPagesProcessed),
+                            },
+                          ]
+                        : []),
                     ].map((metric) => (
                       <div
                         key={metric.label}
@@ -899,7 +1145,11 @@ export function ConverterModal({
               </button>
               <button
                 type="button"
-                disabled={!hasReadySource || loadingPreload}
+                disabled={
+                  !hasReadySource ||
+                  loadingPreload ||
+                  (activeIsPdf && useOcr && !selectedOcrReady)
+                }
                 onClick={() => void handleConvert()}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-50"
               >

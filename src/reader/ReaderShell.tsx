@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Bookmark,
   CheckCircle2,
+  FileOutput,
   FolderKey,
   FolderX,
   Highlighter,
@@ -62,6 +63,11 @@ const PdfReader = lazy(() =>
 const ConverterModal = lazy(() =>
   import('../converter/ConverterModal').then((module) => ({
     default: module.ConverterModal,
+  })),
+)
+const EpubToPdfModal = lazy(() =>
+  import('../converter/EpubToPdfModal').then((module) => ({
+    default: module.EpubToPdfModal,
   })),
 )
 
@@ -155,6 +161,7 @@ export function ReaderShell({
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [annotationsOpen, setAnnotationsOpen] = useState(false)
   const [converterOpen, setConverterOpen] = useState(false)
+  const [epubExportOpen, setEpubExportOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(Boolean(initialTarget?.query))
   const [focusedAnnotationId, setFocusedAnnotationId] = useState<string | null>(
     null,
@@ -588,6 +595,19 @@ export function ReaderShell({
               </button>
             )}
 
+          {book.format === 'epub' && !loading && !error && blob && (
+            <button
+              type="button"
+              onClick={() => setEpubExportOpen(true)}
+              aria-label="Export EPUB as PDF"
+              title="Export print-ready PDF"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-sky-500/50 hover:bg-slate-800 hover:text-sky-200"
+            >
+              <FileOutput className="h-3.5 w-3.5 text-sky-400" />
+              <span className="hidden xl:inline">Export PDF</span>
+            </button>
+          )}
+
           <button
             type="button"
             disabled={updatingStatus}
@@ -787,6 +807,16 @@ export function ReaderShell({
               onImportConverted={onImportConverted}
               onOpenBook={onOpenBook}
               onClose={() => setConverterOpen(false)}
+            />
+          </Suspense>
+        )}
+
+        {epubExportOpen && book.format === 'epub' && blob && (
+          <Suspense fallback={null}>
+            <EpubToPdfModal
+              book={book}
+              preloadedBlob={blob}
+              onClose={() => setEpubExportOpen(false)}
             />
           </Suspense>
         )}

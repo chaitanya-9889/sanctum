@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Clock,
   Database,
+  FileOutput,
   Folder,
   FolderPlus,
   HardDrive,
@@ -83,6 +84,7 @@ interface LibraryViewProps {
   ) => Promise<void>
   onOpenGlobalSearch: () => void
   onOpenConverter: (pdfBook?: BookRecord) => void
+  onExportEpubToPdf: (epubBook: BookRecord) => void
   onOpenBook: (book: BookRecord) => void
   onDeleteBook: (book: BookRecord) => Promise<void>
 }
@@ -256,6 +258,7 @@ export function LibraryView({
   onUpdateBookMetadata,
   onOpenGlobalSearch,
   onOpenConverter,
+  onExportEpubToPdf,
   onOpenBook,
   onDeleteBook,
 }: LibraryViewProps) {
@@ -1118,6 +1121,18 @@ export function LibraryView({
                                   className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-sky-300"
                                 >
                                   <Sparkles className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+
+                              {book.format === 'epub' && (
+                                <button
+                                  type="button"
+                                  onClick={() => onExportEpubToPdf(book)}
+                                  aria-label={`Export ${book.title} as PDF`}
+                                  title="Export print-ready PDF"
+                                  className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-sky-300"
+                                >
+                                  <FileOutput className="h-3.5 w-3.5" />
                                 </button>
                               )}
 

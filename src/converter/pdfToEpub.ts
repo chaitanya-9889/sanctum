@@ -18,12 +18,15 @@ export interface PdfToEpubResult {
   chapterCount: number
 }
 
-interface OutlineNode {
+export interface PdfOutlineNode {
   title: string
-  items?: OutlineNode[]
+  items?: PdfOutlineNode[]
 }
 
-function flattenOutline(nodes: OutlineNode[] | null | undefined, level = 1): PdfOutlineEntry[] {
+export function flattenOutline(
+  nodes: PdfOutlineNode[] | null | undefined,
+  level = 1,
+): PdfOutlineEntry[] {
   if (!nodes || nodes.length === 0) return []
   const result: PdfOutlineEntry[] = []
   for (const node of nodes) {
@@ -57,7 +60,11 @@ function extractTextItemSpan(
     fontName?: unknown
     hasEOL?: unknown
   }
-  if (typeof record.str !== 'string' || !record.str.trim()) return null
+  if (typeof record.str !== 'string') return null
+  const normalizedText = record.str
+    .replace(/\u00A0/g, ' ')
+    .replace(/[\u200B\uFEFF]/g, '')
+  if (!normalizedText.trim()) return null
   if (!Array.isArray(record.transform) || record.transform.length < 6) {
     return null
   }
@@ -82,7 +89,7 @@ function extractTextItemSpan(
   const yTop = Math.max(0, pageHeight - ty - fontSize)
 
   return {
-    text: record.str,
+    text: normalizedText,
     x: tx,
     y: yTop,
     width,
@@ -118,13 +125,13 @@ export async function convertPdfToEpub(
   })
 
   const pages: RawPdfPage[] = []
-  let outline: PdfOutlineEntry[] = []
+  let outline: PdfOutlineEntry[]
 
   try {
     const pdf = await loadingTask.promise
     try {
       const rawOutline = await pdf.getOutline()
-      outline = flattenOutline(rawOutline as OutlineNode[] | null)
+      outline = flattenOutline(rawOutline as PdfOutlineNode[] | null)
     } catch {
       outline = []
     }
@@ -166,6 +173,28 @@ export async function convertPdfToEpub(
 
   const title = sanitizeText(titleInput) || 'Converted PDF'
   const author = sanitizeText(authorInput) || 'Unknown Author'
+
+  return runConverterWorker(
+    pages,
+    outline,
+    title,
+    author,
+    options,
+    onProgress,
+    signal,
+  )
+}
+
+export function runConverterWorker(
+  pages: RawPdfPage[],
+  outline: PdfOutlineEntry[],
+  title: string,
+  author: string,
+  options: PdfConversionOptions,
+  onProgress?: (progress: ConversionProgress) => void,
+  signal?: AbortSignal,
+): Promise<PdfToEpubResult> {
+  if (signal?.aborted) return Promise.reject(createAbortError())
 
   const worker = new Worker(new URL('./converter.worker.ts', import.meta.url), {
     type: 'module',

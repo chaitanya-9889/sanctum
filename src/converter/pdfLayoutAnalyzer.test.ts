@@ -71,7 +71,7 @@ describe('pdfLayoutAnalyzer', () => {
         height: 800,
         spans: [
           makeSpan('Foundations of Bayesian Inference', 60, 110, 18, 360),
-          makeSpan('Prior Distributions', 60, 160, 14, 200),
+          makeSpan('Prior Distributions', 60, 160, 13, 200),
           makeSpan(
             'Bayesian inference updates our beliefs as new empirical evidence arrives over repeated observations.',
             60,
@@ -219,5 +219,290 @@ describe('pdfLayoutAnalyzer', () => {
 
     expect(stats.isLikelyScanned).toBe(true)
     expect(stats.avgCharsPerPage).toBeLessThan(80)
+  })
+
+  it('strips alternating even/odd running headers with OCR typos and tiny dingbat headers', () => {
+    const pages: RawPdfPage[] = [1, 2, 3, 4, 5, 6, 7, 8].map((pageNumber) => {
+      const isEven = pageNumber % 2 === 0
+      const header = isEven
+        ? pageNumber === 6
+          ? 'Agatha Chuistic' // OCR typo (edit distance 2 from "Agatha Christie")
+          : 'Agatha Christie'
+        : pageNumber === 5
+          ? 'And Then There Wcre None' // OCR typo (edit distance 1)
+          : 'And Then There Were None'
+
+      return {
+        pageNumber,
+        width: 600,
+        height: 800,
+        spans: [
+          makeSpan(header, 190, 32, 9),
+          makeSpan('p q', 285, 760, 8),
+          makeSpan(
+            `Narrative line on page ${pageNumber} continues across the paperback width with steady spacing.`,
+            72,
+            200,
+            11,
+            456,
+          ),
+          makeSpan(
+            `Second line on page ${pageNumber} keeps the main body column well inside the margins.`,
+            72,
+            216,
+            11,
+            456,
+          ),
+        ],
+      }
+    })
+
+    const { chapters, stats } = analyzePdfLayout(
+      pages,
+      [],
+      DEFAULT_PDF_CONVERSION_OPTIONS,
+    )
+
+    const allText = chapters.map((ch) => getChapterText(ch.blocks ?? [])).join(' ')
+    expect(allText).not.toContain('Agatha Christie')
+    expect(allText).not.toContain('Agatha Chuistic')
+    expect(allText).not.toContain('And Then There Were None')
+    expect(allText).not.toContain('And Then There Wcre None')
+    expect(allText).not.toContain('p q')
+    expect(allText).toContain('Narrative line on page 1')
+    expect(stats.headersFootersStripped).toBeGreaterThanOrEqual(16)
+  })
+
+  it('sorts out-of-order stream spans strictly top-to-bottom and strips BLANKPAGE markers', () => {
+    const pages: RawPdfPage[] = [
+      {
+        pageNumber: 1,
+        width: 600,
+        height: 800,
+        spans: [
+          // Intentionally scrambled PDF stream order
+          makeSpan('third sentence.', 72, 232, 11, 160),
+          makeSpan('42', 290, 740, 9, 18),
+          makeSpan('■BLANKPAGE 28■', 210, 410, 10, 110),
+          makeSpan('First line starts cleanly here', 72, 200, 11, 420),
+          makeSpan('second line keeps flowing before the', 72, 216, 11, 420),
+          // Slight baseline jitter + tight gap that should still insert a space
+          makeSpan('was', 72, 250, 11, 20),
+          makeSpan('the', 95, 252, 11, 18),
+        ],
+      },
+    ]
+
+    const { chapters, stats } = analyzePdfLayout(
+      pages,
+      [],
+      DEFAULT_PDF_CONVERSION_OPTIONS,
+    )
+
+    const allText = chapters.map((ch) => getChapterText(ch.blocks ?? [])).join(' ')
+    expect(allText).not.toContain('BLANKPAGE')
+    expect(allText).not.toContain('42')
+    expect(allText).toContain('First line starts cleanly here second line keeps flowing before the third sentence.')
+    expect(allText).toContain('was the')
+    expect(stats.headersFootersStripped).toBeGreaterThanOrEqual(2)
+  })
+
+  it('repairs mid-word soft-hyphen and replacement-char artifacts plus EOL hyphens', () => {
+    const pages: RawPdfPage[] = [
+      {
+        pageNumber: 1,
+        width: 600,
+        height: 800,
+        spans: [
+          makeSpan('More impor\uFFFDtantly, Provi\u00ADdence kept watch\u200B.', 72, 180, 11, 430),
+          makeSpan('The detective noticed an unusual\u00A0clue be\uFFFD', 72, 196, 11, 430),
+          makeSpan('hind the locked library door.', 72, 212, 11, 260),
+        ],
+      },
+    ]
+
+    const { chapters, stats } = analyzePdfLayout(
+      pages,
+      [],
+      DEFAULT_PDF_CONVERSION_OPTIONS,
+    )
+
+    const allText = chapters.map((ch) => getChapterText(ch.blocks ?? [])).join(' ')
+    expect(allText).toContain('importantly')
+    expect(allText).toContain('Providence')
+    expect(allText).toContain('unusual clue behind')
+    expect(allText).not.toContain('\uFFFD')
+    expect(allText).not.toContain('\u00AD')
+    expect(allText).not.toContain('\u200B')
+    expect(stats.hyphensRepaired).toBe(3)
+  })
+
+  it('splits chapters by structural patterns even near body font size and keeps Roman scene breaks as h2', () => {
+    const pages: RawPdfPage[] = [
+      {
+        pageNumber: 1,
+        width: 600,
+        height: 800,
+        spans: [
+          makeSpan("Author's Note", 72, 160, 11, 100),
+          makeSpan(
+            'This story was revised carefully for readers seeking a clear electronic edition.',
+            72,
+            190,
+            11,
+            450,
+          ),
+          makeSpan('Chapter 1', 72, 250, 12, 75),
+          makeSpan(
+            'The train pulled out of the station as heavy fog settled across the valley.',
+            72,
+            280,
+            11,
+            450,
+          ),
+          makeSpan('II', 290, 320, 11, 14),
+          makeSpan('Inside the dining car, voices dropped to a whisper.', 72, 350, 11, 420),
+          makeSpan('III', 290, 390, 11, 18),
+          makeSpan('I', 72, 420, 11, 6),
+          makeSpan('walked slowly back down the narrow corridor.', 84, 436, 11, 320),
+          makeSpan('Chapter 2', 72, 490, 11.5, 75),
+          makeSpan(
+            'Morning light revealed footprints leading straight toward the locked greenhouse.',
+            72,
+            520,
+            11,
+            450,
+          ),
+          makeSpan('Epilogue', 72, 580, 11, 64),
+          makeSpan(
+            'Years later, the old stationmaster finally shared the missing telegram.',
+            72,
+            610,
+            11,
+            450,
+          ),
+        ],
+      },
+    ]
+
+    const { chapters, stats } = analyzePdfLayout(
+      pages,
+      [],
+      DEFAULT_PDF_CONVERSION_OPTIONS,
+    )
+
+    expect(stats.chaptersDetected).toBe(4)
+    expect(chapters.map((c) => c.title)).toEqual([
+      "Author's Note",
+      'Chapter 1',
+      'Chapter 2',
+      'Epilogue',
+    ])
+    const ch1Blocks = chapters[1].blocks ?? []
+    expect(ch1Blocks.some((b) => b.type === 'h2' && b.text === 'II')).toBe(true)
+    expect(ch1Blocks.some((b) => b.type === 'h2' && b.text === 'III')).toBe(true)
+    // Standalone "I" followed by lowercase "walked..." must NOT become a scene break
+    expect(ch1Blocks.some((b) => b.type === 'h2' && b.text === 'I')).toBe(false)
+  })
+
+  it('preserves indented dialogue paragraphs and merges cross-page mid-sentence continuations', () => {
+    const pages: RawPdfPage[] = [
+      {
+        pageNumber: 1,
+        width: 600,
+        height: 800,
+        spans: [
+          makeSpan('The room remained silent while everyone stared across the oak table.', 72, 180, 11, 456),
+          makeSpan('“Did you lock the terrace?” asked the inspector.', 96, 196, 11, 300),
+          makeSpan('“Before midnight,” replied the butler quietly.', 96, 212, 11, 290),
+          makeSpan('She folded the handwritten letter and carefully tucked it inside her', 72, 228, 11, 456),
+        ],
+      },
+      {
+        pageNumber: 2,
+        width: 600,
+        height: 800,
+        spans: [
+          makeSpan('coat pocket before stepping out into the rain along the gravel drive.', 72, 180, 11, 456),
+          makeSpan('Nobody followed her past the iron gate that evening.', 72, 196, 11, 420),
+          makeSpan('“Wait until dawn,” he murmured to himself.', 96, 212, 11, 280),
+        ],
+      },
+    ]
+
+    const { chapters } = analyzePdfLayout(
+      pages,
+      [],
+      DEFAULT_PDF_CONVERSION_OPTIONS,
+    )
+
+    const paragraphs = (chapters[0].blocks ?? [])
+      .filter((b) => b.type === 'p')
+      .map((b) => b.text)
+
+    expect(paragraphs).toEqual([
+      'The room remained silent while everyone stared across the oak table.',
+      '“Did you lock the terrace?” asked the inspector.',
+      '“Before midnight,” replied the butler quietly.',
+      'She folded the handwritten letter and carefully tucked it inside her coat pocket before stepping out into the rain along the gravel drive. Nobody followed her past the iron gate that evening.',
+      '“Wait until dawn,” he murmured to himself.',
+    ])
+  })
+
+  it('does not falsely classify single-column dialogue as multi-column and chunks >6000-word single chapters', () => {
+    const dialoguePage: RawPdfPage = {
+      pageNumber: 1,
+      width: 600,
+      height: 800,
+      spans: Array.from({ length: 12 }, (_, idx) =>
+        makeSpan(
+          `“Line ${idx + 1} of dialogue stays left aligned.”`,
+          idx % 2 === 0 ? 96 : 72,
+          160 + idx * 16,
+          11,
+          220,
+        ),
+      ),
+    }
+    const dialogueResult = analyzePdfLayout(
+      [dialoguePage],
+      [],
+      DEFAULT_PDF_CONVERSION_OPTIONS,
+    )
+    expect(dialogueResult.stats.multiColumnPagesDetected).toBe(0)
+
+    // Build a >6,000-word headingless document inside safe body bounds (y = 160..592)
+    // to exercise the safety chunking fallback without hitting 15% header/footer zones.
+    const longSpans: RawTextSpan[] = []
+    for (let i = 0; i < 700; i += 1) {
+      longSpans.push(
+        makeSpan(
+          `word${i} alpha beta gamma delta epsilon zeta eta theta iota kappa.`,
+          i % 5 === 0 ? 96 : 72,
+          160 + (i % 28) * 16,
+          11,
+          i % 5 === 0 ? 416 : 440,
+        ),
+      )
+    }
+    const longPages: RawPdfPage[] = []
+    for (let p = 0; p < 25; p += 1) {
+      longPages.push({
+        pageNumber: p + 1,
+        width: 600,
+        height: 800,
+        spans: longSpans.slice(p * 28, (p + 1) * 28).map((span, row) => ({
+          ...span,
+          y: 160 + row * 16,
+        })),
+      })
+    }
+    const chunked = analyzePdfLayout(
+      longPages,
+      [],
+      DEFAULT_PDF_CONVERSION_OPTIONS,
+    )
+    expect(chunked.chapters.length).toBeGreaterThanOrEqual(2)
+    expect(chunked.stats.chaptersDetected).toBe(chunked.chapters.length)
   })
 })

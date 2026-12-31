@@ -47,6 +47,11 @@ const ConverterModal = lazy(() =>
     default: module.ConverterModal,
   })),
 )
+const EpubToPdfModal = lazy(() =>
+  import('./converter/EpubToPdfModal').then((module) => ({
+    default: module.EpubToPdfModal,
+  })),
+)
 
 export default function App() {
   const [books, setBooks] = useState<BookRecord[]>([])
@@ -66,6 +71,7 @@ export default function App() {
   const [converterOpen, setConverterOpen] = useState(false)
   const [converterTargetBook, setConverterTargetBook] =
     useState<BookRecord | null>(null)
+  const [exportPdfBook, setExportPdfBook] = useState<BookRecord | null>(null)
   const [initializing, setInitializing] = useState(true)
   const [importing, setImporting] = useState(false)
   const [folderBusyId, setFolderBusyId] = useState<string | null>(null)
@@ -138,7 +144,7 @@ export default function App() {
   useEffect(() => {
     const onKeydown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        if (!selectedBook && !converterOpen) {
+        if (!selectedBook && !converterOpen && !exportPdfBook) {
           event.preventDefault()
           setGlobalSearchOpen((open) => !open)
         }
@@ -146,7 +152,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeydown)
     return () => window.removeEventListener('keydown', onKeydown)
-  }, [converterOpen, selectedBook])
+  }, [converterOpen, exportPdfBook, selectedBook])
 
   const handleImportFiles = useCallback(
     async (files: FileList | File[]) => {
@@ -390,6 +396,7 @@ export default function App() {
         onUpdateBookMetadata={handleUpdateBookMetadata}
         onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
         onOpenConverter={handleOpenConverter}
+        onExportEpubToPdf={(book) => setExportPdfBook(book)}
         onOpenBook={handleOpenBook}
         onDeleteBook={handleDeleteBook}
       />
@@ -410,6 +417,14 @@ export default function App() {
               setConverterOpen(false)
               setConverterTargetBook(null)
             }}
+          />
+        </Suspense>
+      )}
+      {exportPdfBook && (
+        <Suspense fallback={null}>
+          <EpubToPdfModal
+            book={exportPdfBook}
+            onClose={() => setExportPdfBook(null)}
           />
         </Suspense>
       )}
