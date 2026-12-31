@@ -1,0 +1,594 @@
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  Lock,
+  ShieldCheck,
+  Upload,
+  X,
+} from 'lucide-react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import {
+  BackupDecryptionError,
+  createEncryptedBackup,
+  restoreEncryptedBackup,
+  type BackupExportStats,
+  type BackupRestoreSummary,
+  type BackupScope,
+  type RestoreMode,
+} from './encryptedBackup'
+
+export interface BackupModalProps {
+  onRestored: () => Promise<void>
+  onClose: () => void
+}
+
+function estimatePassphraseStrength(pass: string): {
+  label: string
+  score: number
+  barClass: string
+} {
+  if (!pass) return { label: '', score: 0, barClass: 'bg-slate-700' }
+  let score = 0
+  if (pass.length >= 8) score += 1
+  if (pass.length >= 12) score += 1
+  if (/[a-z]/.test(pass) && /[A-Z]/.test(pass)) score += 1
+  if (/\d/.test(pass) || /[^a-zA-Z0-9]/.test(pass)) score += 1
+  if (score <= 1) return { label: 'Weak', score: 25, barClass: 'bg-rose-500' }
+  if (score === 2) return { label: 'Fair', score: 50, barClass: 'bg-amber-400' }
+  if (score === 3) return { label: 'Strong', score: 75, barClass: 'bg-sky-400' }
+  return { label: 'Very strong', score: 100, barClass: 'bg-emerald-400' }
+}
+
+function triggerDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  try {
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = filename
+    document.body.appendChild(anchor)
+    anchor.click()
+    anchor.remove()
+  } finally {
+    window.setTimeout(() => {
+      URL.revokeObjectURL(url)
+    }, 0)
+  }
+}
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  const kb = bytes / 1024
+  if (kb < 1024) return `${kb.toFixed(1)} KB`
+  return `${(kb / 1024).toFixed(2)} MB`
+}
+
+export function BackupModal({ onRestored, onClose }: BackupModalProps) {
+  const [tab, setTab] = useState<'export' | 'restore'>('export')
+
+  // Export state
+  const [scope, setScope] = useState<BackupScope>('metadata-and-notes')
+  const [exportPass, setExportPass] = useState('')
+  const [confirmPass, setConfirmPass] = useState('')
+  const [showExportPass, setShowExportPass] = useState(false)
+  const [exporting, setExporting] = useState(false)
+  const [exportProgress, setExportProgress] = useState('')
+  const [exportError, setExportError] = useState<string | null>(null)
+  const [exportStats, setExportStats] = useState<BackupExportStats | null>(null)
+
+  // Restore state
+  const [restoreFile, setRestoreFile] = useState<File | null>(null)
+  const [restorePass, setRestorePass] = useState('')
+  const [showRestorePass, setShowRestorePass] = useState(false)
+  const [restoreMode, setRestoreMode] = useState<RestoreMode>('merge')
+  const [restoring, setRestoring] = useState(false)
+  const [restoreProgress, setRestoreProgress] = useState('')
+  const [restoreError, setRestoreError] = useState<string | null>(null)
+  const [restoreSummary, setRestoreSummary] =
+    useState<BackupRestoreSummary | null>(null)
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeydown)
+    return () => window.removeEventListener('keydown', onKeydown)
+  }, [onClose])
+
+  const strength = estimatePassphraseStrength(exportPass)
+  const canExport =
+    exportPass.length >= 8 && exportPass === confirmPass && !exporting
+
+  const handleExport = async () => {
+    if (!canExport) return
+    setExporting(true)
+    setExportError(null)
+    setExportStats(null)
+    try {
+      const result = await createEncryptedBackup(exportPass, {
+        scope,
+        includeBinaries: scope === 'full',
+        onProgress: setExportProgress,
+      })
+      triggerDownload(result.blob, result.filename)
+      setExportStats(result.stats)
+      setExportPass('')
+      setConfirmPass('')
+    } catch (err: unknown) {
+      setExportError(
+        err instanceof Error
+          ? err.message
+          : 'Failed to create encrypted backup.',
+      )
+    } finally {
+      setExporting(false)
+      setExportProgress('')
+    }
+  }
+
+  const handleRestoreFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null
+    event.target.value = ''
+    setRestoreFile(file)
+    setRestoreError(null)
+    setRestoreSummary(null)
+  }
+
+  const handleRestore = async () => {
+    if (!restoreFile || !restorePass || restoring) return
+    setRestoring(true)
+    setRestoreError(null)
+    setRestoreSummary(null)
+    try {
+      const summary = await restoreEncryptedBackup(restoreFile, restorePass, {
+        mode: restoreMode,
+        onProgress: setRestoreProgress,
+      })
+      await onRestored()
+      setRestoreSummary(summary)
+      setRestorePass('')
+    } catch (err: unknown) {
+      if (err instanceof BackupDecryptionError) {
+        setRestoreError(err.message)
+      } else {
+        setRestoreError(
+          err instanceof Error ? err.message : 'Unable to restore backup file.',
+        )
+      }
+    } finally {
+      setRestoring(false)
+      setRestoreProgress('')
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="backup-modal-title"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
+              <Lock className="h-4 w-4" />
+            </div>
+            <div>
+              <h2
+                id="backup-modal-title"
+                className="text-sm font-semibold text-slate-100"
+              >
+                Encrypted Backup &amp; Sync
+              </h2>
+              <p className="text-xs text-slate-400">
+                Account-free Web Crypto archive (PBKDF2 600k + AES-256-GCM)
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close backup modal"
+            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex border-b border-slate-800 bg-slate-950/50 px-5 pt-2">
+          {(['export', 'restore'] as const).map((item) => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => setTab(item)}
+              className={`border-b-2 px-4 py-2 text-xs font-medium capitalize transition-colors ${
+                tab === item
+                  ? 'border-sky-400 text-sky-300'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              {item === 'export' ? 'Export Encrypted Backup' : 'Restore .sanctum Backup'}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          {tab === 'export' ? (
+            <>
+              <div className="space-y-2 text-xs">
+                <span className="font-medium text-slate-300">Backup Scope</span>
+                <div className="space-y-1.5">
+                  {(
+                    [
+                      {
+                        id: 'metadata-and-notes',
+                        label: 'Metadata, Progress & Notes (Fast)',
+                        desc: 'Books, shelves, reading sessions, progress, preferences & highlights.',
+                      },
+                      {
+                        id: 'full',
+                        label: 'Full Library + Book Files',
+                        desc: 'Includes managed OPFS/IDB binaries (skips zero-copy mounted folder files).',
+                      },
+                      {
+                        id: 'notes-only',
+                        label: 'Notes & Highlights Only',
+                        desc: 'Lightweight annotations archive with minimal book descriptors.',
+                      },
+                    ] as Array<{ id: BackupScope; label: string; desc: string }>
+                  ).map((option) => (
+                    <label
+                      key={option.id}
+                      className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors ${
+                        scope === option.id
+                          ? 'border-sky-500/50 bg-sky-500/10'
+                          : 'border-slate-800 bg-slate-950/50 hover:border-slate-700'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="backup-scope"
+                        checked={scope === option.id}
+                        onChange={() => setScope(option.id)}
+                        className="mt-0.5 accent-sky-500"
+                      />
+                      <span>
+                        <span className="block font-medium text-slate-100">
+                          {option.label}
+                        </span>
+                        <span className="block text-[11px] text-slate-400">
+                          {option.desc}
+                        </span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                <label className="block space-y-1 text-xs">
+                  <span className="font-medium text-slate-300">
+                    Encryption Passphrase (min. 8 characters)
+                  </span>
+                  <div className="relative">
+                    <KeyRound className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                    <input
+                      type={showExportPass ? 'text' : 'password'}
+                      value={exportPass}
+                      onChange={(e) => setExportPass(e.target.value)}
+                      autoComplete="new-password"
+                      placeholder="Choose a strong passphrase…"
+                      className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pl-8 pr-9 text-sm text-slate-100 outline-none focus:border-sky-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowExportPass((v) => !v)}
+                      aria-label={showExportPass ? 'Hide passphrase' : 'Show passphrase'}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+                    >
+                      {showExportPass ? (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
+                </label>
+
+                {exportPass && (
+                  <div className="space-y-1">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                      <div
+                        className={`h-full rounded-full transition-all ${strength.barClass}`}
+                        style={{ width: `${strength.score}%` }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Strength: <span className="text-slate-200">{strength.label}</span>
+                    </p>
+                  </div>
+                )}
+
+                <label className="block space-y-1 text-xs">
+                  <span className="font-medium text-slate-300">
+                    Confirm Passphrase
+                  </span>
+                  <input
+                    type={showExportPass ? 'text' : 'password'}
+                    value={confirmPass}
+                    onChange={(e) => setConfirmPass(e.target.value)}
+                    autoComplete="new-password"
+                    placeholder="Re-enter passphrase…"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-sky-500"
+                  />
+                </label>
+                {confirmPass && exportPass !== confirmPass && (
+                  <p className="text-[11px] text-rose-300">
+                    Passphrases do not match.
+                  </p>
+                )}
+              </div>
+
+              <div className="flex items-start gap-2 rounded-xl border border-emerald-500/25 bg-emerald-950/20 p-3 text-[11px] text-emerald-100/90">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+                <p>
+                  Encrypted locally with a non-extractable Web Crypto key
+                  derived via <strong>PBKDF2 (SHA-256, 600,000 iterations)</strong>{' '}
+                  and <strong>AES-256-GCM</strong>. Your passphrase is never stored
+                  or transmitted—if forgotten, the backup cannot be recovered.
+                </p>
+              </div>
+
+              {exporting && exportProgress && (
+                <div className="flex items-center gap-2 text-xs text-sky-300">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>{exportProgress}</span>
+                </div>
+              )}
+
+              {exportError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-100"
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                  <span>{exportError}</span>
+                </div>
+              )}
+
+              {exportStats && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-emerald-500/30 bg-emerald-950/25 p-3 text-xs text-emerald-100"
+                >
+                  <p className="inline-flex items-center gap-1.5 font-semibold text-emerald-200">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                    Encrypted archive downloaded ({formatBytes(exportStats.encryptedBytes)})
+                  </p>
+                  <p className="mt-1 text-[11px] text-emerald-100/80">
+                    {exportStats.booksCount} books · {exportStats.binariesCount}{' '}
+                    binaries · {exportStats.annotationsCount} annotations ·{' '}
+                    {exportStats.readingSessionsCount} sessions
+                    {exportStats.skippedFolderBooks > 0
+                      ? ` · ${exportStats.skippedFolderBooks} folder-linked books skipped`
+                      : ''}
+                  </p>
+                </div>
+              )}
+            </>
+          ) : (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".sanctum,.json"
+                onChange={handleRestoreFileChange}
+                className="hidden"
+              />
+
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="flex w-full flex-col items-center gap-1.5 rounded-xl border border-dashed border-slate-700 bg-slate-950/50 p-5 text-center transition-colors hover:border-sky-500/60"
+              >
+                <Upload className="h-5 w-5 text-sky-400" />
+                <span className="text-xs font-medium text-slate-200">
+                  {restoreFile ? restoreFile.name : 'Choose a .sanctum backup file'}
+                </span>
+                <span className="text-[11px] text-slate-400">
+                  {restoreFile
+                    ? formatBytes(restoreFile.size)
+                    : 'Authenticated AES-256-GCM archives only'}
+                </span>
+              </button>
+
+              <label className="block space-y-1 text-xs">
+                <span className="font-medium text-slate-300">
+                  Backup Passphrase
+                </span>
+                <div className="relative">
+                  <KeyRound className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                  <input
+                    type={showRestorePass ? 'text' : 'password'}
+                    value={restorePass}
+                    onChange={(e) => setRestorePass(e.target.value)}
+                    autoComplete="current-password"
+                    placeholder="Enter archive passphrase…"
+                    className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pl-8 pr-9 text-sm text-slate-100 outline-none focus:border-sky-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowRestorePass((v) => !v)}
+                    aria-label={showRestorePass ? 'Hide passphrase' : 'Show passphrase'}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+                  >
+                    {showRestorePass ? (
+                      <EyeOff className="h-3.5 w-3.5" />
+                    ) : (
+                      <Eye className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </div>
+              </label>
+
+              <div className="space-y-1.5 text-xs">
+                <span className="font-medium text-slate-300">Restore Mode</span>
+                <div className="grid grid-cols-2 gap-2">
+                  <label
+                    className={`flex cursor-pointer items-start gap-2 rounded-xl border p-2.5 ${
+                      restoreMode === 'merge'
+                        ? 'border-sky-500/50 bg-sky-500/10'
+                        : 'border-slate-800 bg-slate-950/50'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="restore-mode"
+                      checked={restoreMode === 'merge'}
+                      onChange={() => setRestoreMode('merge')}
+                      className="mt-0.5 accent-sky-500"
+                    />
+                    <span>
+                      <span className="block font-medium text-slate-100">
+                        Merge
+                      </span>
+                      <span className="block text-[10px] text-slate-400">
+                        Keep existing data, add missing/newer records.
+                      </span>
+                    </span>
+                  </label>
+                  <label
+                    className={`flex cursor-pointer items-start gap-2 rounded-xl border p-2.5 ${
+                      restoreMode === 'replace'
+                        ? 'border-amber-500/50 bg-amber-500/10'
+                        : 'border-slate-800 bg-slate-950/50'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="restore-mode"
+                      checked={restoreMode === 'replace'}
+                      onChange={() => setRestoreMode('replace')}
+                      className="mt-0.5 accent-amber-500"
+                    />
+                    <span>
+                      <span className="block font-medium text-slate-100">
+                        Replace
+                      </span>
+                      <span className="block text-[10px] text-amber-200/80">
+                        Wipes current library first (OCR packs kept).
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              {restoreMode === 'replace' && (
+                <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-950/25 p-2.5 text-[11px] text-amber-100">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                  <span>
+                    Replace mode clears local books, notes, shelves, and
+                    sessions after verifying your passphrase and archive integrity.
+                  </span>
+                </div>
+              )}
+
+              {restoring && restoreProgress && (
+                <div className="flex items-center gap-2 text-xs text-sky-300">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>{restoreProgress}</span>
+                </div>
+              )}
+
+              {restoreError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-100"
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                  <span>{restoreError}</span>
+                </div>
+              )}
+
+              {restoreSummary && (
+                <div
+                  role="status"
+                  className="rounded-xl border border-emerald-500/30 bg-emerald-950/25 p-3 text-xs text-emerald-100"
+                >
+                  <p className="inline-flex items-center gap-1.5 font-semibold text-emerald-200">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                    Restore complete ({restoreSummary.mode})
+                  </p>
+                  <p className="mt-1 text-[11px] text-emerald-100/80">
+                    {restoreSummary.booksRestored} books ·{' '}
+                    {restoreSummary.binariesRestored} binaries ·{' '}
+                    {restoreSummary.annotationsRestored} annotations ·{' '}
+                    {restoreSummary.shelvesRestored} shelves ·{' '}
+                    {restoreSummary.readingSessionsRestored} sessions
+                  </p>
+                  {restoreSummary.folderBooksNeedingRelink > 0 && (
+                    <p className="mt-1 text-[11px] text-amber-200">
+                      {restoreSummary.folderBooksNeedingRelink} folder-linked
+                      entries need their local folder mounted again on this
+                      device.
+                    </p>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between border-t border-slate-800 bg-slate-950/60 px-5 py-3.5">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-slate-100"
+          >
+            Close
+          </button>
+
+          {tab === 'export' ? (
+            <button
+              type="button"
+              disabled={!canExport}
+              onClick={() => void handleExport()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {exporting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              Export .sanctum
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={!restoreFile || !restorePass || restoring}
+              onClick={() => void handleRestore()}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {restoring ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <ShieldCheck className="h-3.5 w-3.5" />
+              )}
+              Decrypt &amp; Restore
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

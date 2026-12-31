@@ -3,6 +3,8 @@ import {
   ArrowLeft,
   Bookmark,
   CheckCircle2,
+  Clock,
+  Compass,
   FileOutput,
   FolderKey,
   FolderX,
@@ -18,17 +20,28 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ErrorInfo,
   type ReactNode,
 } from 'react'
+import {
+  computeReadingStats,
+  DEFAULT_READING_WPM,
+  estimateBookEta,
+  formatEtaCompact,
+} from '../analytics/readingAnalytics'
+import { findSimilarBooks } from '../analytics/tfidfRecommender'
+import { useReadingSession } from '../analytics/useReadingSession'
 import { sanitizeText } from '../security/sanitizer'
 import {
   deleteAnnotationRecord,
   getProgress,
   getReaderPreferences,
+  listAllSearchIndexes,
   listAnnotationsByBook,
+  listReadingSessions,
   saveAnnotation,
   saveReaderPreferences,
   updateBookLastOpened,
@@ -48,6 +61,7 @@ import {
   type PendingJumpTarget,
   type ReaderPreferences,
   type ReadingProgress,
+  type ShelfRecord,
 } from '../types/book'
 import { AnnotationsDrawer } from './AnnotationsDrawer'
 import type { EpubReaderHandle } from './EpubReader'
@@ -135,6 +149,8 @@ function ReaderChunkFallback({ label }: { label: string }) {
 
 interface ReaderShellProps {
   book: BookRecord
+  libraryBooks?: BookRecord[]
+  libraryShelves?: ShelfRecord[]
   initialTarget?: PendingJumpTarget | null
   onBookUpdated: (book: BookRecord) => void
   onImportConverted?: (file: File) => Promise<BookRecord | undefined>
@@ -144,6 +160,8 @@ interface ReaderShellProps {
 
 export function ReaderShell({
   book,
+  libraryBooks = [],
+  libraryShelves = [],
   initialTarget,
   onBookUpdated,
   onImportConverted,
@@ -160,6 +178,7 @@ export function ReaderShell({
   const [annotations, setAnnotations] = useState<AnnotationRecord[]>([])
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [annotationsOpen, setAnnotationsOpen] = useState(false)
+  const [similarOpen, setSimilarOpen] = useState(false)
   const [converterOpen, setConverterOpen] = useState(false)
   const [epubExportOpen, setEpubExportOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(Boolean(initialTarget?.query))
@@ -168,6 +187,13 @@ export function ReaderShell({
   )
   const [progressFraction, setProgressFraction] = useState(0)
   const [progressLabel, setProgressLabel] = useState('')
+  const [wpmState, setWpmState] = useState<{
+    averageWpm: number
+    isPersonalized: boolean
+  }>({ averageWpm: DEFAULT_READING_WPM, isPersonalized: false })
+  const [searchTextByBookId, setSearchTextByBookId] = useState<
+    Map<string, string>
+  >(() => new Map())
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [permissionFolderName, setPermissionFolderName] = useState<
@@ -179,6 +205,7 @@ export function ReaderShell({
   const [toast, setToast] = useState<string | null>(null)
 
   const bookRef = useRef(book)
+  const libraryBooksRef = useRef(libraryBooks)
   const epubRef = useRef<EpubReaderHandle | null>(null)
   const pdfRef = useRef<PdfReaderHandle | null>(null)
   const toastTimerRef = useRef<number | null>(null)
@@ -186,6 +213,10 @@ export function ReaderShell({
   useEffect(() => {
     bookRef.current = book
   }, [book])
+
+  useEffect(() => {
+    libraryBooksRef.current = libraryBooks
+  }, [libraryBooks])
 
   useEffect(() => {
     return () => {
@@ -241,18 +272,44 @@ export function ReaderShell({
       try {
         const currentBook = bookRef.current
         const isLinked = currentBook.storageType === 'folder'
-        const [storedBlob, progress, savedPrefs, loadedAnnotations] =
-          await Promise.all([
-            isLinked
-              ? readMountedBookFile(currentBook)
-              : binaryStorage.read(currentBook.id),
-            getProgress(currentBook.id),
-            getReaderPreferences(),
-            listAnnotationsByBook(currentBook.id),
-          ])
+        const [
+          storedBlob,
+          progress,
+          savedPrefs,
+          loadedAnnotations,
+          loadedSessions,
+          loadedIndexes,
+        ] = await Promise.all([
+          isLinked
+            ? readMountedBookFile(currentBook)
+            : binaryStorage.read(currentBook.id),
+          getProgress(currentBook.id),
+          getReaderPreferences(),
+          listAnnotationsByBook(currentBook.id),
+          listReadingSessions().catch(() => []),
+          listAllSearchIndexes().catch(() => []),
+        ])
         if (cancelled) return
 
         setPreferences(savedPrefs)
+        const stats = computeReadingStats(
+          loadedSessions,
+          libraryBooksRef.current,
+        )
+        setWpmState({
+          averageWpm: stats.averageWpm,
+          isPersonalized: stats.isWpmPersonalized,
+        })
+        const nextTextMap = new Map<string, string>()
+        for (const entry of loadedIndexes) {
+          const text = entry.chunks
+            .slice(0, 6)
+            .map((chunk) => chunk.text)
+            .join(' ')
+            .slice(0, 12_000)
+          if (text) nextTextMap.set(entry.bookId, text)
+        }
+        setSearchTextByBookId(nextTextMap)
 
         if (!storedBlob) {
           setError(
@@ -493,18 +550,51 @@ export function ReaderShell({
     setAnnotationsOpen(true)
   }, [])
 
+  const { recordActivity } = useReadingSession(
+    book,
+    !loading && !error && !permissionFolderName && Boolean(blob),
+    progressFraction,
+  )
+
   const handleProgressChange = useCallback(
     (fraction: number, label: string) => {
       setProgressFraction(fraction)
       setProgressLabel(label)
+      recordActivity()
     },
-    [],
+    [recordActivity],
   )
 
-  const togglePanel = (panel: 'search' | 'annotations' | 'settings') => {
+  const bookEta = useMemo(
+    () =>
+      estimateBookEta(
+        book,
+        progressFraction,
+        wpmState.averageWpm,
+        wpmState.isPersonalized,
+      ),
+    [book, progressFraction, wpmState.averageWpm, wpmState.isPersonalized],
+  )
+
+  const shelfNameMap = useMemo(
+    () => new Map(libraryShelves.map((shelf) => [shelf.id, shelf.name])),
+    [libraryShelves],
+  )
+  const similarBooks = useMemo(
+    () =>
+      libraryBooks.length >= 2
+        ? findSimilarBooks(book.id, libraryBooks, searchTextByBookId, 4, shelfNameMap)
+        : [],
+    [book.id, libraryBooks, searchTextByBookId, shelfNameMap],
+  )
+
+  const togglePanel = (
+    panel: 'search' | 'annotations' | 'settings' | 'similar',
+  ) => {
     setSearchOpen((prev) => (panel === 'search' ? !prev : false))
     setAnnotationsOpen((prev) => (panel === 'annotations' ? !prev : false))
     setSettingsOpen((prev) => (panel === 'settings' ? !prev : false))
+    setSimilarOpen((prev) => (panel === 'similar' ? !prev : false))
     if (panel !== 'annotations') setFocusedAnnotationId(null)
   }
 
@@ -512,7 +602,12 @@ export function ReaderShell({
   const isFinished = book.status === 'finished'
 
   return (
-    <div className="flex h-full w-full flex-col bg-[#0b1120] text-slate-100">
+    <div
+      className="flex h-full w-full flex-col bg-[#0b1120] text-slate-100"
+      onKeyDownCapture={recordActivity}
+      onPointerDownCapture={recordActivity}
+      onWheelCapture={recordActivity}
+    >
       <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-slate-950 px-3 py-2.5 sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <button
@@ -627,6 +722,23 @@ export function ReaderShell({
             </span>
           </button>
 
+          {similarBooks.length > 0 && (
+            <button
+              type="button"
+              onClick={() => togglePanel('similar')}
+              aria-label="Similar books in library"
+              aria-expanded={similarOpen}
+              title="Similar books in your library"
+              className={`inline-flex items-center rounded-lg border p-1.5 text-xs font-medium transition-colors ${
+                similarOpen
+                  ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
+                  : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800'
+              }`}
+            >
+              <Compass className="h-3.5 w-3.5 text-sky-400" />
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => togglePanel('settings')}
@@ -646,6 +758,15 @@ export function ReaderShell({
             className="hidden items-center gap-2 text-xs tabular-nums text-slate-300 md:flex"
             title={progressLabel || `${percent}% complete`}
           >
+            {bookEta && (
+              <span className="hidden items-center gap-1 rounded-full border border-slate-800 bg-slate-900 px-2 py-0.5 text-[10px] text-slate-400 xl:inline-flex">
+                <Clock className="h-2.5 w-2.5 text-sky-400" />
+                {bookEta.bookRemainingMinutes <= 0
+                  ? 'Done'
+                  : `~${formatEtaCompact(bookEta.bookRemainingMinutes)} left`}
+                {bookEta.isPersonalized ? ` · ${bookEta.effectiveWpm} WPM` : ''}
+              </span>
+            )}
             <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-slate-800 xl:block">
               <div
                 className="h-full rounded-full bg-sky-400 transition-[width] duration-200"
@@ -788,6 +909,73 @@ export function ReaderShell({
               setFocusedAnnotationId(null)
             }}
           />
+        )}
+
+        {similarOpen && !loading && !error && !permissionFolderName && (
+          <aside
+            aria-label="Similar books in your library"
+            className="absolute right-3 top-3 z-40 w-80 max-w-[calc(100%-1.5rem)] rounded-xl border border-slate-700 bg-slate-900/95 p-3.5 shadow-2xl backdrop-blur"
+          >
+            <div className="mb-2.5 flex items-center justify-between">
+              <h2 className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-100">
+                <Compass className="h-3.5 w-3.5 text-sky-400" />
+                Similar in Your Library
+              </h2>
+              <button
+                type="button"
+                onClick={() => setSimilarOpen(false)}
+                className="rounded px-1.5 py-0.5 text-[11px] text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+              >
+                Close
+              </button>
+            </div>
+            <ul className="space-y-2">
+              {similarBooks.map((match) => (
+                <li
+                  key={match.book.id}
+                  className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-slate-100">
+                        {match.book.title}
+                      </p>
+                      <p className="truncate text-[11px] text-slate-400">
+                        {match.book.author}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-sky-300">
+                      {Math.round(match.score * 100)}%
+                    </span>
+                  </div>
+                  {match.sharedTerms.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap gap-1">
+                      {match.sharedTerms.map((term) => (
+                        <span
+                          key={term}
+                          className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300"
+                        >
+                          {term}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  {onOpenBook && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSimilarOpen(false)
+                        onOpenBook(match.book)
+                      }}
+                      className="mt-2 w-full rounded-md border border-sky-500/40 bg-sky-500/10 py-1 text-[11px] font-medium text-sky-200 transition-colors hover:bg-sky-500/20"
+                    >
+                      Open Book
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </aside>
         )}
 
         {settingsOpen && !loading && !error && !permissionFolderName && (

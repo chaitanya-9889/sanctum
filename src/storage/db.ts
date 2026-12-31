@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import type { ReadingSessionRecord } from '../types/analytics'
 import {
   DEFAULT_READER_PREFERENCES,
   type AnnotationRecord,
@@ -14,7 +15,8 @@ import {
 } from '../types/book'
 
 export const DB_NAME = 'sanctum-db'
-export const DB_VERSION = 4
+export const DB_VERSION = 5
+export const OCR_MODEL_BLOB_PREFIX = 'ocr-model-'
 const READER_PREFS_KEY = 'readerPreferences'
 
 export interface SanctumDbSchema extends DBSchema {
@@ -56,6 +58,14 @@ export interface SanctumDbSchema extends DBSchema {
   searchIndex: {
     key: string
     value: SearchIndexEntry
+  }
+  readingSessions: {
+    key: string
+    value: ReadingSessionRecord
+    indexes: {
+      'by-bookId': string
+      'by-dayKey': string
+    }
   }
 }
 
@@ -109,6 +119,15 @@ export function getDb(): Promise<IDBPDatabase<SanctumDbSchema>> {
         if (oldVersion < 4) {
           if (!db.objectStoreNames.contains('searchIndex')) {
             db.createObjectStore('searchIndex', { keyPath: 'bookId' })
+          }
+        }
+        if (oldVersion < 5) {
+          if (!db.objectStoreNames.contains('readingSessions')) {
+            const sessionsStore = db.createObjectStore('readingSessions', {
+              keyPath: 'id',
+            })
+            sessionsStore.createIndex('by-bookId', 'bookId', { unique: false })
+            sessionsStore.createIndex('by-dayKey', 'dayKey', { unique: false })
           }
         }
       },
@@ -188,7 +207,14 @@ export async function updateBookLastOpened(bookId: string): Promise<void> {
 export async function deleteBookRecords(bookId: string): Promise<void> {
   const db = await getDb()
   const tx = db.transaction(
-    ['books', 'progress', 'annotations', 'bookBlobs', 'searchIndex'],
+    [
+      'books',
+      'progress',
+      'annotations',
+      'bookBlobs',
+      'searchIndex',
+      'readingSessions',
+    ],
     'readwrite',
   )
   await tx.objectStore('books').delete(bookId)
@@ -201,6 +227,13 @@ export async function deleteBookRecords(bookId: string): Promise<void> {
   while (cursor) {
     await cursor.delete()
     cursor = await cursor.continue()
+  }
+
+  const sessionsIndex = tx.objectStore('readingSessions').index('by-bookId')
+  let sessionCursor = await sessionsIndex.openCursor(bookId)
+  while (sessionCursor) {
+    await sessionCursor.delete()
+    sessionCursor = await sessionCursor.continue()
   }
 
   await tx.done
@@ -252,6 +285,27 @@ export async function listAllSearchIndexes(): Promise<SearchIndexEntry[]> {
 export async function deleteSearchIndex(bookId: string): Promise<void> {
   const db = await getDb()
   await db.delete('searchIndex', bookId)
+}
+
+export async function saveReadingSession(
+  session: ReadingSessionRecord,
+): Promise<void> {
+  const db = await getDb()
+  await db.put('readingSessions', session)
+}
+
+export async function listReadingSessions(): Promise<ReadingSessionRecord[]> {
+  const db = await getDb()
+  const sessions = await db.getAll('readingSessions')
+  return sessions.sort((a, b) => b.startedAt - a.startedAt)
+}
+
+export async function listReadingSessionsByBook(
+  bookId: string,
+): Promise<ReadingSessionRecord[]> {
+  const db = await getDb()
+  const sessions = await db.getAllFromIndex('readingSessions', 'by-bookId', bookId)
+  return sessions.sort((a, b) => b.startedAt - a.startedAt)
 }
 
 export async function listShelves(): Promise<ShelfRecord[]> {
@@ -331,6 +385,7 @@ export async function deleteMountedFolderRecords(
       'annotations',
       'bookBlobs',
       'searchIndex',
+      'readingSessions',
     ],
     'readwrite',
   )
@@ -343,6 +398,7 @@ export async function deleteMountedFolderRecords(
   )
 
   const annotationsIndex = tx.objectStore('annotations').index('by-bookId')
+  const sessionsIndex = tx.objectStore('readingSessions').index('by-bookId')
   for (const book of linkedBooks) {
     await booksStore.delete(book.id)
     await tx.objectStore('progress').delete(book.id)
@@ -353,6 +409,12 @@ export async function deleteMountedFolderRecords(
     while (cursor) {
       await cursor.delete()
       cursor = await cursor.continue()
+    }
+
+    let sessionCursor = await sessionsIndex.openCursor(book.id)
+    while (sessionCursor) {
+      await sessionCursor.delete()
+      sessionCursor = await sessionCursor.continue()
     }
   }
 
@@ -454,4 +516,69 @@ export async function getFallbackBlob(
 export async function deleteFallbackBlob(bookId: string): Promise<void> {
   const db = await getDb()
   await db.delete('bookBlobs', bookId)
+}
+
+/**
+ * Lists only book binary IDs in IndexedDB bookBlobs, excluding offline OCR
+ * model packs stored under the ocr-model- prefix.
+ */
+export async function listBookFallbackBlobIds(): Promise<string[]> {
+  const db = await getDb()
+  const keys = await db.getAllKeys('bookBlobs')
+  return keys.filter((key) => !key.startsWith(OCR_MODEL_BLOB_PREFIX))
+}
+
+/**
+ * Clears all book binaries from IndexedDB bookBlobs while preserving offline
+ * Tesseract OCR language packs (keys prefixed with ocr-model-).
+ */
+export async function clearBookFallbackBlobs(): Promise<void> {
+  const db = await getDb()
+  const tx = db.transaction('bookBlobs', 'readwrite')
+  let cursor = await tx.store.openCursor()
+  while (cursor) {
+    if (!cursor.key.startsWith(OCR_MODEL_BLOB_PREFIX)) {
+      await cursor.delete()
+    }
+    cursor = await cursor.continue()
+  }
+  await tx.done
+}
+
+/**
+ * Clears app data stores before a full backup replace restore while preserving
+ * offline OCR language pack entries (ocr-model- prefix in bookBlobs and
+ * ocrModelsIndex in settings).
+ */
+export async function clearLibraryDataForRestore(): Promise<void> {
+  const db = await getDb()
+  const tx = db.transaction(
+    [
+      'books',
+      'progress',
+      'annotations',
+      'bookBlobs',
+      'searchIndex',
+      'shelves',
+      'mountedFolders',
+      'readingSessions',
+    ],
+    'readwrite',
+  )
+  await tx.objectStore('books').clear()
+  await tx.objectStore('progress').clear()
+  await tx.objectStore('annotations').clear()
+  await tx.objectStore('searchIndex').clear()
+  await tx.objectStore('shelves').clear()
+  await tx.objectStore('mountedFolders').clear()
+  await tx.objectStore('readingSessions').clear()
+
+  let blobCursor = await tx.objectStore('bookBlobs').openCursor()
+  while (blobCursor) {
+    if (!blobCursor.key.startsWith(OCR_MODEL_BLOB_PREFIX)) {
+      await blobCursor.delete()
+    }
+    blobCursor = await blobCursor.continue()
+  }
+  await tx.done
 }

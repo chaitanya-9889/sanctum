@@ -6,21 +6,22 @@ Sanctum is a 100% client-side, offline-first e-book library and reader **website
 - **Website, not an installable app/PWA:** Zero backend server, no web app manifest (`manifest: false`), and no install prompt. Service Worker caching (`vite-plugin-pwa` with `registerType: 'autoUpdate'`, `injectRegister: 'script'`, `skipWaiting: true`, `clientsClaim: true`, and default `generateSW` strategy) exists solely for offline website availability.
 - **Zero external runtime dependencies:** Never load workers, fonts, stylesheets, or scripts from CDNs. Bundle all workers locally (e.g., `pdfjs-dist/build/pdf.worker.min.mjs?url`) and rely on system font stacks or bundled local assets.
 - **Vendored reader engine:** `src/vendor/foliate-js/` is vendored directly as normal repository files (without nested `.git`). Do not edit vendored code unless strictly necessary for security or compatibility; wrap it via `src/vendor/foliate-js.d.ts` and `src/reader/`. Intercept `./pdf.js` in `foliate-js/view.js` to `src/reader/foliatePdfStub.ts` in Vite/Vitest configs so the unused vendored PDF.js bundle is never emitted.
-- **Lazy code-splitting:** Keep `ReaderShell`, `EpubReader`, `PdfReader`, `ConverterModal`, and `EpubToPdfModal` lazy-loaded via `React.lazy` / `Suspense`, dynamically import `pdfjs-dist` in `bookImporter.ts`, `textIndexer.ts`, `pdfToEpub.ts`, and `pdfOcr.ts` only when handling `.pdf` files, dynamically import `tesseract.js` only in `pdfOcr.ts`, and dynamically import `marked` / `mammoth` inside `docToEpub.ts`.
+- **Lazy code-splitting:** Keep `ReaderShell`, `EpubReader`, `PdfReader`, `ConverterModal`, `EpubToPdfModal`, `AnalyticsModal`, and `BackupModal` lazy-loaded via `React.lazy` / `Suspense`, dynamically import `pdfjs-dist` in `bookImporter.ts`, `textIndexer.ts`, `pdfToEpub.ts`, and `pdfOcr.ts` only when handling `.pdf` files, dynamically import `tesseract.js` only in `pdfOcr.ts`, and dynamically import `marked` / `mammoth` inside `docToEpub.ts`.
 
 ## Storage Rules
 - **Managed binary storage (`src/storage/opfs.ts`):** Store managed imported book binaries in OPFS (`navigator.storage.getDirectory()` under `books/`). Automatically fall back to IndexedDB `bookBlobs` if OPFS is unavailable or throws `SecurityError` (or any storage access error during initialization/read/write).
 - **Zero-copy mounted folders (`src/storage/folderMount.ts`):** Use the File System Access API strictly in `'read'` mode. Never copy folder-mounted book binaries (`storageType: 'folder'`) into OPFS or IndexedDB `bookBlobs`. Unmounting a folder or unlinking a folder-backed book removes only IndexedDB records and must **never** modify or delete files on disk. Request folder permissions (`requestPermission`) only from explicit user click handlers.
-- **Structured data (`src/storage/db.ts`):** Store all structured data in IndexedDB via `idb` under database name `sanctum-db` (version 4, guarded with `oldVersion < 1`, `< 2`, `< 3`, and `< 4`):
+- **Structured data (`src/storage/db.ts`):** Store all structured data in IndexedDB via `idb` under database name `sanctum-db` (version 5, guarded with `oldVersion < 1`, `< 2`, `< 3`, `< 4`, and `< 5`):
   - `books` (`keyPath: 'id'`, indexes `by-hash` unique on `sha256` and `by-folderId` on `folderId`)
   - `progress` (`keyPath: 'bookId'`)
   - `annotations` (`keyPath: 'id'`, index `by-bookId` on `bookId` — stores `highlight`, `bookmark`, and `note` records for EPUB/foliate via `cfi` and PDF via `page`)
-  - `settings` (`keyPath: 'key'` — stores `readerPreferences`)
-  - `bookBlobs` (`keyPath: 'bookId'`)
+  - `settings` (`keyPath: 'key'` — stores `readerPreferences` and `ocrModelsIndex`)
+  - `bookBlobs` (`keyPath: 'bookId'` — skip `ocr-model-` prefixed keys when listing/clearing/backing up book binaries)
   - `mountedFolders` (`keyPath: 'id'`)
   - `shelves` (`keyPath: 'id'`)
   - `searchIndex` (`keyPath: 'bookId'` — plain-text search chunks capped at ~2 MB per book)
-- Deleting a book or unmounting a folder must always purge matching `progress`, `annotations`, `bookBlobs`, and `searchIndex` records.
+  - `readingSessions` (`keyPath: 'id'`, indexes `by-bookId` on `bookId` and `by-dayKey` on `dayKey`)
+- Deleting a book or unmounting a folder must always purge matching `progress`, `annotations`, `bookBlobs`, `searchIndex`, and `readingSessions` records.
 - **Persistence (`src/storage/persistence.ts`):** Request `navigator.storage.persist()` safely on startup and report `{ usage, quota, persisted, backend }` via `navigator.storage.estimate()`.
 
 ## Security & Visual Invariants (Zero Trust on Book Files)
@@ -37,10 +38,12 @@ Sanctum is a 100% client-side, offline-first e-book library and reader **website
 ## Coding Standards & Verification
 - **Strict TypeScript:** No `any` in application code. Keep vendor declarations in `src/vendor/foliate-js.d.ts` and File System Access API types in `src/types/fsa.ts`.
 - **ESLint:** Respect `erasableSyntaxOnly`, `verbatimModuleSyntax`, `noUnusedLocals`, and `noUnusedParameters`. Keep `src/vendor/**`, `dist/`, and `dev-dist/` excluded from ESLint.
+- **Encrypted backups (`src/security/encryptedBackup.ts`):** Always derive non-extractable AES-256-GCM keys via Web Crypto `PBKDF2` (`SHA-256`, `600_000` iterations default, 16-byte random salt, 12-byte random IV). Never persist or log passphrases. Never mutate IndexedDB/OPFS before GCM decryption and envelope validation succeed, sanitize all restored text fields with `sanitizeText`, and preserve `ocr-model-` blobs on replace.
 - **Modular layout:**
-  - `src/types/` — Shared domain interfaces, annotation/search types, preferences, and FSA types.
-  - `src/security/` — Zero-trust helpers (`DOMPurify` sanitizers, DRM detection, SHA-256 hashing).
-  - `src/storage/` — IndexedDB (`sanctum-db` v4), OPFS + `bookBlobs` abstraction, persistence checks, bulk importer, and zero-copy folder mounting.
+  - `src/types/` — Shared domain interfaces, analytics types (`analytics.ts`), annotation/search types, preferences, and FSA types.
+  - `src/security/` — Zero-trust helpers (`DOMPurify` sanitizers, DRM detection, SHA-256 hashing), encrypted backup engine (`encryptedBackup.ts`), and lazy `BackupModal.tsx`.
+  - `src/analytics/` — Local reading telemetry (`readingAnalytics.ts`, `useReadingSession.ts`), TF-IDF cosine similarity recommender (`tfidfRecommender.ts`), and lazy `AnalyticsModal.tsx`.
+  - `src/storage/` — IndexedDB (`sanctum-db` v5), OPFS + `bookBlobs` abstraction, persistence checks, bulk importer, and zero-copy folder mounting.
   - `src/search/` — Pure search/snippet engine (`searchEngine.ts`) and bounded plain-text indexer (`textIndexer.ts`).
   - `src/converter/` — Worker-safe EPUB 3 packager (`epubPackager.ts`), statistical PDF layout engine (`pdfLayoutAnalyzer.ts`), module worker (`converter.worker.ts`), orchestrators (`pdfToEpub.ts`, `docToEpub.ts`), offline OCR (`ocrModelStorage.ts`, `pdfOcr.ts`), print-ready PDF exporter (`epubToPdf.ts`), and lazy `ConverterModal.tsx` / `EpubToPdfModal.tsx`.
   - `src/reader/` — Lazy format router (`ReaderShell`), `EpubReader`, `PdfReader`, `foliatePdfStub.ts`, `readerStyles.ts`, `visualSafeDark.ts`, `ReaderSettingsDrawer.tsx`, `FootnotePopover.tsx`, `ImageLightbox.tsx`, `AnnotationsDrawer.tsx`, `InBookSearchDrawer.tsx`, and `markdownExport.ts`.

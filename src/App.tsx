@@ -52,6 +52,16 @@ const EpubToPdfModal = lazy(() =>
     default: module.EpubToPdfModal,
   })),
 )
+const AnalyticsModal = lazy(() =>
+  import('./analytics/AnalyticsModal').then((module) => ({
+    default: module.AnalyticsModal,
+  })),
+)
+const BackupModal = lazy(() =>
+  import('./security/BackupModal').then((module) => ({
+    default: module.BackupModal,
+  })),
+)
 
 export default function App() {
   const [books, setBooks] = useState<BookRecord[]>([])
@@ -72,6 +82,8 @@ export default function App() {
   const [converterTargetBook, setConverterTargetBook] =
     useState<BookRecord | null>(null)
   const [exportPdfBook, setExportPdfBook] = useState<BookRecord | null>(null)
+  const [analyticsOpen, setAnalyticsOpen] = useState(false)
+  const [backupOpen, setBackupOpen] = useState(false)
   const [initializing, setInitializing] = useState(true)
   const [importing, setImporting] = useState(false)
   const [folderBusyId, setFolderBusyId] = useState<string | null>(null)
@@ -144,7 +156,13 @@ export default function App() {
   useEffect(() => {
     const onKeydown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        if (!selectedBook && !converterOpen && !exportPdfBook) {
+        if (
+          !selectedBook &&
+          !converterOpen &&
+          !exportPdfBook &&
+          !analyticsOpen &&
+          !backupOpen
+        ) {
           event.preventDefault()
           setGlobalSearchOpen((open) => !open)
         }
@@ -152,7 +170,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeydown)
     return () => window.removeEventListener('keydown', onKeydown)
-  }, [converterOpen, exportPdfBook, selectedBook])
+  }, [analyticsOpen, backupOpen, converterOpen, exportPdfBook, selectedBook])
 
   const handleImportFiles = useCallback(
     async (files: FileList | File[]) => {
@@ -356,6 +374,8 @@ export default function App() {
       >
         <ReaderShell
           book={selectedBook}
+          libraryBooks={books}
+          libraryShelves={shelves}
           initialTarget={pendingTarget}
           onBookUpdated={(updated) => {
             setSelectedBook(updated)
@@ -396,6 +416,8 @@ export default function App() {
         onUpdateBookMetadata={handleUpdateBookMetadata}
         onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
         onOpenConverter={handleOpenConverter}
+        onOpenAnalytics={() => setAnalyticsOpen(true)}
+        onOpenBackup={() => setBackupOpen(true)}
         onExportEpubToPdf={(book) => setExportPdfBook(book)}
         onOpenBook={handleOpenBook}
         onDeleteBook={handleDeleteBook}
@@ -425,6 +447,23 @@ export default function App() {
           <EpubToPdfModal
             book={exportPdfBook}
             onClose={() => setExportPdfBook(null)}
+          />
+        </Suspense>
+      )}
+      {analyticsOpen && (
+        <Suspense fallback={null}>
+          <AnalyticsModal
+            books={books}
+            onOpenBook={handleOpenBook}
+            onClose={() => setAnalyticsOpen(false)}
+          />
+        </Suspense>
+      )}
+      {backupOpen && (
+        <Suspense fallback={null}>
+          <BackupModal
+            onRestored={refreshLibrary}
+            onClose={() => setBackupOpen(false)}
           />
         </Suspense>
       )}

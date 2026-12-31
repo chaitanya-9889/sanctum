@@ -462,6 +462,43 @@ function estimatePrintPages(wordCount: number, options: PdfExportOptions, chapte
   return contentPages + extras
 }
 
+const CSS_URL_PATTERN = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi
+
+function sanitizeCssUrlDeclarations(cssText: string): string {
+  return cssText.replace(CSS_URL_PATTERN, (full, dq?: string, sq?: string, bare?: string) => {
+    const raw = (dq ?? sq ?? bare ?? '').trim()
+    if (!raw || isExternalUrl(raw) || isUnsafeScheme(raw)) {
+      return 'none'
+    }
+    if (raw.toLowerCase().startsWith('data:image/svg+xml')) {
+      return 'none'
+    }
+    return full
+  })
+}
+
+function sanitizePreEmbeddedSvgDataUri(rawUri: string): string | null {
+  const lower = rawUri.toLowerCase()
+  if (!lower.startsWith('data:image/svg+xml')) {
+    return lower.startsWith('data:image/') ? rawUri : null
+  }
+  const commaIdx = rawUri.indexOf(',')
+  if (commaIdx < 0) return null
+  const header = rawUri.slice(0, commaIdx)
+  const payload = rawUri.slice(commaIdx + 1)
+  let decodedSvg: string
+  try {
+    decodedSvg = header.toLowerCase().includes(';base64')
+      ? atob(payload)
+      : decodeURIComponent(payload)
+  } catch {
+    return null
+  }
+  const safeSvg = sanitizeSvg(decodedSvg)
+  if (!safeSvg.trim()) return null
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(safeSvg)}`
+}
+
 function sanitizeAndInlineChapter(
   rawMarkup: string,
   chapterPath: string,
@@ -501,7 +538,10 @@ function sanitizeAndInlineChapter(
       continue
     }
     if (src.startsWith('data:')) {
-      if (!src.toLowerCase().startsWith('data:image/')) {
+      const safeData = sanitizePreEmbeddedSvgDataUri(src)
+      if (safeData) {
+        img.setAttribute('src', safeData)
+      } else {
         img.removeAttribute('src')
       }
       continue
@@ -543,7 +583,15 @@ function sanitizeAndInlineChapter(
       svgImage.removeAttribute(hrefAttr)
       continue
     }
-    if (rawHref.startsWith('data:image/')) continue
+    if (rawHref.startsWith('data:image/')) {
+      const safeData = sanitizePreEmbeddedSvgDataUri(rawHref)
+      if (safeData) {
+        svgImage.setAttribute(hrefAttr, safeData)
+      } else {
+        svgImage.removeAttribute(hrefAttr)
+      }
+      continue
+    }
     const targetPath = resolveRelativeArchivePath(chapterPath, rawHref)
     const found = findArchiveEntry(entries, lookupMap, targetPath)
     if (!found) {
@@ -564,6 +612,13 @@ function sanitizeAndInlineChapter(
   for (const el of Array.from(body.querySelectorAll('*'))) {
     for (const attr of Array.from(el.attributes)) {
       const name = attr.name.toLowerCase()
+      if (name === 'style') {
+        const cleanedStyle = sanitizeCssUrlDeclarations(attr.value)
+        if (cleanedStyle !== attr.value) {
+          el.setAttribute('style', cleanedStyle)
+        }
+        continue
+      }
       if (name.startsWith('on') || name === 'srcdoc' || name === 'formaction') {
         el.removeAttribute(attr.name)
         continue
