@@ -92,9 +92,10 @@ export function MetadataEditorModal({
   const [tags, setTags] = useState<string[]>(book.tags ?? [])
   const [tagDraft, setTagDraft] = useState('')
   const [description, setDescription] = useState(book.description ?? '')
-  const [estimatedMinutes, setEstimatedMinutes] = useState(
-    String(estimateReadingMinutes(book)),
-  )
+  const [estimatedMinutes, setEstimatedMinutes] = useState(() => {
+    const minutes = estimateReadingMinutes(book)
+    return minutes !== undefined ? String(minutes) : ''
+  })
   const [coverDataUrl, setCoverDataUrl] = useState<string | null>(
     book.coverDataUrl,
   )

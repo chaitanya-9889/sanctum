@@ -111,10 +111,35 @@ export function buildReaderCss(preferences: ReaderPreferences): string {
 
   return `
   @namespace epub "http://www.idpf.org/2007/ops";
-  html, body {
+  :root, html, body {
     color-scheme: ${palette.colorScheme};
     background-color: ${palette.pageBg} !important;
     color: ${palette.text} !important;
+  }
+  html, body, p, div, span, section, article, main, header, footer, aside,
+  h1, h2, h3, h4, h5, h6, li, ul, ol, dl, dt, dd, blockquote, figcaption,
+  cite, em, strong, i, b, u, s, small, sub, sup, td, th, caption, label, font,
+  pre, code {
+    color: ${palette.text} !important;
+  }
+  div:not(.sanctum-transparent-visual),
+  section:not(.sanctum-transparent-visual),
+  article:not(.sanctum-transparent-visual),
+  main:not(.sanctum-transparent-visual),
+  header:not(.sanctum-transparent-visual),
+  footer:not(.sanctum-transparent-visual),
+  aside:not(.sanctum-transparent-visual),
+  p:not(.sanctum-transparent-visual),
+  span:not(.sanctum-transparent-visual),
+  li:not(.sanctum-transparent-visual),
+  blockquote:not(.sanctum-transparent-visual),
+  table:not(.sanctum-transparent-visual),
+  thead:not(.sanctum-transparent-visual),
+  tbody:not(.sanctum-transparent-visual),
+  tr:not(.sanctum-transparent-visual),
+  td:not(.sanctum-transparent-visual),
+  th:not(.sanctum-transparent-visual) {
+    background-color: transparent !important;
   }
   body {
     font-family: ${fontFamily} !important;
@@ -139,7 +164,7 @@ export function buildReaderCss(preferences: ReaderPreferences): string {
     color: ${palette.text} !important;
     line-height: 1.3;
   }
-  a:link, a:visited {
+  a, a *, a:link, a:visited {
     color: ${palette.link} !important;
   }
   pre, code {

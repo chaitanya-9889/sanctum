@@ -57,6 +57,7 @@ import {
 } from './readerStyles'
 import {
   applyVisualSafeDarkMode,
+  enforceThemeContrast,
   TRANSPARENT_VISUAL_CLASS,
 } from './visualSafeDark'
 
@@ -672,6 +673,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
         const enableVisualSafe =
           isDarkReaderTheme(currentPrefs.theme) && currentPrefs.visualSafeDark
         const cleanupVisuals = applyVisualSafeDarkMode(doc, enableVisualSafe)
+        enforceThemeContrast(doc, currentPrefs)
 
         const updateSelection = () => {
           const sel = doc.defaultView?.getSelection()
@@ -982,6 +984,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
       for (const item of contents) {
         if (item.doc && item.doc.isConnected) {
           tempCleanups.push(applyVisualSafeDarkMode(item.doc, enableVisualSafe))
+          enforceThemeContrast(item.doc, preferences)
         }
       }
 

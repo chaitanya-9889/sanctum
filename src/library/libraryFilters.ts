@@ -37,7 +37,9 @@ export const STATUS_LABELS: Record<BookStatus, string> = {
   paused: 'Paused / DNF',
 }
 
-export function getEffectiveReadingMinutes(book: BookRecord): number {
+export function getEffectiveReadingMinutes(
+  book: BookRecord,
+): number | undefined {
   return estimateReadingMinutes(book)
 }
 
@@ -83,6 +85,7 @@ function matchesReadingTime(
 ): boolean {
   if (bucket === 'any') return true
   const minutes = getEffectiveReadingMinutes(book)
+  if (minutes === undefined) return false
   if (bucket === 'quick') return minutes < 120
   if (bucket === 'medium') return minutes >= 120 && minutes <= 360
   return minutes > 360
@@ -152,8 +155,8 @@ export function filterAndSortBooks(
         return a.title.localeCompare(b.title)
       }
       case 'reading_time_asc': {
-        const ma = getEffectiveReadingMinutes(a)
-        const mb = getEffectiveReadingMinutes(b)
+        const ma = getEffectiveReadingMinutes(a) ?? Number.POSITIVE_INFINITY
+        const mb = getEffectiveReadingMinutes(b) ?? Number.POSITIVE_INFINITY
         if (ma !== mb) return ma - mb
         return a.title.localeCompare(b.title)
       }

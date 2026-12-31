@@ -13,7 +13,16 @@ import type {
   FoliateContributor,
   FoliateLanguageMap,
 } from 'foliate-js/view.js'
-import { deleteBookRecords, getBookByHash, saveBook } from './db'
+import {
+  extractEpubCoverFallback,
+  inspectEpubImages,
+} from './coverExtractor'
+import {
+  deleteBookRecords,
+  getBookByHash,
+  saveBook,
+  updateBookMetadata,
+} from './db'
 import { binaryStorage } from './opfs'
 
 export const EXTENSION_FORMAT_MAP: Record<string, BookFormat> = {
@@ -40,7 +49,7 @@ export interface ExtractedMetadata {
   title: string
   author: string
   coverDataUrl: string | null
-  estimatedMinutes: number
+  estimatedMinutes?: number
 }
 
 const MIN_ESTIMATED_MINUTES = 5
@@ -53,7 +62,7 @@ const MAX_ESTIMATED_MINUTES = 3000
 export function estimateReadingMinutes(
   book: Pick<BookRecord, 'format' | 'fileSize' | 'estimatedMinutes'>,
   pageCount?: number,
-): number {
+): number | undefined {
   if (
     typeof book.estimatedMinutes === 'number' &&
     Number.isFinite(book.estimatedMinutes) &&
@@ -64,6 +73,11 @@ export function estimateReadingMinutes(
     )
   }
 
+  // CBZ archives contain comic images, so byte size does not reflect reading time.
+  if (book.format === 'cbz') {
+    return undefined
+  }
+
   let raw = 0
   if (book.format === 'pdf' && typeof pageCount === 'number' && pageCount > 0) {
     raw = pageCount * 2.2
@@ -72,9 +86,6 @@ export function estimateReadingMinutes(
     switch (book.format) {
       case 'pdf':
         raw = kb / 28
-        break
-      case 'cbz':
-        raw = kb / 600
         break
       case 'epub':
         raw = kb / 10
@@ -261,6 +272,14 @@ async function extractFoliateMetadata(
       }
     } catch {
       coverDataUrl = null
+    }
+
+    if (!coverDataUrl?.startsWith('data:image/') && format === 'epub') {
+      try {
+        coverDataUrl = await extractEpubCoverFallback(file)
+      } catch {
+        coverDataUrl = null
+      }
     }
 
     const totalSectionBytes =
@@ -469,4 +488,52 @@ export async function importBookFiles(
     errors,
     items,
   }
+}
+
+/**
+ * Scans existing EPUB library entries lacking a cover thumbnail, runs the
+ * universal 6-tier cover extractor, logs filename-only diagnostics when a cover
+ * is still missing, and persists newly discovered covers.
+ * Safely skips folder-mounted books whose read permission is not granted.
+ */
+export async function refreshMissingEpubCovers(
+  books: BookRecord[],
+  readBookBlob: (book: BookRecord) => Promise<Blob | null>,
+  onProgress?: (current: number, total: number) => void,
+): Promise<{ scanned: number; updated: number }> {
+  const candidates = books.filter(
+    (book) => book.format === 'epub' && !book.coverDataUrl,
+  )
+  let updated = 0
+
+  for (let i = 0; i < candidates.length; i += 1) {
+    const book = candidates[i]
+    onProgress?.(i + 1, candidates.length)
+    try {
+      const blob = await readBookBlob(book)
+      if (!blob) continue
+      const bytes = new Uint8Array(await blob.arrayBuffer())
+      const coverDataUrl = await extractEpubCoverFallback(bytes)
+      if (coverDataUrl) {
+        await updateBookMetadata(book.id, { coverDataUrl })
+        updated += 1
+        console.info('[Sanctum] Cover scan:', {
+          title: book.title,
+          found: true,
+        })
+      } else {
+        const info = inspectEpubImages(bytes)
+        console.info('[Sanctum] Cover scan:', {
+          title: book.title,
+          found: false,
+          imageCountInZip: info.imageCountInZip,
+          sampleImageNames: info.sampleImageNames,
+        })
+      }
+    } catch {
+      // Skip unreadable or permission-gated folder books without aborting the batch.
+    }
+  }
+
+  return { scanned: candidates.length, updated }
 }

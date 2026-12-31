@@ -8,6 +8,7 @@ import {
   Folder,
   FolderPlus,
   HardDrive,
+  ImagePlus,
   Loader2,
   Pencil,
   Plus,
@@ -70,6 +71,10 @@ interface LibraryViewProps {
   importing: boolean
   importProgress: { current: number; total: number; fileName: string } | null
   lastImportResult: ImportResult | null
+  refreshingCovers: boolean
+  coverRefreshMessage: string | null
+  onDismissCoverRefreshMessage: () => void
+  onRefreshMissingCovers: () => Promise<void>
   onDismissImportResult: () => void
   onDismissFolderError: () => void
   onImportFiles: (files: FileList | File[]) => Promise<void>
@@ -247,6 +252,10 @@ export function LibraryView({
   importing,
   importProgress,
   lastImportResult,
+  refreshingCovers,
+  coverRefreshMessage,
+  onDismissCoverRefreshMessage,
+  onRefreshMissingCovers,
   onDismissImportResult,
   onDismissFolderError,
   onImportFiles,
@@ -281,6 +290,10 @@ export function LibraryView({
   )
   const statusCounts = useMemo(() => computeStatusCounts(books), [books])
   const allTags = useMemo(() => collectAllTags(books), [books])
+  const missingEpubCoverCount = useMemo(
+    () => books.filter((book) => book.format === 'epub' && !book.coverDataUrl).length,
+    [books],
+  )
   const visibleBooks = useMemo(
     () => filterAndSortBooks(books, progressMap, filters),
     [books, filters, progressMap],
@@ -562,6 +575,26 @@ export function LibraryView({
           />
         )}
 
+        {coverRefreshMessage && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-3 rounded-xl border border-sky-500/30 bg-sky-950/30 px-4 py-2.5 text-sm text-sky-100"
+          >
+            <div className="flex items-center gap-2">
+              <ImagePlus className="h-4 w-4 shrink-0 text-sky-400" />
+              <span>{coverRefreshMessage}</span>
+            </div>
+            <button
+              type="button"
+              onClick={onDismissCoverRefreshMessage}
+              aria-label="Dismiss cover scan notification"
+              className="rounded-md p-1 text-sky-300/80 transition-colors hover:bg-sky-900/50 hover:text-sky-100"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
         {mountedFolders.length > 0 && (
           <section
             aria-label="Mounted local folders"
@@ -829,6 +862,23 @@ export function LibraryView({
                 </div>
 
                 <div className="flex items-center gap-2">
+                  {missingEpubCoverCount > 0 && (
+                    <button
+                      type="button"
+                      disabled={refreshingCovers || anyBusy}
+                      onClick={() => void onRefreshMissingCovers()}
+                      title={`Scan ${missingEpubCoverCount} EPUB book${missingEpubCoverCount === 1 ? '' : 's'} missing covers`}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/90 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-300 transition-colors hover:border-sky-500/50 hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {refreshingCovers ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />
+                      ) : (
+                        <ImagePlus className="h-3.5 w-3.5 text-sky-400" />
+                      )}
+                      <span>Find Missing Covers</span>
+                    </button>
+                  )}
+
                   {hasActiveFilters && (
                     <button
                       type="button"
@@ -1013,10 +1063,12 @@ export function LibraryView({
                               >
                                 {STATUS_LABELS[book.status]}
                               </span>
-                              <span className="inline-flex items-center gap-0.5 text-[10px] tabular-nums text-slate-400">
-                                <Clock className="h-2.5 w-2.5" />
-                                {formatReadingTime(readMinutes)}
-                              </span>
+                              {readMinutes !== undefined && (
+                                <span className="inline-flex items-center gap-0.5 text-[10px] tabular-nums text-slate-400">
+                                  <Clock className="h-2.5 w-2.5" />
+                                  {formatReadingTime(readMinutes)}
+                                </span>
+                              )}
                             </div>
 
                             {(bookShelfNames.length > 0 ||

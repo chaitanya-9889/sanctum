@@ -2,7 +2,10 @@ import { Loader2 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { GlobalSearchModal } from './library/GlobalSearchModal'
 import { LibraryView } from './library/LibraryView'
-import { importBookFiles } from './storage/bookImporter'
+import {
+  importBookFiles,
+  refreshMissingEpubCovers,
+} from './storage/bookImporter'
 import {
   deleteBookRecords,
   deleteShelf,
@@ -18,6 +21,7 @@ import {
 import {
   isFolderMountSupported,
   mountLocalFolder,
+  readMountedBookFile,
   rescanMountedFolder,
   unmountLocalFolder,
 } from './storage/folderMount'
@@ -83,6 +87,10 @@ export default function App() {
   } | null>(null)
   const [lastImportResult, setLastImportResult] =
     useState<ImportResult | null>(null)
+  const [refreshingCovers, setRefreshingCovers] = useState(false)
+  const [coverRefreshMessage, setCoverRefreshMessage] = useState<string | null>(
+    null,
+  )
 
   const folderSupported = isFolderMountSupported()
 
@@ -286,6 +294,33 @@ export default function App() {
     [],
   )
 
+  const handleRefreshMissingCovers = useCallback(async () => {
+    if (refreshingCovers || importing) return
+    setRefreshingCovers(true)
+    setCoverRefreshMessage(null)
+    try {
+      const { scanned, updated } = await refreshMissingEpubCovers(
+        books,
+        (book) =>
+          book.storageType === 'folder'
+            ? readMountedBookFile(book)
+            : binaryStorage.read(book.id),
+      )
+      await refreshLibrary()
+      setCoverRefreshMessage(
+        `Found covers for ${updated} of ${scanned} book${scanned === 1 ? '' : 's'}.`,
+      )
+    } catch (err: unknown) {
+      setCoverRefreshMessage(
+        err instanceof Error
+          ? err.message
+          : 'Failed to scan for missing EPUB covers.',
+      )
+    } finally {
+      setRefreshingCovers(false)
+    }
+  }, [books, importing, refreshLibrary, refreshingCovers])
+
   const handleDeleteBook = useCallback(
     async (book: BookRecord) => {
       if (book.storageType !== 'folder') {
@@ -385,6 +420,10 @@ export default function App() {
         importing={importing}
         importProgress={importProgress}
         lastImportResult={lastImportResult}
+        refreshingCovers={refreshingCovers}
+        coverRefreshMessage={coverRefreshMessage}
+        onDismissCoverRefreshMessage={() => setCoverRefreshMessage(null)}
+        onRefreshMissingCovers={handleRefreshMissingCovers}
         onDismissImportResult={() => setLastImportResult(null)}
         onDismissFolderError={() => setFolderError(null)}
         onImportFiles={handleImportFiles}

@@ -185,7 +185,7 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,svg,mjs,wasm}'],
-        globIgnores: ['ocr/**'],
+        globIgnores: ['ocr/**', '_headers'],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         runtimeCaching: [
