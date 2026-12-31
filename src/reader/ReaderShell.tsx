@@ -8,11 +8,13 @@ import {
   FileOutput,
   FolderKey,
   FolderX,
+  GraduationCap,
   Highlighter,
   Loader2,
   Search,
   SlidersHorizontal,
   Sparkles,
+  X,
 } from 'lucide-react'
 import {
   Component,
@@ -42,8 +44,10 @@ import {
   listAllSearchIndexes,
   listAnnotationsByBook,
   listReadingSessions,
+  listVocabularyCards,
   saveAnnotation,
   saveReaderPreferences,
+  saveVocabularyCard,
   updateBookLastOpened,
   updateBookMetadata,
 } from '../storage/db'
@@ -203,6 +207,15 @@ export function ReaderShell({
   const [grantingAccess, setGrantingAccess] = useState(false)
   const [updatingStatus, setUpdatingStatus] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const [defineDraft, setDefineDraft] = useState<{
+    word: string
+    partOfSpeech: string
+    definition: string
+    contextSentence?: string
+    cfi: string
+    sourceLabel: string
+  } | null>(null)
+  const [savingVocab, setSavingVocab] = useState(false)
 
   const bookRef = useRef(book)
   const libraryBooksRef = useRef(libraryBooks)
@@ -550,6 +563,92 @@ export function ReaderShell({
     setAnnotationsOpen(true)
   }, [])
 
+  const handleDefineSelection = useCallback(
+    async (payload: {
+      word: string
+      contextSentence?: string
+      cfi: string
+    }) => {
+      const cleanWord = sanitizeText(payload.word).trim()
+      if (!cleanWord) return
+      const dict = await import('../study/offlineDictionary')
+      const customDict = await dict.loadCustomDictionary().catch(() => ({}))
+      const lookup = dict.lookupOfflineDefinition(cleanWord, customDict)
+      setDefineDraft({
+        word: cleanWord,
+        partOfSpeech: lookup?.partOfSpeech ?? '',
+        definition: lookup?.definition ?? '',
+        contextSentence: payload.contextSentence,
+        cfi: payload.cfi,
+        sourceLabel: lookup
+          ? lookup.source === 'custom'
+            ? 'Custom offline dictionary'
+            : `Offline dictionary${lookup.lemma !== lookup.word ? ` (from “${lookup.lemma}”)` : ''}`
+          : 'Not in offline dictionary — enter a definition below',
+      })
+    },
+    [],
+  )
+
+  const handleSaveDefinedCard = useCallback(async () => {
+    if (!defineDraft || savingVocab) return
+    const cleanWord = sanitizeText(defineDraft.word).trim()
+    const cleanDef = sanitizeText(defineDraft.definition).trim()
+    if (!cleanWord || !cleanDef) return
+
+    setSavingVocab(true)
+    try {
+      const [{ normalizeWord }, { createNewVocabularyCard }, existingCards] =
+        await Promise.all([
+          import('../study/offlineDictionary'),
+          import('../study/sm2'),
+          listVocabularyCards(),
+        ])
+      const normalized = normalizeWord(cleanWord)
+      const existing = existingCards.find(
+        (card) => card.normalizedWord === normalized,
+      )
+      const now = Date.now()
+      const card = existing
+        ? {
+            ...existing,
+            word: cleanWord,
+            partOfSpeech: sanitizeText(defineDraft.partOfSpeech).trim() || undefined,
+            definition: cleanDef,
+            contextSentence: defineDraft.contextSentence
+              ? sanitizeText(defineDraft.contextSentence)
+              : existing.contextSentence,
+            bookId: book.id,
+            bookTitle: book.title,
+            cfi: defineDraft.cfi,
+            updatedAt: now,
+          }
+        : createNewVocabularyCard(
+            {
+              word: cleanWord,
+              normalizedWord: normalized,
+              partOfSpeech:
+                sanitizeText(defineDraft.partOfSpeech).trim() || undefined,
+              definition: cleanDef,
+              contextSentence: defineDraft.contextSentence
+                ? sanitizeText(defineDraft.contextSentence)
+                : undefined,
+              bookId: book.id,
+              bookTitle: book.title,
+              cfi: defineDraft.cfi,
+            },
+            now,
+          )
+      await saveVocabularyCard(card)
+      setDefineDraft(null)
+      showToast(
+        existing ? `Updated “${cleanWord}” flashcard` : `Saved “${cleanWord}” to flashcards`,
+      )
+    } finally {
+      setSavingVocab(false)
+    }
+  }, [book.id, book.title, defineDraft, savingVocab, showToast])
+
   const { recordActivity } = useReadingSession(
     book,
     !loading && !error && !permissionFolderName && Boolean(blob),
@@ -889,6 +988,7 @@ export function ReaderShell({
                   onProgressChange={handleProgressChange}
                   onCreateHighlight={handleCreateHighlight}
                   onOpenAnnotation={handleOpenAnnotation}
+                  onDefineSelection={(payload) => void handleDefineSelection(payload)}
                   onCloseSearch={() => setSearchOpen(false)}
                 />
               )}
@@ -1007,6 +1107,81 @@ export function ReaderShell({
               onClose={() => setEpubExportOpen(false)}
             />
           </Suspense>
+        )}
+
+        {defineDraft && (
+          <div
+            role="dialog"
+            aria-label="Define word and save to flashcards"
+            className="fixed bottom-16 right-4 z-50 w-96 max-w-[calc(100%-2rem)] rounded-2xl border border-emerald-500/40 bg-slate-900/95 p-4 shadow-2xl backdrop-blur"
+          >
+            <div className="mb-2.5 flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-100">
+                  <GraduationCap className="h-4 w-4 text-emerald-400" />
+                  <span className="truncate">{defineDraft.word}</span>
+                </h2>
+                <p className="text-[10px] text-slate-400">
+                  {defineDraft.sourceLabel}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDefineDraft(null)}
+                aria-label="Close definition popover"
+                className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <input
+                type="text"
+                value={defineDraft.partOfSpeech}
+                onChange={(e) =>
+                  setDefineDraft((prev) =>
+                    prev ? { ...prev, partOfSpeech: e.target.value } : null,
+                  )
+                }
+                placeholder="Part of speech (n., v., adj.)"
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-200 outline-none focus:border-emerald-500"
+              />
+              <textarea
+                rows={3}
+                value={defineDraft.definition}
+                onChange={(e) =>
+                  setDefineDraft((prev) =>
+                    prev ? { ...prev, definition: e.target.value } : null,
+                  )
+                }
+                placeholder="Enter or refine definition…"
+                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-100 outline-none focus:border-emerald-500"
+              />
+              {defineDraft.contextSentence && (
+                <p className="line-clamp-2 border-l-2 border-slate-700 pl-2 text-[11px] italic text-slate-400">
+                  “{defineDraft.contextSentence}”
+                </p>
+              )}
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setDefineDraft(null)}
+                  className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-300 hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!defineDraft.definition.trim() || savingVocab}
+                  onClick={() => void handleSaveDefinedCard()}
+                  className="rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-40"
+                >
+                  {savingVocab ? 'Saving…' : 'Save to Flashcards'}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {toast && (

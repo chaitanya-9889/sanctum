@@ -7,6 +7,8 @@ import {
   encryptBackupPayload,
   sanitizeRestoredAnnotation,
   sanitizeRestoredBook,
+  sanitizeRestoredOpdsCatalog,
+  sanitizeRestoredVocabularyCard,
   validateArchiveEnvelope,
   type BackupPayload,
 } from './encryptedBackup'
@@ -46,6 +48,47 @@ function makeSamplePayload(): BackupPayload {
         updatedAt: 1000,
       },
     ],
+    vocabulary: [
+      {
+        id: 'vocab-1',
+        word: 'entropy <script>x</script>',
+        normalizedWord: 'entropy',
+        definition: 'Measure of <b>uncertainty</b> <img src=x onerror=alert(1)>',
+        partOfSpeech: 'n.',
+        contextSentence: 'Shannon entropy <script>y</script>',
+        createdAt: 1000,
+        updatedAt: 1000,
+        repetitions: 1,
+        intervalDays: 1,
+        easeFactor: 2.5,
+        lapses: 0,
+        nextReviewAt: 2000,
+      },
+    ],
+    opdsCatalogs: [
+      {
+        id: 'cat-safe',
+        name: 'Calibre <script>z</script>',
+        url: 'http://localhost:8080/opds',
+        description: '<b>Home</b> server',
+        kind: 'opds',
+        createdAt: 1000,
+      },
+      {
+        id: 'cat-evil',
+        name: 'Evil',
+        url: 'javascript:alert(1)',
+        kind: 'opds',
+        createdAt: 1000,
+      },
+      {
+        id: 'cat-http',
+        name: 'Insecure',
+        url: 'http://remote.example/opds',
+        kind: 'opds',
+        createdAt: 1000,
+      },
+    ],
   }
 }
 
@@ -67,6 +110,8 @@ describe('encryptedBackup (Web Crypto PBKDF2 + AES-256-GCM)', () => {
     const restored = await decryptBackupArchive(validated, 'correct-horse-battery')
     expect(restored.books?.[0].id).toBe('book-1')
     expect(restored.annotations?.[0].note).toBe('Review chapter 2')
+    expect(restored.vocabulary?.[0].id).toBe('vocab-1')
+    expect(restored.opdsCatalogs?.length).toBe(3)
   })
 
   it('throws BackupDecryptionError for wrong passphrase or 1-byte tampered ciphertext', async () => {
@@ -102,5 +147,20 @@ describe('encryptedBackup (Web Crypto PBKDF2 + AES-256-GCM)', () => {
     const cleanAnn = sanitizeRestoredAnnotation(payload.annotations![0])
     expect(cleanAnn.quote).toBe('Threat model')
     expect(cleanAnn.quote).not.toContain('<script')
+
+    const cleanVocab = sanitizeRestoredVocabularyCard(payload.vocabulary![0])
+    expect(cleanVocab.word).toBe('entropy')
+    expect(cleanVocab.definition).toBe('Measure of uncertainty')
+    expect(cleanVocab.contextSentence).toBe('Shannon entropy')
+
+    const safeCat = sanitizeRestoredOpdsCatalog(payload.opdsCatalogs![0])
+    expect(safeCat).toMatchObject({
+      name: 'Calibre',
+      url: 'http://localhost:8080/opds',
+      description: 'Home server',
+      isBuiltIn: false,
+    })
+    expect(sanitizeRestoredOpdsCatalog(payload.opdsCatalogs![1])).toBeNull()
+    expect(sanitizeRestoredOpdsCatalog(payload.opdsCatalogs![2])).toBeNull()
   })
 })

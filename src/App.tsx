@@ -11,6 +11,7 @@ import {
   listBooksByFolder,
   listMountedFolders,
   listShelves,
+  listVocabularyCards,
   saveShelf,
   updateBookMetadata,
   updateMountedFolderCount,
@@ -62,6 +63,16 @@ const BackupModal = lazy(() =>
     default: module.BackupModal,
   })),
 )
+const OpdsCatalogModal = lazy(() =>
+  import('./opds/OpdsCatalogModal').then((module) => ({
+    default: module.OpdsCatalogModal,
+  })),
+)
+const VocabularyModal = lazy(() =>
+  import('./study/VocabularyModal').then((module) => ({
+    default: module.VocabularyModal,
+  })),
+)
 
 export default function App() {
   const [books, setBooks] = useState<BookRecord[]>([])
@@ -84,6 +95,9 @@ export default function App() {
   const [exportPdfBook, setExportPdfBook] = useState<BookRecord | null>(null)
   const [analyticsOpen, setAnalyticsOpen] = useState(false)
   const [backupOpen, setBackupOpen] = useState(false)
+  const [opdsOpen, setOpdsOpen] = useState(false)
+  const [vocabOpen, setVocabOpen] = useState(false)
+  const [vocabDueCount, setVocabDueCount] = useState(0)
   const [initializing, setInitializing] = useState(true)
   const [importing, setImporting] = useState(false)
   const [folderBusyId, setFolderBusyId] = useState<string | null>(null)
@@ -98,20 +112,35 @@ export default function App() {
 
   const folderSupported = isFolderMountSupported()
 
+  const refreshVocabDueCount = useCallback(async () => {
+    const cards = await listVocabularyCards().catch(() => [])
+    const now = Date.now()
+    setVocabDueCount(cards.filter((card) => card.nextReviewAt <= now).length)
+  }, [])
+
   const refreshLibrary = useCallback(async () => {
-    const [nextBooks, nextShelves, nextFolders, nextProgress, nextStorage] =
-      await Promise.all([
-        listBooks(),
-        listShelves(),
-        listMountedFolders(),
-        getAllProgress(),
-        getStorageEstimate(),
-      ])
+    const [
+      nextBooks,
+      nextShelves,
+      nextFolders,
+      nextProgress,
+      nextStorage,
+      nextVocab,
+    ] = await Promise.all([
+      listBooks(),
+      listShelves(),
+      listMountedFolders(),
+      getAllProgress(),
+      getStorageEstimate(),
+      listVocabularyCards().catch(() => []),
+    ])
     setBooks(nextBooks)
     setShelves(nextShelves)
     setMountedFolders(nextFolders)
     setProgressMap(nextProgress)
     setStorageStatus(nextStorage)
+    const now = Date.now()
+    setVocabDueCount(nextVocab.filter((card) => card.nextReviewAt <= now).length)
   }, [])
 
   useEffect(() => {
@@ -125,12 +154,14 @@ export default function App() {
           initialShelves,
           initialFolders,
           initialProgress,
+          initialVocab,
         ] = await Promise.all([
           requestStoragePersistence(),
           listBooks(),
           listShelves(),
           listMountedFolders(),
           getAllProgress(),
+          listVocabularyCards().catch(() => []),
         ])
         if (cancelled) return
         setStorageStatus(initialStorage)
@@ -138,6 +169,10 @@ export default function App() {
         setShelves(initialShelves)
         setMountedFolders(initialFolders)
         setProgressMap(initialProgress)
+        const now = Date.now()
+        setVocabDueCount(
+          initialVocab.filter((card) => card.nextReviewAt <= now).length,
+        )
       } catch (err: unknown) {
         console.error('Failed to initialize Sanctum storage:', err)
       } finally {
@@ -161,7 +196,9 @@ export default function App() {
           !converterOpen &&
           !exportPdfBook &&
           !analyticsOpen &&
-          !backupOpen
+          !backupOpen &&
+          !opdsOpen &&
+          !vocabOpen
         ) {
           event.preventDefault()
           setGlobalSearchOpen((open) => !open)
@@ -170,7 +207,15 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeydown)
     return () => window.removeEventListener('keydown', onKeydown)
-  }, [analyticsOpen, backupOpen, converterOpen, exportPdfBook, selectedBook])
+  }, [
+    analyticsOpen,
+    backupOpen,
+    converterOpen,
+    exportPdfBook,
+    opdsOpen,
+    selectedBook,
+    vocabOpen,
+  ])
 
   const handleImportFiles = useCallback(
     async (files: FileList | File[]) => {
@@ -328,6 +373,15 @@ export default function App() {
     [refreshLibrary],
   )
 
+  const handleImportOpdsBookFile = useCallback(
+    async (file: File): Promise<ImportResult> => {
+      const result = await importBookFiles([file])
+      await refreshLibrary()
+      return result
+    },
+    [refreshLibrary],
+  )
+
   const handleOpenConverter = useCallback((pdfBook?: BookRecord) => {
     setConverterTargetBook(pdfBook ?? null)
     setConverterOpen(true)
@@ -418,6 +472,9 @@ export default function App() {
         onOpenConverter={handleOpenConverter}
         onOpenAnalytics={() => setAnalyticsOpen(true)}
         onOpenBackup={() => setBackupOpen(true)}
+        onOpenOpdsCatalogs={() => setOpdsOpen(true)}
+        onOpenVocabulary={() => setVocabOpen(true)}
+        vocabDueCount={vocabDueCount}
         onExportEpubToPdf={(book) => setExportPdfBook(book)}
         onOpenBook={handleOpenBook}
         onDeleteBook={handleDeleteBook}
@@ -464,6 +521,23 @@ export default function App() {
           <BackupModal
             onRestored={refreshLibrary}
             onClose={() => setBackupOpen(false)}
+          />
+        </Suspense>
+      )}
+      {opdsOpen && (
+        <Suspense fallback={null}>
+          <OpdsCatalogModal
+            onImportBookFile={handleImportOpdsBookFile}
+            onOpenBook={handleOpenBook}
+            onClose={() => setOpdsOpen(false)}
+          />
+        </Suspense>
+      )}
+      {vocabOpen && (
+        <Suspense fallback={null}>
+          <VocabularyModal
+            onDeckChanged={() => void refreshVocabDueCount()}
+            onClose={() => setVocabOpen(false)}
           />
         </Suspense>
       )}

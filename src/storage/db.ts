@@ -13,9 +13,13 @@ import {
   type SettingRecord,
   type ShelfRecord,
 } from '../types/book'
+import type {
+  OpdsCatalogRecord,
+  VocabularyCardRecord,
+} from '../types/study'
 
 export const DB_NAME = 'sanctum-db'
-export const DB_VERSION = 5
+export const DB_VERSION = 6
 export const OCR_MODEL_BLOB_PREFIX = 'ocr-model-'
 const READER_PREFS_KEY = 'readerPreferences'
 
@@ -66,6 +70,19 @@ export interface SanctumDbSchema extends DBSchema {
       'by-bookId': string
       'by-dayKey': string
     }
+  }
+  vocabulary: {
+    key: string
+    value: VocabularyCardRecord
+    indexes: {
+      'by-bookId': string
+      'by-nextReviewAt': number
+      'by-normalizedWord': string
+    }
+  }
+  opdsCatalogs: {
+    key: string
+    value: OpdsCatalogRecord
   }
 }
 
@@ -128,6 +145,23 @@ export function getDb(): Promise<IDBPDatabase<SanctumDbSchema>> {
             })
             sessionsStore.createIndex('by-bookId', 'bookId', { unique: false })
             sessionsStore.createIndex('by-dayKey', 'dayKey', { unique: false })
+          }
+        }
+        if (oldVersion < 6) {
+          if (!db.objectStoreNames.contains('vocabulary')) {
+            const vocabStore = db.createObjectStore('vocabulary', {
+              keyPath: 'id',
+            })
+            vocabStore.createIndex('by-bookId', 'bookId', { unique: false })
+            vocabStore.createIndex('by-nextReviewAt', 'nextReviewAt', {
+              unique: false,
+            })
+            vocabStore.createIndex('by-normalizedWord', 'normalizedWord', {
+              unique: false,
+            })
+          }
+          if (!db.objectStoreNames.contains('opdsCatalogs')) {
+            db.createObjectStore('opdsCatalogs', { keyPath: 'id' })
           }
         }
       },
@@ -306,6 +340,50 @@ export async function listReadingSessionsByBook(
   const db = await getDb()
   const sessions = await db.getAllFromIndex('readingSessions', 'by-bookId', bookId)
   return sessions.sort((a, b) => b.startedAt - a.startedAt)
+}
+
+export async function listVocabularyCards(): Promise<VocabularyCardRecord[]> {
+  const db = await getDb()
+  const cards = await db.getAll('vocabulary')
+  return cards.sort((a, b) => a.nextReviewAt - b.nextReviewAt)
+}
+
+export async function listVocabularyByBook(
+  bookId: string,
+): Promise<VocabularyCardRecord[]> {
+  const db = await getDb()
+  const cards = await db.getAllFromIndex('vocabulary', 'by-bookId', bookId)
+  return cards.sort((a, b) => b.createdAt - a.createdAt)
+}
+
+export async function saveVocabularyCard(
+  card: VocabularyCardRecord,
+): Promise<void> {
+  const db = await getDb()
+  await db.put('vocabulary', card)
+}
+
+export async function deleteVocabularyCard(id: string): Promise<void> {
+  const db = await getDb()
+  await db.delete('vocabulary', id)
+}
+
+export async function listOpdsCatalogs(): Promise<OpdsCatalogRecord[]> {
+  const db = await getDb()
+  const catalogs = await db.getAll('opdsCatalogs')
+  return catalogs.sort((a, b) => a.createdAt - b.createdAt)
+}
+
+export async function saveOpdsCatalog(
+  catalog: OpdsCatalogRecord,
+): Promise<void> {
+  const db = await getDb()
+  await db.put('opdsCatalogs', catalog)
+}
+
+export async function deleteOpdsCatalog(id: string): Promise<void> {
+  const db = await getDb()
+  await db.delete('opdsCatalogs', id)
 }
 
 export async function listShelves(): Promise<ShelfRecord[]> {
@@ -562,6 +640,8 @@ export async function clearLibraryDataForRestore(): Promise<void> {
       'shelves',
       'mountedFolders',
       'readingSessions',
+      'vocabulary',
+      'opdsCatalogs',
     ],
     'readwrite',
   )
@@ -572,6 +652,8 @@ export async function clearLibraryDataForRestore(): Promise<void> {
   await tx.objectStore('shelves').clear()
   await tx.objectStore('mountedFolders').clear()
   await tx.objectStore('readingSessions').clear()
+  await tx.objectStore('vocabulary').clear()
+  await tx.objectStore('opdsCatalogs').clear()
 
   let blobCursor = await tx.objectStore('bookBlobs').openCursor()
   while (blobCursor) {

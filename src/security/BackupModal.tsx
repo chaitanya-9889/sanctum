@@ -378,6 +378,8 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                   <p className="mt-1 text-[11px] text-emerald-100/80">
                     {exportStats.booksCount} books · {exportStats.binariesCount}{' '}
                     binaries · {exportStats.annotationsCount} annotations ·{' '}
+                    {exportStats.vocabularyCount} vocab ·{' '}
+                    {exportStats.opdsCatalogsCount} catalogs ·{' '}
                     {exportStats.readingSessionsCount} sessions
                     {exportStats.skippedFolderBooks > 0
                       ? ` · ${exportStats.skippedFolderBooks} folder-linked books skipped`
@@ -533,9 +535,18 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                     {restoreSummary.booksRestored} books ·{' '}
                     {restoreSummary.binariesRestored} binaries ·{' '}
                     {restoreSummary.annotationsRestored} annotations ·{' '}
+                    {restoreSummary.vocabularyRestored} vocab ·{' '}
+                    {restoreSummary.opdsCatalogsRestored} catalogs ·{' '}
                     {restoreSummary.shelvesRestored} shelves ·{' '}
                     {restoreSummary.readingSessionsRestored} sessions
                   </p>
+                  {restoreSummary.opdsCatalogsRejected > 0 && (
+                    <p className="mt-1 text-[11px] text-amber-200">
+                      {restoreSummary.opdsCatalogsRejected} custom catalog
+                      {restoreSummary.opdsCatalogsRejected === 1 ? '' : 's'} with
+                      unsafe URLs were rejected.
+                    </p>
+                  )}
                   {restoreSummary.folderBooksNeedingRelink > 0 && (
                     <p className="mt-1 text-[11px] text-amber-200">
                       {restoreSummary.folderBooksNeedingRelink} folder-linked

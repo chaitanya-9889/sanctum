@@ -1,18 +1,23 @@
 import { gunzipSync, gzipSync, strFromU8, strToU8 } from 'fflate'
+import { validateCatalogUrl } from '../opds/opdsParser'
 import {
   clearLibraryDataForRestore,
   getAllProgress,
   getReaderPreferences,
   listAllAnnotations,
   listBooks,
+  listOpdsCatalogs,
   listReadingSessions,
   listShelves,
+  listVocabularyCards,
   saveAnnotation,
   saveBook,
+  saveOpdsCatalog,
   saveProgress,
   saveReaderPreferences,
   saveReadingSession,
   saveShelf,
+  saveVocabularyCard,
 } from '../storage/db'
 import { binaryStorage } from '../storage/opfs'
 import type { ReadingSessionRecord } from '../types/analytics'
@@ -23,6 +28,10 @@ import type {
   ReadingProgress,
   ShelfRecord,
 } from '../types/book'
+import type {
+  OpdsCatalogRecord,
+  VocabularyCardRecord,
+} from '../types/study'
 import { sanitizeText } from './sanitizer'
 
 export const BACKUP_MAGIC = 'SANCTUM_ENCRYPTED_BACKUP'
@@ -77,6 +86,8 @@ export interface BackupPayload {
   progress?: ReadingProgress[]
   annotations?: AnnotationRecord[]
   readingSessions?: ReadingSessionRecord[]
+  vocabulary?: VocabularyCardRecord[]
+  opdsCatalogs?: OpdsCatalogRecord[]
   readerPreferences?: ReaderPreferences
   binaries?: BackupBinaryEntry[]
 }
@@ -89,6 +100,8 @@ export interface BackupExportStats {
   annotationsCount: number
   shelvesCount: number
   readingSessionsCount: number
+  vocabularyCount: number
+  opdsCatalogsCount: number
   encryptedBytes: number
 }
 
@@ -100,6 +113,9 @@ export interface BackupRestoreSummary {
   annotationsRestored: number
   shelvesRestored: number
   readingSessionsRestored: number
+  vocabularyRestored: number
+  opdsCatalogsRestored: number
+  opdsCatalogsRejected: number
   folderBooksNeedingRelink: number
 }
 
@@ -307,6 +323,56 @@ export function sanitizeRestoredAnnotation(
   }
 }
 
+export function sanitizeRestoredVocabularyCard(
+  card: VocabularyCardRecord,
+): VocabularyCardRecord {
+  const cleanWord = sanitizeText(card.word).trim()
+  const cleanNormalized = sanitizeText(card.normalizedWord || cleanWord)
+    .trim()
+    .toLowerCase()
+  return {
+    ...card,
+    word: cleanWord,
+    normalizedWord: cleanNormalized,
+    definition: sanitizeText(card.definition).trim(),
+    partOfSpeech: card.partOfSpeech
+      ? sanitizeText(card.partOfSpeech).trim()
+      : undefined,
+    contextSentence: card.contextSentence
+      ? sanitizeText(card.contextSentence).trim()
+      : undefined,
+    bookTitle: card.bookTitle ? sanitizeText(card.bookTitle).trim() : undefined,
+    repetitions: Number.isFinite(card.repetitions) ? Math.max(0, Math.floor(card.repetitions)) : 0,
+    intervalDays: Number.isFinite(card.intervalDays) ? Math.max(0, Math.round(card.intervalDays)) : 0,
+    easeFactor: Number.isFinite(card.easeFactor) ? Math.max(1.3, card.easeFactor) : 2.5,
+    lapses: Number.isFinite(card.lapses) ? Math.max(0, Math.floor(card.lapses)) : 0,
+    nextReviewAt: Number.isFinite(card.nextReviewAt) ? card.nextReviewAt : Date.now(),
+  }
+}
+
+export function sanitizeRestoredOpdsCatalog(
+  catalog: OpdsCatalogRecord,
+): OpdsCatalogRecord | null {
+  if (!catalog || typeof catalog.url !== 'string') return null
+  let validatedUrl: string
+  try {
+    validatedUrl = validateCatalogUrl(catalog.url)
+  } catch {
+    return null
+  }
+  const kind = catalog.kind === 'gutendex' ? 'gutendex' : 'opds'
+  return {
+    ...catalog,
+    name: sanitizeText(catalog.name).trim() || 'Custom Catalog',
+    description: catalog.description
+      ? sanitizeText(catalog.description).trim()
+      : undefined,
+    url: validatedUrl,
+    kind,
+    isBuiltIn: false,
+  }
+}
+
 export async function decryptBackupArchive(
   archive: SanctumEncryptedArchive,
   passphrase: string,
@@ -364,15 +430,25 @@ export async function createEncryptedBackup(
   const { scope, includeBinaries, iterationsOverride, onProgress } = options
   onProgress?.('Collecting local Sanctum data…')
 
-  const [books, shelves, progressMap, annotations, readingSessions, readerPreferences] =
-    await Promise.all([
-      listBooks(),
-      listShelves(),
-      getAllProgress(),
-      listAllAnnotations(),
-      listReadingSessions(),
-      getReaderPreferences(),
-    ])
+  const [
+    books,
+    shelves,
+    progressMap,
+    annotations,
+    readingSessions,
+    vocabulary,
+    opdsCatalogs,
+    readerPreferences,
+  ] = await Promise.all([
+    listBooks(),
+    listShelves(),
+    getAllProgress(),
+    listAllAnnotations(),
+    listReadingSessions(),
+    listVocabularyCards(),
+    listOpdsCatalogs(),
+    getReaderPreferences(),
+  ])
 
   let payload: BackupPayload
   let binariesCount = 0
@@ -390,6 +466,7 @@ export async function createEncryptedBackup(
         sha256: book.sha256,
       })),
       annotations,
+      vocabulary,
     }
   } else {
     const binaries: BackupBinaryEntry[] = []
@@ -422,6 +499,8 @@ export async function createEncryptedBackup(
       progress: Array.from(progressMap.values()),
       annotations,
       readingSessions,
+      vocabulary,
+      opdsCatalogs,
       readerPreferences,
       binaries: binaries.length > 0 ? binaries : undefined,
     }
@@ -452,6 +531,8 @@ export async function createEncryptedBackup(
       annotationsCount: annotations.length,
       shelvesCount: scope === 'notes-only' ? 0 : shelves.length,
       readingSessionsCount: scope === 'notes-only' ? 0 : readingSessions.length,
+      vocabularyCount: vocabulary.length,
+      opdsCatalogsCount: scope === 'notes-only' ? 0 : opdsCatalogs.length,
       encryptedBytes: blob.size,
     },
   }
@@ -496,12 +577,19 @@ export async function restoreEncryptedBackup(
   const existingAnnById = new Map(existingAnnotations.map((a) => [a.id, a]))
   const existingSessions = mode === 'merge' ? await listReadingSessions() : []
   const existingSessionIds = new Set(existingSessions.map((s) => s.id))
+  const existingVocab = mode === 'merge' ? await listVocabularyCards() : []
+  const existingVocabById = new Map(existingVocab.map((v) => [v.id, v]))
+  const existingCatalogs = mode === 'merge' ? await listOpdsCatalogs() : []
+  const existingCatalogIds = new Set(existingCatalogs.map((c) => c.id))
 
   let booksRestored = 0
   let binariesRestored = 0
   let annotationsRestored = 0
   let shelvesRestored = 0
   let readingSessionsRestored = 0
+  let vocabularyRestored = 0
+  let opdsCatalogsRestored = 0
+  let opdsCatalogsRejected = 0
   let folderBooksNeedingRelink = 0
 
   if (payload.scope !== 'notes-only') {
@@ -564,6 +652,30 @@ export async function restoreEncryptedBackup(
     if (payload.readerPreferences && mode === 'replace') {
       await saveReaderPreferences(payload.readerPreferences)
     }
+
+    for (const rawCatalog of payload.opdsCatalogs ?? []) {
+      if (!rawCatalog?.id) continue
+      const safeCatalog = sanitizeRestoredOpdsCatalog(rawCatalog)
+      if (!safeCatalog) {
+        opdsCatalogsRejected += 1
+        continue
+      }
+      if (mode === 'replace' || !existingCatalogIds.has(safeCatalog.id)) {
+        await saveOpdsCatalog(safeCatalog)
+        opdsCatalogsRestored += 1
+      }
+    }
+  }
+
+  for (const rawCard of payload.vocabulary ?? []) {
+    if (!rawCard?.id || !rawCard.word) continue
+    const safeCard = sanitizeRestoredVocabularyCard(rawCard)
+    if (!safeCard.word || !safeCard.definition) continue
+    const current = existingVocabById.get(safeCard.id)
+    if (!current || (safeCard.updatedAt ?? 0) > (current.updatedAt ?? 0)) {
+      await saveVocabularyCard(safeCard)
+      vocabularyRestored += 1
+    }
   }
 
   for (const rawAnn of payload.annotations ?? []) {
@@ -584,6 +696,9 @@ export async function restoreEncryptedBackup(
     annotationsRestored,
     shelvesRestored,
     readingSessionsRestored,
+    vocabularyRestored,
+    opdsCatalogsRestored,
+    opdsCatalogsRejected,
     folderBooksNeedingRelink,
   }
 }

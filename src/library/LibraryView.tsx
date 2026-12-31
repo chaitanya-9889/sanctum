@@ -8,6 +8,8 @@ import {
   FileOutput,
   Folder,
   FolderPlus,
+  Globe,
+  GraduationCap,
   HardDrive,
   Loader2,
   Lock,
@@ -88,6 +90,9 @@ interface LibraryViewProps {
   onOpenConverter: (pdfBook?: BookRecord) => void
   onOpenAnalytics: () => void
   onOpenBackup: () => void
+  onOpenOpdsCatalogs: () => void
+  onOpenVocabulary: () => void
+  vocabDueCount: number
   onExportEpubToPdf: (epubBook: BookRecord) => void
   onOpenBook: (book: BookRecord) => void
   onDeleteBook: (book: BookRecord) => Promise<void>
@@ -264,6 +269,9 @@ export function LibraryView({
   onOpenConverter,
   onOpenAnalytics,
   onOpenBackup,
+  onOpenOpdsCatalogs,
+  onOpenVocabulary,
+  vocabDueCount,
   onExportEpubToPdf,
   onOpenBook,
   onDeleteBook,
@@ -480,6 +488,31 @@ export function LibraryView({
             >
               <BarChart3 className="h-4 w-4 text-sky-400" />
               <span className="hidden sm:inline">Insights</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenOpdsCatalogs}
+              title="Browse public-domain OPDS 1.2 / 2.0 & Gutendex catalogs"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-sky-500/50 hover:bg-slate-800"
+            >
+              <Globe className="h-4 w-4 text-sky-400" />
+              <span className="hidden sm:inline">Catalogs (OPDS)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenVocabulary}
+              title="Review SM-2 vocabulary flashcards and manage offline dictionary"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-emerald-500/50 hover:bg-slate-800"
+            >
+              <GraduationCap className="h-4 w-4 text-emerald-400" />
+              <span className="hidden sm:inline">Study</span>
+              {vocabDueCount > 0 && (
+                <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-emerald-300">
+                  {vocabDueCount}
+                </span>
+              )}
             </button>
 
             <button
