@@ -1,0 +1,2683 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-31T09:08:45.732Z",
+  "source": "English Wiktionary via Kaikki.org",
+  "license": "CC-BY-SA 4.0 / GFDL",
+  "totalWords": 1348466,
+  "totalRedirects": 639842,
+  "totalBytes": 31425703,
+  "shards": {
+    "_": {
+      "bytes": 339673,
+      "words": 14166
+    },
+    "aa": {
+      "bytes": 11003,
+      "words": 387
+    },
+    "ab": {
+      "bytes": 107763,
+      "words": 3925
+    },
+    "ac": {
+      "bytes": 149478,
+      "words": 6045
+    },
+    "ad": {
+      "bytes": 100304,
+      "words": 4138
+    },
+    "ae": {
+      "bytes": 30554,
+      "words": 1268
+    },
+    "af": {
+      "bytes": 48053,
+      "words": 1966
+    },
+    "ag": {
+      "bytes": 56674,
+      "words": 2423
+    },
+    "ah": {
+      "bytes": 9228,
+      "words": 354
+    },
+    "ai": {
+      "bytes": 43500,
+      "words": 1700
+    },
+    "aj": {
+      "bytes": 4319,
+      "words": 162
+    },
+    "ak": {
+      "bytes": 14263,
+      "words": 545
+    },
+    "al": {
+      "bytes": 215260,
+      "words": 8529
+    },
+    "am": {
+      "bytes": 119654,
+      "words": 4980
+    },
+    "an": {
+      "bytes": 335889,
+      "words": 15147
+    },
+    "ao": {
+      "bytes": 5285,
+      "words": 185
+    },
+    "ap": {
+      "bytes": 93031,
+      "words": 3855
+    },
+    "aq": {
+      "bytes": 10963,
+      "words": 444
+    },
+    "ar": {
+      "bytes": 191901,
+      "words": 7954
+    },
+    "as": {
+      "bytes": 118906,
+      "words": 4866
+    },
+    "at": {
+      "bytes": 73925,
+      "words": 2815
+    },
+    "au": {
+      "bytes": 119267,
+      "words": 5178
+    },
+    "av": {
+      "bytes": 26527,
+      "words": 1044
+    },
+    "aw": {
+      "bytes": 11226,
+      "words": 422
+    },
+    "ax": {
+      "bytes": 13452,
+      "words": 520
+    },
+    "ay": {
+      "bytes": 8644,
+      "words": 315
+    },
+    "az": {
+      "bytes": 20226,
+      "words": 825
+    },
+    "ba": {
+      "bytes": 439421,
+      "words": 17706
+    },
+    "bb": {
+      "bytes": 2195,
+      "words": 82
+    },
+    "bc": {
+      "bytes": 1862,
+      "words": 67
+    },
+    "bd": {
+      "bytes": 2426,
+      "words": 85
+    },
+    "be": {
+      "bytes": 313198,
+      "words": 13884
+    },
+    "bf": {
+      "bytes": 1626,
+      "words": 59
+    },
+    "bg": {
+      "bytes": 741,
+      "words": 29
+    },
+    "bh": {
+      "bytes": 9388,
+      "words": 403
+    },
+    "bi": {
+      "bytes": 250551,
+      "words": 10833
+    },
+    "bj": {
+      "bytes": 1473,
+      "words": 51
+    },
+    "bk": {
+      "bytes": 825,
+      "words": 35
+    },
+    "bl": {
+      "bytes": 205878,
+      "words": 7885
+    },
+    "bm": {
+      "bytes": 1579,
+      "words": 50
+    },
+    "bn": {
+      "bytes": 1333,
+      "words": 47
+    },
+    "bo": {
+      "bytes": 283226,
+      "words": 11570
+    },
+    "bp": {
+      "bytes": 1202,
+      "words": 43
+    },
+    "bq": {
+      "bytes": 356,
+      "words": 6
+    },
+    "br": {
+      "bytes": 274714,
+      "words": 11336
+    },
+    "bs": {
+      "bytes": 2306,
+      "words": 82
+    },
+    "bt": {
+      "bytes": 2134,
+      "words": 68
+    },
+    "bu": {
+      "bytes": 234779,
+      "words": 9593
+    },
+    "bv": {
+      "bytes": 592,
+      "words": 22
+    },
+    "bw": {
+      "bytes": 1190,
+      "words": 43
+    },
+    "bx": {
+      "bytes": 228,
+      "words": 4
+    },
+    "by": {
+      "bytes": 18440,
+      "words": 727
+    },
+    "bz": {
+      "bytes": 636,
+      "words": 24
+    },
+    "ca": {
+      "bytes": 547413,
+      "words": 22343
+    },
+    "cb": {
+      "bytes": 1871,
+      "words": 70
+    },
+    "cc": {
+      "bytes": 3756,
+      "words": 135
+    },
+    "cd": {
+      "bytes": 5571,
+      "words": 180
+    },
+    "ce": {
+      "bytes": 107161,
+      "words": 4414
+    },
+    "cf": {
+      "bytes": 2108,
+      "words": 78
+    },
+    "cg": {
+      "bytes": 1361,
+      "words": 34
+    },
+    "ch": {
+      "bytes": 482099,
+      "words": 19941
+    },
+    "ci": {
+      "bytes": 89678,
+      "words": 3648
+    },
+    "cj": {
+      "bytes": 622,
+      "words": 19
+    },
+    "ck": {
+      "bytes": 472,
+      "words": 17
+    },
+    "cl": {
+      "bytes": 178564,
+      "words": 6991
+    },
+    "cm": {
+      "bytes": 2469,
+      "words": 92
+    },
+    "cn": {
+      "bytes": 3373,
+      "words": 133
+    },
+    "co": {
+      "bytes": 843699,
+      "words": 35813
+    },
+    "cp": {
+      "bytes": 3667,
+      "words": 114
+    },
+    "cq": {
+      "bytes": 466,
+      "words": 15
+    },
+    "cr": {
+      "bytes": 249595,
+      "words": 10406
+    },
+    "cs": {
+      "bytes": 3869,
+      "words": 121
+    },
+    "ct": {
+      "bytes": 4579,
+      "words": 195
+    },
+    "cu": {
+      "bytes": 124863,
+      "words": 5236
+    },
+    "cv": {
+      "bytes": 1323,
+      "words": 57
+    },
+    "cw": {
+      "bytes": 1944,
+      "words": 65
+    },
+    "cx": {
+      "bytes": 398,
+      "words": 7
+    },
+    "cy": {
+      "bytes": 86805,
+      "words": 4203
+    },
+    "cz": {
+      "bytes": 3842,
+      "words": 158
+    },
+    "da": {
+      "bytes": 162429,
+      "words": 6427
+    },
+    "db": {
+      "bytes": 1405,
+      "words": 50
+    },
+    "dc": {
+      "bytes": 1876,
+      "words": 68
+    },
+    "dd": {
+      "bytes": 2355,
+      "words": 75
+    },
+    "de": {
+      "bytes": 481629,
+      "words": 22298
+    },
+    "df": {
+      "bytes": 1598,
+      "words": 52
+    },
+    "dg": {
+      "bytes": 1153,
+      "words": 31
+    },
+    "dh": {
+      "bytes": 9640,
+      "words": 451
+    },
+    "di": {
+      "bytes": 393025,
+      "words": 17630
+    },
+    "dj": {
+      "bytes": 3533,
+      "words": 151
+    },
+    "dk": {
+      "bytes": 473,
+      "words": 12
+    },
+    "dl": {
+      "bytes": 1559,
+      "words": 53
+    },
+    "dm": {
+      "bytes": 2720,
+      "words": 86
+    },
+    "dn": {
+      "bytes": 3169,
+      "words": 104
+    },
+    "do": {
+      "bytes": 225712,
+      "words": 9244
+    },
+    "dp": {
+      "bytes": 2057,
+      "words": 73
+    },
+    "dq": {
+      "bytes": 171,
+      "words": 3
+    },
+    "dr": {
+      "bytes": 132800,
+      "words": 5604
+    },
+    "ds": {
+      "bytes": 2226,
+      "words": 99
+    },
+    "dt": {
+      "bytes": 1798,
+      "words": 63
+    },
+    "du": {
+      "bytes": 107327,
+      "words": 4478
+    },
+    "dv": {
+      "bytes": 2831,
+      "words": 87
+    },
+    "dw": {
+      "bytes": 8272,
+      "words": 338
+    },
+    "dx": {
+      "bytes": 530,
+      "words": 17
+    },
+    "dy": {
+      "bytes": 31268,
+      "words": 1337
+    },
+    "dz": {
+      "bytes": 2830,
+      "words": 98
+    },
+    "ea": {
+      "bytes": 67369,
+      "words": 2563
+    },
+    "eb": {
+      "bytes": 8468,
+      "words": 345
+    },
+    "ec": {
+      "bytes": 51347,
+      "words": 2295
+    },
+    "ed": {
+      "bytes": 28094,
+      "words": 1034
+    },
+    "ee": {
+      "bytes": 4797,
+      "words": 180
+    },
+    "ef": {
+      "bytes": 13172,
+      "words": 558
+    },
+    "eg": {
+      "bytes": 19580,
+      "words": 829
+    },
+    "eh": {
+      "bytes": 3046,
+      "words": 121
+    },
+    "ei": {
+      "bytes": 23413,
+      "words": 967
+    },
+    "ej": {
+      "bytes": 2474,
+      "words": 78
+    },
+    "ek": {
+      "bytes": 5209,
+      "words": 220
+    },
+    "el": {
+      "bytes": 109991,
+      "words": 4614
+    },
+    "em": {
+      "bytes": 66603,
+      "words": 2825
+    },
+    "en": {
+      "bytes": 160439,
+      "words": 7683
+    },
+    "eo": {
+      "bytes": 5728,
+      "words": 220
+    },
+    "ep": {
+      "bytes": 61969,
+      "words": 2546
+    },
+    "eq": {
+      "bytes": 19111,
+      "words": 800
+    },
+    "er": {
+      "bytes": 43664,
+      "words": 1742
+    },
+    "es": {
+      "bytes": 46636,
+      "words": 1896
+    },
+    "et": {
+      "bytes": 40095,
+      "words": 1665
+    },
+    "eu": {
+      "bytes": 57288,
+      "words": 2315
+    },
+    "ev": {
+      "bytes": 34108,
+      "words": 1410
+    },
+    "ew": {
+      "bytes": 3346,
+      "words": 104
+    },
+    "ex": {
+      "bytes": 134855,
+      "words": 6268
+    },
+    "ey": {
+      "bytes": 16158,
+      "words": 640
+    },
+    "ez": {
+      "bytes": 2052,
+      "words": 70
+    },
+    "fa": {
+      "bytes": 192045,
+      "words": 7946
+    },
+    "fb": {
+      "bytes": 939,
+      "words": 35
+    },
+    "fc": {
+      "bytes": 1612,
+      "words": 51
+    },
+    "fd": {
+      "bytes": 1401,
+      "words": 49
+    },
+    "fe": {
+      "bytes": 120170,
+      "words": 5120
+    },
+    "ff": {
+      "bytes": 1719,
+      "words": 53
+    },
+    "fg": {
+      "bytes": 746,
+      "words": 27
+    },
+    "fh": {
+      "bytes": 639,
+      "words": 18
+    },
+    "fi": {
+      "bytes": 204913,
+      "words": 8160
+    },
+    "fj": {
+      "bytes": 682,
+      "words": 24
+    },
+    "fk": {
+      "bytes": 304,
+      "words": 9
+    },
+    "fl": {
+      "bytes": 184370,
+      "words": 7601
+    },
+    "fm": {
+      "bytes": 1330,
+      "words": 48
+    },
+    "fn": {
+      "bytes": 1275,
+      "words": 47
+    },
+    "fo": {
+      "bytes": 207211,
+      "words": 8720
+    },
+    "fp": {
+      "bytes": 1187,
+      "words": 51
+    },
+    "fq": {
+      "bytes": 391,
+      "words": 12
+    },
+    "fr": {
+      "bytes": 173840,
+      "words": 6819
+    },
+    "fs": {
+      "bytes": 1857,
+      "words": 60
+    },
+    "ft": {
+      "bytes": 1978,
+      "words": 75
+    },
+    "fu": {
+      "bytes": 105727,
+      "words": 4374
+    },
+    "fv": {
+      "bytes": 457,
+      "words": 14
+    },
+    "fw": {
+      "bytes": 1040,
+      "words": 42
+    },
+    "fx": {
+      "bytes": 361,
+      "words": 8
+    },
+    "fy": {
+      "bytes": 2326,
+      "words": 75
+    },
+    "fz": {
+      "bytes": 167,
+      "words": 3
+    },
+    "ga": {
+      "bytes": 193529,
+      "words": 8313
+    },
+    "gb": {
+      "bytes": 1809,
+      "words": 59
+    },
+    "gc": {
+      "bytes": 1957,
+      "words": 54
+    },
+    "gd": {
+      "bytes": 1549,
+      "words": 58
+    },
+    "ge": {
+      "bytes": 154838,
+      "words": 6636
+    },
+    "gf": {
+      "bytes": 950,
+      "words": 36
+    },
+    "gg": {
+      "bytes": 1026,
+      "words": 24
+    },
+    "gh": {
+      "bytes": 22255,
+      "words": 880
+    },
+    "gi": {
+      "bytes": 83012,
+      "words": 3710
+    },
+    "gj": {
+      "bytes": 692,
+      "words": 15
+    },
+    "gk": {
+      "bytes": 119,
+      "words": 3
+    },
+    "gl": {
+      "bytes": 108884,
+      "words": 4909
+    },
+    "gm": {
+      "bytes": 2207,
+      "words": 71
+    },
+    "gn": {
+      "bytes": 9909,
+      "words": 422
+    },
+    "go": {
+      "bytes": 197344,
+      "words": 8566
+    },
+    "gp": {
+      "bytes": 1895,
+      "words": 69
+    },
+    "gq": {
+      "bytes": 396,
+      "words": 6
+    },
+    "gr": {
+      "bytes": 262713,
+      "words": 10291
+    },
+    "gs": {
+      "bytes": 1746,
+      "words": 65
+    },
+    "gt": {
+      "bytes": 1661,
+      "words": 58
+    },
+    "gu": {
+      "bytes": 97376,
+      "words": 4058
+    },
+    "gv": {
+      "bytes": 742,
+      "words": 18
+    },
+    "gw": {
+      "bytes": 4344,
+      "words": 181
+    },
+    "gx": {
+      "bytes": 108,
+      "words": 2
+    },
+    "gy": {
+      "bytes": 23714,
+      "words": 1119
+    },
+    "gz": {
+      "bytes": 608,
+      "words": 17
+    },
+    "ha": {
+      "bytes": 339617,
+      "words": 14367
+    },
+    "hb": {
+      "bytes": 1191,
+      "words": 42
+    },
+    "hc": {
+      "bytes": 1212,
+      "words": 52
+    },
+    "hd": {
+      "bytes": 1447,
+      "words": 63
+    },
+    "he": {
+      "bytes": 294849,
+      "words": 12989
+    },
+    "hf": {
+      "bytes": 711,
+      "words": 30
+    },
+    "hg": {
+      "bytes": 714,
+      "words": 21
+    },
+    "hh": {
+      "bytes": 1100,
+      "words": 25
+    },
+    "hi": {
+      "bytes": 130467,
+      "words": 5340
+    },
+    "hj": {
+      "bytes": 711,
+      "words": 20
+    },
+    "hk": {
+      "bytes": 659,
+      "words": 19
+    },
+    "hl": {
+      "bytes": 1332,
+      "words": 48
+    },
+    "hm": {
+      "bytes": 3148,
+      "words": 88
+    },
+    "hn": {
+      "bytes": 1255,
+      "words": 47
+    },
+    "ho": {
+      "bytes": 291288,
+      "words": 12271
+    },
+    "hp": {
+      "bytes": 1056,
+      "words": 43
+    },
+    "hq": {
+      "bytes": 260,
+      "words": 8
+    },
+    "hr": {
+      "bytes": 3979,
+      "words": 147
+    },
+    "hs": {
+      "bytes": 3357,
+      "words": 169
+    },
+    "ht": {
+      "bytes": 1421,
+      "words": 47
+    },
+    "hu": {
+      "bytes": 89371,
+      "words": 3697
+    },
+    "hv": {
+      "bytes": 837,
+      "words": 29
+    },
+    "hw": {
+      "bytes": 1633,
+      "words": 60
+    },
+    "hx": {
+      "bytes": 209,
+      "words": 4
+    },
+    "hy": {
+      "bytes": 181092,
+      "words": 8818
+    },
+    "hz": {
+      "bytes": 209,
+      "words": 6
+    },
+    "ia": {
+      "bytes": 6851,
+      "words": 253
+    },
+    "ib": {
+      "bytes": 7957,
+      "words": 271
+    },
+    "ic": {
+      "bytes": 35774,
+      "words": 1542
+    },
+    "id": {
+      "bytes": 27094,
+      "words": 1049
+    },
+    "ie": {
+      "bytes": 1341,
+      "words": 45
+    },
+    "if": {
+      "bytes": 5614,
+      "words": 169
+    },
+    "ig": {
+      "bytes": 9821,
+      "words": 371
+    },
+    "ih": {
+      "bytes": 1603,
+      "words": 56
+    },
+    "ii": {
+      "bytes": 1660,
+      "words": 59
+    },
+    "ij": {
+      "bytes": 1895,
+      "words": 52
+    },
+    "ik": {
+      "bytes": 3085,
+      "words": 97
+    },
+    "il": {
+      "bytes": 24843,
+      "words": 1018
+    },
+    "im": {
+      "bytes": 93737,
+      "words": 4619
+    },
+    "in": {
+      "bytes": 430944,
+      "words": 19929
+    },
+    "io": {
+      "bytes": 16576,
+      "words": 669
+    },
+    "ip": {
+      "bytes": 8109,
+      "words": 246
+    },
+    "iq": {
+      "bytes": 1286,
+      "words": 37
+    },
+    "ir": {
+      "bytes": 40451,
+      "words": 1621
+    },
+    "is": {
+      "bytes": 75640,
+      "words": 3092
+    },
+    "it": {
+      "bytes": 20139,
+      "words": 696
+    },
+    "iu": {
+      "bytes": 1611,
+      "words": 51
+    },
+    "iv": {
+      "bytes": 6850,
+      "words": 216
+    },
+    "iw": {
+      "bytes": 1602,
+      "words": 53
+    },
+    "ix": {
+      "bytes": 2051,
+      "words": 60
+    },
+    "iy": {
+      "bytes": 925,
+      "words": 30
+    },
+    "iz": {
+      "bytes": 3636,
+      "words": 114
+    },
+    "ja": {
+      "bytes": 94395,
+      "words": 3974
+    },
+    "jb": {
+      "bytes": 735,
+      "words": 12
+    },
+    "jc": {
+      "bytes": 932,
+      "words": 28
+    },
+    "jd": {
+      "bytes": 911,
+      "words": 25
+    },
+    "je": {
+      "bytes": 52759,
+      "words": 2164
+    },
+    "jf": {
+      "bytes": 778,
+      "words": 16
+    },
+    "jg": {
+      "bytes": 208,
+      "words": 7
+    },
+    "jh": {
+      "bytes": 2915,
+      "words": 113
+    },
+    "ji": {
+      "bytes": 26609,
+      "words": 1091
+    },
+    "jj": {
+      "bytes": 677,
+      "words": 15
+    },
+    "jk": {
+      "bytes": 363,
+      "words": 6
+    },
+    "jl": {
+      "bytes": 478,
+      "words": 10
+    },
+    "jm": {
+      "bytes": 686,
+      "words": 18
+    },
+    "jn": {
+      "bytes": 928,
+      "words": 26
+    },
+    "jo": {
+      "bytes": 57412,
+      "words": 2259
+    },
+    "jp": {
+      "bytes": 1238,
+      "words": 37
+    },
+    "jq": {
+      "bytes": 247,
+      "words": 5
+    },
+    "jr": {
+      "bytes": 649,
+      "words": 18
+    },
+    "js": {
+      "bytes": 1380,
+      "words": 41
+    },
+    "jt": {
+      "bytes": 643,
+      "words": 19
+    },
+    "ju": {
+      "bytes": 68963,
+      "words": 2717
+    },
+    "jv": {
+      "bytes": 432,
+      "words": 16
+    },
+    "jw": {
+      "bytes": 688,
+      "words": 18
+    },
+    "jy": {
+      "bytes": 735,
+      "words": 20
+    },
+    "ka": {
+      "bytes": 132378,
+      "words": 5404
+    },
+    "kb": {
+      "bytes": 518,
+      "words": 19
+    },
+    "kc": {
+      "bytes": 741,
+      "words": 30
+    },
+    "kd": {
+      "bytes": 693,
+      "words": 20
+    },
+    "ke": {
+      "bytes": 97355,
+      "words": 4150
+    },
+    "kf": {
+      "bytes": 727,
+      "words": 19
+    },
+    "kg": {
+      "bytes": 822,
+      "words": 24
+    },
+    "kh": {
+      "bytes": 25909,
+      "words": 1160
+    },
+    "ki": {
+      "bytes": 126975,
+      "words": 5243
+    },
+    "kj": {
+      "bytes": 991,
+      "words": 31
+    },
+    "kk": {
+      "bytes": 751,
+      "words": 14
+    },
+    "kl": {
+      "bytes": 17984,
+      "words": 859
+    },
+    "km": {
+      "bytes": 854,
+      "words": 29
+    },
+    "kn": {
+      "bytes": 45857,
+      "words": 2016
+    },
+    "ko": {
+      "bytes": 61736,
+      "words": 2751
+    },
+    "kp": {
+      "bytes": 1287,
+      "words": 42
+    },
+    "kq": {
+      "bytes": 104,
+      "words": 1
+    },
+    "kr": {
+      "bytes": 22842,
+      "words": 1084
+    },
+    "ks": {
+      "bytes": 1464,
+      "words": 51
+    },
+    "kt": {
+      "bytes": 1225,
+      "words": 38
+    },
+    "ku": {
+      "bytes": 37328,
+      "words": 1595
+    },
+    "kv": {
+      "bytes": 1941,
+      "words": 64
+    },
+    "kw": {
+      "bytes": 4826,
+      "words": 163
+    },
+    "kx": {
+      "bytes": 152,
+      "words": 2
+    },
+    "ky": {
+      "bytes": 9885,
+      "words": 410
+    },
+    "kz": {
+      "bytes": 163,
+      "words": 2
+    },
+    "la": {
+      "bytes": 284386,
+      "words": 11637
+    },
+    "lb": {
+      "bytes": 1008,
+      "words": 42
+    },
+    "lc": {
+      "bytes": 1640,
+      "words": 70
+    },
+    "ld": {
+      "bytes": 1495,
+      "words": 54
+    },
+    "le": {
+      "bytes": 203599,
+      "words": 8241
+    },
+    "lf": {
+      "bytes": 888,
+      "words": 33
+    },
+    "lg": {
+      "bytes": 2139,
+      "words": 102
+    },
+    "lh": {
+      "bytes": 1759,
+      "words": 57
+    },
+    "li": {
+      "bytes": 252820,
+      "words": 9979
+    },
+    "lj": {
+      "bytes": 904,
+      "words": 29
+    },
+    "lk": {
+      "bytes": 466,
+      "words": 14
+    },
+    "ll": {
+      "bytes": 9064,
+      "words": 339
+    },
+    "lm": {
+      "bytes": 2114,
+      "words": 84
+    },
+    "ln": {
+      "bytes": 861,
+      "words": 34
+    },
+    "lo": {
+      "bytes": 216265,
+      "words": 8387
+    },
+    "lp": {
+      "bytes": 1384,
+      "words": 59
+    },
+    "lq": {
+      "bytes": 310,
+      "words": 11
+    },
+    "lr": {
+      "bytes": 1107,
+      "words": 46
+    },
+    "ls": {
+      "bytes": 1393,
+      "words": 54
+    },
+    "lt": {
+      "bytes": 1388,
+      "words": 55
+    },
+    "lu": {
+      "bytes": 78415,
+      "words": 3174
+    },
+    "lv": {
+      "bytes": 988,
+      "words": 36
+    },
+    "lw": {
+      "bytes": 1010,
+      "words": 37
+    },
+    "lx": {
+      "bytes": 271,
+      "words": 5
+    },
+    "ly": {
+      "bytes": 31782,
+      "words": 1398
+    },
+    "lz": {
+      "bytes": 267,
+      "words": 6
+    },
+    "ma": {
+      "bytes": 570765,
+      "words": 23576
+    },
+    "mb": {
+      "bytes": 3408,
+      "words": 123
+    },
+    "mc": {
+      "bytes": 27117,
+      "words": 2143
+    },
+    "md": {
+      "bytes": 2147,
+      "words": 76
+    },
+    "me": {
+      "bytes": 359761,
+      "words": 15442
+    },
+    "mf": {
+      "bytes": 1239,
+      "words": 50
+    },
+    "mg": {
+      "bytes": 1720,
+      "words": 62
+    },
+    "mh": {
+      "bytes": 1639,
+      "words": 57
+    },
+    "mi": {
+      "bytes": 403223,
+      "words": 19600
+    },
+    "mj": {
+      "bytes": 641,
+      "words": 19
+    },
+    "mk": {
+      "bytes": 1070,
+      "words": 38
+    },
+    "ml": {
+      "bytes": 2682,
+      "words": 110
+    },
+    "mm": {
+      "bytes": 2792,
+      "words": 116
+    },
+    "mn": {
+      "bytes": 2601,
+      "words": 100
+    },
+    "mo": {
+      "bytes": 350164,
+      "words": 14658
+    },
+    "mp": {
+      "bytes": 3088,
+      "words": 100
+    },
+    "mq": {
+      "bytes": 293,
+      "words": 5
+    },
+    "mr": {
+      "bytes": 5190,
+      "words": 222
+    },
+    "ms": {
+      "bytes": 4468,
+      "words": 169
+    },
+    "mt": {
+      "bytes": 2894,
+      "words": 115
+    },
+    "mu": {
+      "bytes": 185925,
+      "words": 8703
+    },
+    "mv": {
+      "bytes": 1034,
+      "words": 41
+    },
+    "mw": {
+      "bytes": 1493,
+      "words": 50
+    },
+    "mx": {
+      "bytes": 637,
+      "words": 16
+    },
+    "my": {
+      "bytes": 49738,
+      "words": 2398
+    },
+    "mz": {
+      "bytes": 415,
+      "words": 15
+    },
+    "na": {
+      "bytes": 164497,
+      "words": 7118
+    },
+    "nb": {
+      "bytes": 1297,
+      "words": 47
+    },
+    "nc": {
+      "bytes": 2481,
+      "words": 92
+    },
+    "nd": {
+      "bytes": 2060,
+      "words": 77
+    },
+    "ne": {
+      "bytes": 240955,
+      "words": 10014
+    },
+    "nf": {
+      "bytes": 1481,
+      "words": 54
+    },
+    "ng": {
+      "bytes": 5442,
+      "words": 191
+    },
+    "nh": {
+      "bytes": 1431,
+      "words": 52
+    },
+    "ni": {
+      "bytes": 102223,
+      "words": 4154
+    },
+    "nj": {
+      "bytes": 652,
+      "words": 23
+    },
+    "nk": {
+      "bytes": 1244,
+      "words": 39
+    },
+    "nl": {
+      "bytes": 1312,
+      "words": 53
+    },
+    "nm": {
+      "bytes": 1554,
+      "words": 47
+    },
+    "nn": {
+      "bytes": 1023,
+      "words": 36
+    },
+    "no": {
+      "bytes": 346786,
+      "words": 20669
+    },
+    "np": {
+      "bytes": 1984,
+      "words": 59
+    },
+    "nq": {
+      "bytes": 356,
+      "words": 9
+    },
+    "nr": {
+      "bytes": 1975,
+      "words": 70
+    },
+    "ns": {
+      "bytes": 2873,
+      "words": 104
+    },
+    "nt": {
+      "bytes": 2303,
+      "words": 67
+    },
+    "nu": {
+      "bytes": 61548,
+      "words": 2470
+    },
+    "nv": {
+      "bytes": 756,
+      "words": 29
+    },
+    "nw": {
+      "bytes": 1195,
+      "words": 39
+    },
+    "nx": {
+      "bytes": 144,
+      "words": 3
+    },
+    "ny": {
+      "bytes": 10257,
+      "words": 424
+    },
+    "nz": {
+      "bytes": 793,
+      "words": 21
+    },
+    "oa": {
+      "bytes": 10562,
+      "words": 377
+    },
+    "ob": {
+      "bytes": 41503,
+      "words": 1727
+    },
+    "oc": {
+      "bytes": 43927,
+      "words": 1771
+    },
+    "od": {
+      "bytes": 15652,
+      "words": 642
+    },
+    "oe": {
+      "bytes": 6462,
+      "words": 300
+    },
+    "of": {
+      "bytes": 28690,
+      "words": 1115
+    },
+    "og": {
+      "bytes": 6232,
+      "words": 195
+    },
+    "oh": {
+      "bytes": 5449,
+      "words": 196
+    },
+    "oi": {
+      "bytes": 10964,
+      "words": 400
+    },
+    "oj": {
+      "bytes": 940,
+      "words": 27
+    },
+    "ok": {
+      "bytes": 8434,
+      "words": 303
+    },
+    "ol": {
+      "bytes": 57258,
+      "words": 2221
+    },
+    "om": {
+      "bytes": 21579,
+      "words": 804
+    },
+    "on": {
+      "bytes": 63527,
+      "words": 2396
+    },
+    "oo": {
+      "bytes": 12630,
+      "words": 491
+    },
+    "op": {
+      "bytes": 60649,
+      "words": 2362
+    },
+    "oq": {
+      "bytes": 537,
+      "words": 13
+    },
+    "or": {
+      "bytes": 106831,
+      "words": 4313
+    },
+    "os": {
+      "bytes": 39375,
+      "words": 1700
+    },
+    "ot": {
+      "bytes": 17195,
+      "words": 699
+    },
+    "ou": {
+      "bytes": 78811,
+      "words": 4517
+    },
+    "ov": {
+      "bytes": 127115,
+      "words": 7696
+    },
+    "ow": {
+      "bytes": 7496,
+      "words": 268
+    },
+    "ox": {
+      "bytes": 29743,
+      "words": 1319
+    },
+    "oy": {
+      "bytes": 4955,
+      "words": 175
+    },
+    "oz": {
+      "bytes": 5274,
+      "words": 206
+    },
+    "pa": {
+      "bytes": 482244,
+      "words": 20178
+    },
+    "pb": {
+      "bytes": 2126,
+      "words": 76
+    },
+    "pc": {
+      "bytes": 3061,
+      "words": 106
+    },
+    "pd": {
+      "bytes": 2303,
+      "words": 71
+    },
+    "pe": {
+      "bytes": 330049,
+      "words": 13961
+    },
+    "pf": {
+      "bytes": 4035,
+      "words": 167
+    },
+    "pg": {
+      "bytes": 1615,
+      "words": 59
+    },
+    "ph": {
+      "bytes": 197153,
+      "words": 9475
+    },
+    "pi": {
+      "bytes": 208778,
+      "words": 8651
+    },
+    "pj": {
+      "bytes": 403,
+      "words": 8
+    },
+    "pk": {
+      "bytes": 1148,
+      "words": 40
+    },
+    "pl": {
+      "bytes": 162269,
+      "words": 6953
+    },
+    "pm": {
+      "bytes": 2319,
+      "words": 87
+    },
+    "pn": {
+      "bytes": 8716,
+      "words": 375
+    },
+    "po": {
+      "bytes": 401510,
+      "words": 17420
+    },
+    "pp": {
+      "bytes": 1856,
+      "words": 70
+    },
+    "pq": {
+      "bytes": 327,
+      "words": 10
+    },
+    "pr": {
+      "bytes": 476100,
+      "words": 21636
+    },
+    "ps": {
+      "bytes": 90418,
+      "words": 3884
+    },
+    "pt": {
+      "bytes": 11256,
+      "words": 482
+    },
+    "pu": {
+      "bytes": 152053,
+      "words": 6393
+    },
+    "pv": {
+      "bytes": 1099,
+      "words": 48
+    },
+    "pw": {
+      "bytes": 1767,
+      "words": 61
+    },
+    "px": {
+      "bytes": 327,
+      "words": 9
+    },
+    "py": {
+      "bytes": 41359,
+      "words": 1823
+    },
+    "pz": {
+      "bytes": 201,
+      "words": 6
+    },
+    "qa": {
+      "bytes": 7125,
+      "words": 300
+    },
+    "qb": {
+      "bytes": 393,
+      "words": 17
+    },
+    "qc": {
+      "bytes": 424,
+      "words": 14
+    },
+    "qd": {
+      "bytes": 354,
+      "words": 10
+    },
+    "qe": {
+      "bytes": 1878,
+      "words": 49
+    },
+    "qf": {
+      "bytes": 226,
+      "words": 8
+    },
+    "qg": {
+      "bytes": 179,
+      "words": 4
+    },
+    "qh": {
+      "bytes": 468,
+      "words": 10
+    },
+    "qi": {
+      "bytes": 5181,
+      "words": 179
+    },
+    "qk": {
+      "bytes": 86,
+      "words": 1
+    },
+    "ql": {
+      "bytes": 465,
+      "words": 17
+    },
+    "qm": {
+      "bytes": 427,
+      "words": 16
+    },
+    "qn": {
+      "bytes": 259,
+      "words": 8
+    },
+    "qo": {
+      "bytes": 1397,
+      "words": 46
+    },
+    "qp": {
+      "bytes": 493,
+      "words": 18
+    },
+    "qq": {
+      "bytes": 116,
+      "words": 2
+    },
+    "qr": {
+      "bytes": 955,
+      "words": 38
+    },
+    "qs": {
+      "bytes": 666,
+      "words": 24
+    },
+    "qt": {
+      "bytes": 971,
+      "words": 32
+    },
+    "qu": {
+      "bytes": 151283,
+      "words": 6265
+    },
+    "qv": {
+      "bytes": 367,
+      "words": 9
+    },
+    "qw": {
+      "bytes": 823,
+      "words": 17
+    },
+    "qx": {
+      "bytes": 103,
+      "words": 1
+    },
+    "qy": {
+      "bytes": 216,
+      "words": 9
+    },
+    "qz": {
+      "bytes": 83,
+      "words": 1
+    },
+    "ra": {
+      "bytes": 225153,
+      "words": 9435
+    },
+    "rb": {
+      "bytes": 1129,
+      "words": 42
+    },
+    "rc": {
+      "bytes": 1585,
+      "words": 70
+    },
+    "rd": {
+      "bytes": 1413,
+      "words": 56
+    },
+    "re": {
+      "bytes": 571403,
+      "words": 30163
+    },
+    "rf": {
+      "bytes": 1222,
+      "words": 40
+    },
+    "rg": {
+      "bytes": 720,
+      "words": 20
+    },
+    "rh": {
+      "bytes": 43640,
+      "words": 1906
+    },
+    "ri": {
+      "bytes": 123796,
+      "words": 5029
+    },
+    "rj": {
+      "bytes": 226,
+      "words": 5
+    },
+    "rk": {
+      "bytes": 437,
+      "words": 15
+    },
+    "rl": {
+      "bytes": 764,
+      "words": 28
+    },
+    "rm": {
+      "bytes": 1245,
+      "words": 45
+    },
+    "rn": {
+      "bytes": 1894,
+      "words": 57
+    },
+    "ro": {
+      "bytes": 211734,
+      "words": 8466
+    },
+    "rp": {
+      "bytes": 1361,
+      "words": 53
+    },
+    "rq": {
+      "bytes": 350,
+      "words": 17
+    },
+    "rr": {
+      "bytes": 863,
+      "words": 33
+    },
+    "rs": {
+      "bytes": 2184,
+      "words": 70
+    },
+    "rt": {
+      "bytes": 1981,
+      "words": 82
+    },
+    "ru": {
+      "bytes": 105978,
+      "words": 4288
+    },
+    "rv": {
+      "bytes": 989,
+      "words": 36
+    },
+    "rw": {
+      "bytes": 939,
+      "words": 33
+    },
+    "rx": {
+      "bytes": 295,
+      "words": 8
+    },
+    "ry": {
+      "bytes": 7176,
+      "words": 264
+    },
+    "rz": {
+      "bytes": 614,
+      "words": 10
+    },
+    "sa": {
+      "bytes": 315560,
+      "words": 12766
+    },
+    "sb": {
+      "bytes": 2084,
+      "words": 80
+    },
+    "sc": {
+      "bytes": 220907,
+      "words": 9958
+    },
+    "sd": {
+      "bytes": 2608,
+      "words": 99
+    },
+    "se": {
+      "bytes": 383540,
+      "words": 16290
+    },
+    "sf": {
+      "bytes": 2787,
+      "words": 92
+    },
+    "sg": {
+      "bytes": 2071,
+      "words": 79
+    },
+    "sh": {
+      "bytes": 288530,
+      "words": 12345
+    },
+    "si": {
+      "bytes": 210079,
+      "words": 8305
+    },
+    "sj": {
+      "bytes": 1168,
+      "words": 41
+    },
+    "sk": {
+      "bytes": 64527,
+      "words": 2761
+    },
+    "sl": {
+      "bytes": 104246,
+      "words": 4412
+    },
+    "sm": {
+      "bytes": 59845,
+      "words": 2417
+    },
+    "sn": {
+      "bytes": 69336,
+      "words": 2929
+    },
+    "so": {
+      "bytes": 230379,
+      "words": 9086
+    },
+    "sp": {
+      "bytes": 279154,
+      "words": 11827
+    },
+    "sq": {
+      "bytes": 31712,
+      "words": 1377
+    },
+    "sr": {
+      "bytes": 5162,
+      "words": 190
+    },
+    "ss": {
+      "bytes": 4257,
+      "words": 150
+    },
+    "st": {
+      "bytes": 462378,
+      "words": 19161
+    },
+    "su": {
+      "bytes": 400154,
+      "words": 18729
+    },
+    "sv": {
+      "bytes": 4693,
+      "words": 167
+    },
+    "sw": {
+      "bytes": 82912,
+      "words": 3605
+    },
+    "sx": {
+      "bytes": 426,
+      "words": 12
+    },
+    "sy": {
+      "bytes": 72579,
+      "words": 3109
+    },
+    "sz": {
+      "bytes": 3042,
+      "words": 144
+    },
+    "ta": {
+      "bytes": 254304,
+      "words": 10633
+    },
+    "tb": {
+      "bytes": 1829,
+      "words": 71
+    },
+    "tc": {
+      "bytes": 3235,
+      "words": 120
+    },
+    "td": {
+      "bytes": 1545,
+      "words": 49
+    },
+    "te": {
+      "bytes": 255285,
+      "words": 10775
+    },
+    "tf": {
+      "bytes": 1497,
+      "words": 50
+    },
+    "tg": {
+      "bytes": 1285,
+      "words": 37
+    },
+    "th": {
+      "bytes": 246203,
+      "words": 10380
+    },
+    "ti": {
+      "bytes": 144045,
+      "words": 5596
+    },
+    "tj": {
+      "bytes": 1049,
+      "words": 35
+    },
+    "tk": {
+      "bytes": 703,
+      "words": 24
+    },
+    "tl": {
+      "bytes": 2844,
+      "words": 103
+    },
+    "tm": {
+      "bytes": 1677,
+      "words": 63
+    },
+    "tn": {
+      "bytes": 1275,
+      "words": 39
+    },
+    "to": {
+      "bytes": 209656,
+      "words": 8855
+    },
+    "tp": {
+      "bytes": 1540,
+      "words": 64
+    },
+    "tq": {
+      "bytes": 199,
+      "words": 5
+    },
+    "tr": {
+      "bytes": 378994,
+      "words": 16096
+    },
+    "ts": {
+      "bytes": 14886,
+      "words": 578
+    },
+    "tt": {
+      "bytes": 2008,
+      "words": 62
+    },
+    "tu": {
+      "bytes": 112159,
+      "words": 4676
+    },
+    "tv": {
+      "bytes": 2560,
+      "words": 81
+    },
+    "tw": {
+      "bytes": 50244,
+      "words": 1864
+    },
+    "tx": {
+      "bytes": 527,
+      "words": 21
+    },
+    "ty": {
+      "bytes": 29551,
+      "words": 1220
+    },
+    "tz": {
+      "bytes": 2730,
+      "words": 147
+    },
+    "ua": {
+      "bytes": 1806,
+      "words": 48
+    },
+    "ub": {
+      "bytes": 5796,
+      "words": 218
+    },
+    "uc": {
+      "bytes": 3260,
+      "words": 94
+    },
+    "ud": {
+      "bytes": 3871,
+      "words": 149
+    },
+    "ue": {
+      "bytes": 1310,
+      "words": 45
+    },
+    "uf": {
+      "bytes": 2123,
+      "words": 61
+    },
+    "ug": {
+      "bytes": 4671,
+      "words": 158
+    },
+    "uh": {
+      "bytes": 1807,
+      "words": 69
+    },
+    "ui": {
+      "bytes": 1717,
+      "words": 73
+    },
+    "uj": {
+      "bytes": 788,
+      "words": 20
+    },
+    "uk": {
+      "bytes": 4564,
+      "words": 169
+    },
+    "ul": {
+      "bytes": 32458,
+      "words": 1454
+    },
+    "um": {
+      "bytes": 13891,
+      "words": 546
+    },
+    "un": {
+      "bytes": 424891,
+      "words": 28302
+    },
+    "uo": {
+      "bytes": 558,
+      "words": 17
+    },
+    "up": {
+      "bytes": 48570,
+      "words": 2297
+    },
+    "uq": {
+      "bytes": 403,
+      "words": 7
+    },
+    "ur": {
+      "bytes": 39480,
+      "words": 1713
+    },
+    "us": {
+      "bytes": 21349,
+      "words": 836
+    },
+    "ut": {
+      "bytes": 14473,
+      "words": 507
+    },
+    "uu": {
+      "bytes": 979,
+      "words": 30
+    },
+    "uv": {
+      "bytes": 3523,
+      "words": 128
+    },
+    "uw": {
+      "bytes": 1329,
+      "words": 29
+    },
+    "ux": {
+      "bytes": 865,
+      "words": 26
+    },
+    "uy": {
+      "bytes": 818,
+      "words": 25
+    },
+    "uz": {
+      "bytes": 1910,
+      "words": 53
+    },
+    "va": {
+      "bytes": 109465,
+      "words": 4866
+    },
+    "vb": {
+      "bytes": 1020,
+      "words": 34
+    },
+    "vc": {
+      "bytes": 1088,
+      "words": 42
+    },
+    "vd": {
+      "bytes": 885,
+      "words": 29
+    },
+    "ve": {
+      "bytes": 107876,
+      "words": 4438
+    },
+    "vf": {
+      "bytes": 978,
+      "words": 27
+    },
+    "vg": {
+      "bytes": 386,
+      "words": 9
+    },
+    "vh": {
+      "bytes": 843,
+      "words": 25
+    },
+    "vi": {
+      "bytes": 132283,
+      "words": 5561
+    },
+    "vj": {
+      "bytes": 418,
+      "words": 10
+    },
+    "vk": {
+      "bytes": 423,
+      "words": 11
+    },
+    "vl": {
+      "bytes": 3988,
+      "words": 139
+    },
+    "vm": {
+      "bytes": 722,
+      "words": 25
+    },
+    "vn": {
+      "bytes": 487,
+      "words": 18
+    },
+    "vo": {
+      "bytes": 58675,
+      "words": 2404
+    },
+    "vp": {
+      "bytes": 911,
+      "words": 29
+    },
+    "vq": {
+      "bytes": 80,
+      "words": 1
+    },
+    "vr": {
+      "bytes": 3667,
+      "words": 138
+    },
+    "vs": {
+      "bytes": 1668,
+      "words": 48
+    },
+    "vt": {
+      "bytes": 987,
+      "words": 38
+    },
+    "vu": {
+      "bytes": 8879,
+      "words": 333
+    },
+    "vv": {
+      "bytes": 576,
+      "words": 15
+    },
+    "vw": {
+      "bytes": 322,
+      "words": 8
+    },
+    "vx": {
+      "bytes": 318,
+      "words": 6
+    },
+    "vy": {
+      "bytes": 2620,
+      "words": 76
+    },
+    "vz": {
+      "bytes": 177,
+      "words": 3
+    },
+    "wa": {
+      "bytes": 221281,
+      "words": 8851
+    },
+    "wb": {
+      "bytes": 632,
+      "words": 26
+    },
+    "wc": {
+      "bytes": 1194,
+      "words": 33
+    },
+    "wd": {
+      "bytes": 776,
+      "words": 25
+    },
+    "we": {
+      "bytes": 143565,
+      "words": 5820
+    },
+    "wf": {
+      "bytes": 774,
+      "words": 28
+    },
+    "wg": {
+      "bytes": 653,
+      "words": 20
+    },
+    "wh": {
+      "bytes": 130718,
+      "words": 5278
+    },
+    "wi": {
+      "bytes": 156355,
+      "words": 6448
+    },
+    "wj": {
+      "bytes": 205,
+      "words": 5
+    },
+    "wk": {
+      "bytes": 557,
+      "words": 34
+    },
+    "wl": {
+      "bytes": 878,
+      "words": 35
+    },
+    "wm": {
+      "bytes": 696,
+      "words": 28
+    },
+    "wn": {
+      "bytes": 548,
+      "words": 22
+    },
+    "wo": {
+      "bytes": 121648,
+      "words": 5110
+    },
+    "wp": {
+      "bytes": 1033,
+      "words": 40
+    },
+    "wq": {
+      "bytes": 238,
+      "words": 5
+    },
+    "wr": {
+      "bytes": 28474,
+      "words": 1158
+    },
+    "ws": {
+      "bytes": 1354,
+      "words": 46
+    },
+    "wt": {
+      "bytes": 1389,
+      "words": 43
+    },
+    "wu": {
+      "bytes": 9661,
+      "words": 413
+    },
+    "wv": {
+      "bytes": 323,
+      "words": 10
+    },
+    "ww": {
+      "bytes": 1171,
+      "words": 36
+    },
+    "wx": {
+      "bytes": 173,
+      "words": 4
+    },
+    "wy": {
+      "bytes": 8210,
+      "words": 330
+    },
+    "wz": {
+      "bytes": 158,
+      "words": 3
+    },
+    "xa": {
+      "bytes": 10185,
+      "words": 380
+    },
+    "xb": {
+      "bytes": 846,
+      "words": 32
+    },
+    "xc": {
+      "bytes": 399,
+      "words": 9
+    },
+    "xd": {
+      "bytes": 576,
+      "words": 15
+    },
+    "xe": {
+      "bytes": 18384,
+      "words": 838
+    },
+    "xf": {
+      "bytes": 553,
+      "words": 24
+    },
+    "xg": {
+      "bytes": 292,
+      "words": 5
+    },
+    "xh": {
+      "bytes": 527,
+      "words": 11
+    },
+    "xi": {
+      "bytes": 9718,
+      "words": 351
+    },
+    "xl": {
+      "bytes": 621,
+      "words": 14
+    },
+    "xm": {
+      "bytes": 1175,
+      "words": 38
+    },
+    "xn": {
+      "bytes": 590,
+      "words": 12
+    },
+    "xo": {
+      "bytes": 1951,
+      "words": 53
+    },
+    "xp": {
+      "bytes": 864,
+      "words": 21
+    },
+    "xq": {
+      "bytes": 246,
+      "words": 4
+    },
+    "xr": {
+      "bytes": 529,
+      "words": 17
+    },
+    "xs": {
+      "bytes": 408,
+      "words": 9
+    },
+    "xt": {
+      "bytes": 427,
+      "words": 19
+    },
+    "xu": {
+      "bytes": 1755,
+      "words": 46
+    },
+    "xv": {
+      "bytes": 396,
+      "words": 9
+    },
+    "xw": {
+      "bytes": 357,
+      "words": 11
+    },
+    "xx": {
+      "bytes": 904,
+      "words": 18
+    },
+    "xy": {
+      "bytes": 8470,
+      "words": 407
+    },
+    "xz": {
+      "bytes": 76,
+      "words": 1
+    },
+    "ya": {
+      "bytes": 48189,
+      "words": 2030
+    },
+    "yb": {
+      "bytes": 773,
+      "words": 33
+    },
+    "yc": {
+      "bytes": 692,
+      "words": 26
+    },
+    "yd": {
+      "bytes": 397,
+      "words": 13
+    },
+    "ye": {
+      "bytes": 43038,
+      "words": 1747
+    },
+    "yf": {
+      "bytes": 440,
+      "words": 13
+    },
+    "yg": {
+      "bytes": 702,
+      "words": 27
+    },
+    "yh": {
+      "bytes": 406,
+      "words": 11
+    },
+    "yi": {
+      "bytes": 9208,
+      "words": 361
+    },
+    "yj": {
+      "bytes": 146,
+      "words": 2
+    },
+    "yk": {
+      "bytes": 615,
+      "words": 22
+    },
+    "yl": {
+      "bytes": 971,
+      "words": 35
+    },
+    "ym": {
+      "bytes": 775,
+      "words": 20
+    },
+    "yn": {
+      "bytes": 1367,
+      "words": 40
+    },
+    "yo": {
+      "bytes": 38843,
+      "words": 1537
+    },
+    "yp": {
+      "bytes": 1223,
+      "words": 40
+    },
+    "yq": {
+      "bytes": 135,
+      "words": 2
+    },
+    "yr": {
+      "bytes": 859,
+      "words": 28
+    },
+    "ys": {
+      "bytes": 1204,
+      "words": 38
+    },
+    "yt": {
+      "bytes": 2122,
+      "words": 77
+    },
+    "yu": {
+      "bytes": 16542,
+      "words": 664
+    },
+    "yv": {
+      "bytes": 434,
+      "words": 9
+    },
+    "yw": {
+      "bytes": 732,
+      "words": 23
+    },
+    "yy": {
+      "bytes": 122,
+      "words": 2
+    },
+    "yz": {
+      "bytes": 172,
+      "words": 3
+    },
+    "za": {
+      "bytes": 28931,
+      "words": 1253
+    },
+    "zb": {
+      "bytes": 307,
+      "words": 11
+    },
+    "zc": {
+      "bytes": 200,
+      "words": 4
+    },
+    "zd": {
+      "bytes": 843,
+      "words": 19
+    },
+    "ze": {
+      "bytes": 34605,
+      "words": 1321
+    },
+    "zf": {
+      "bytes": 266,
+      "words": 3
+    },
+    "zg": {
+      "bytes": 295,
+      "words": 8
+    },
+    "zh": {
+      "bytes": 7583,
+      "words": 253
+    },
+    "zi": {
+      "bytes": 26573,
+      "words": 1118
+    },
+    "zk": {
+      "bytes": 175,
+      "words": 3
+    },
+    "zl": {
+      "bytes": 772,
+      "words": 28
+    },
+    "zm": {
+      "bytes": 800,
+      "words": 12
+    },
+    "zn": {
+      "bytes": 544,
+      "words": 8
+    },
+    "zo": {
+      "bytes": 37636,
+      "words": 1650
+    },
+    "zp": {
+      "bytes": 175,
+      "words": 3
+    },
+    "zr": {
+      "bytes": 450,
+      "words": 12
+    },
+    "zs": {
+      "bytes": 296,
+      "words": 7
+    },
+    "zt": {
+      "bytes": 225,
+      "words": 4
+    },
+    "zu": {
+      "bytes": 8029,
+      "words": 351
+    },
+    "zv": {
+      "bytes": 615,
+      "words": 15
+    },
+    "zw": {
+      "bytes": 2732,
+      "words": 89
+    },
+    "zy": {
+      "bytes": 8679,
+      "words": 392
+    },
+    "zz": {
+      "bytes": 442,
+      "words": 10
+    }
+  }
+}

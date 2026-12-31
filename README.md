@@ -15,7 +15,7 @@ A 100% client-side, offline-first e-book library, reader, format converter, and 
 - **Statistical PDF → EPUB Layout Worker:** Runs in a dedicated ES module Web Worker (`src/converter/converter.worker.ts`) to strip repeating headers/footers (including recto/verso & fuzzy OCR drift), detect multi-column reading order, promote headings from character-weighted font-size mode histograms, repair cross-line hyphenation, and rebuild paragraphs (`src/converter/pdfLayoutAnalyzer.ts`).
 - **Reading Analytics, WPM & ETA:** Active visibility + 90-second idle-guarded session tracking (`src/analytics/useReadingSession.ts`) feeds duration-weighted rolling WPM (clamped `80–900`), local calendar streaks, an 84-day activity heatmap, and personalized book completion ETAs (`src/analytics/readingAnalytics.ts`, lazy `AnalyticsModal`).
 - **Local TF-IDF Recommender:** Sublinear TF-IDF + cosine similarity computed strictly on device across library metadata, shelves, tags, and indexed excerpts with explainable `sharedTerms` (`src/analytics/tfidfRecommender.ts`).
-- **SM-2 Spaced Repetition:** SuperMemo-2 flashcard scheduling (`Again` / `Hard` / `Good` / `Easy`, `1.3` ease floor, lapse resets) paired with a 200+ term offline dictionary featuring morphological lemmatization and custom JSON dictionary import (`src/study/`).
+- **SM-2 Spaced Repetition & Sharded Offline Wiktionary:** SuperMemo-2 flashcard scheduling (`Again` / `Hard` / `Good` / `Easy`, `1.3` ease floor, lapse resets) paired with a 100% offline dictionary supporting custom JSON packs, a streaming-compiled sharded English Wiktionary dataset (`scripts/build-dictionary.mjs`, 2-letter gzipped `.bin` shards cached via Workbox `CacheFirst` `'sanctum-dict-assets'`, IPA, multi-sense picker, and cross-shard inflection redirects), and a 200+ term starter fallback (`src/study/`).
 
 ### Cybersecurity Showcase
 - **Zero-Trust Markup & SVG Sanitization:** All untrusted book HTML, inline footnotes, Markdown/DOCX conversions, restored backups, OPDS metadata, and inline SVGs are sanitized through `DOMPurify` (`src/security/sanitizer.ts`). EPUB iframes reject manifest scripts (`detail.isScript -> detail.allow = false`).
@@ -51,6 +51,14 @@ npm run lint
 npm run build
 npm run preview
 ```
+
+Optional: compile the full sharded offline English Wiktionary dictionary (`tmp-dict/kaikki.org-dictionary-English.jsonl.gz` → `public/dict/`):
+
+```powershell
+npm run build:dict
+```
+
+Dictionary data attribution: English Wiktionary contributors via [Kaikki.org](https://kaikki.org/dictionary/English/), dual-licensed under **CC-BY-SA 4.0 / GFDL** (see generated `public/dict/LICENSE.txt`).
 
 ## Architecture & Docs
 

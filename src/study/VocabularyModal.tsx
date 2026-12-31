@@ -1,8 +1,10 @@
 import {
   BookOpen,
   CheckCircle2,
+  Database,
   Download,
   GraduationCap,
+  Loader2,
   Pencil,
   Plus,
   RotateCcw,
@@ -30,11 +32,16 @@ import type { Sm2Rating, VocabularyCardRecord } from '../types/study'
 import {
   clearCustomDictionary,
   getBuiltinDictionaryCount,
+  getDictionaryOfflineStatus,
   importLocalDictionary,
   loadCustomDictionary,
-  lookupOfflineDefinition,
+  lookupOfflineWordAsync,
   normalizeWord,
+  preloadFullOfflineDictionary,
   type CustomDictionaryMap,
+  type DictionaryOfflineStatus,
+  type DictionaryPreloadProgress,
+  type RichDictionaryLookup,
 } from './offlineDictionary'
 import {
   computeVocabDeckStats,
@@ -134,23 +141,40 @@ export function VocabularyModal({
   const [contextDraft, setContextDraft] = useState('')
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [dictError, setDictError] = useState<string | null>(null)
+  const [dictStatus, setDictStatus] = useState<DictionaryOfflineStatus | null>(
+    null,
+  )
+  const [preloading, setPreloading] = useState(false)
+  const [preloadProgress, setPreloadProgress] =
+    useState<DictionaryPreloadProgress | null>(null)
+  const [lookupPreview, setLookupPreview] =
+    useState<RichDictionaryLookup | null>(null)
 
   const dictInputRef = useRef<HTMLInputElement | null>(null)
+  const preloadAbortRef = useRef<AbortController | null>(null)
+  const lookupGenRef = useRef(0)
+  const lookupTimerRef = useRef<number | null>(null)
 
   useEffect(() => {
     let cancelled = false
     const load = async () => {
-      const [loadedCards, loadedDict] = await Promise.all([
+      const [loadedCards, loadedDict, offlineStatus] = await Promise.all([
         listVocabularyCards().catch(() => []),
         loadCustomDictionary().catch(() => ({})),
+        getDictionaryOfflineStatus().catch(() => null),
       ])
       if (cancelled) return
       setCards(loadedCards)
       setCustomDict(loadedDict)
+      setDictStatus(offlineStatus)
     }
     void load()
     return () => {
       cancelled = true
+      preloadAbortRef.current?.abort()
+      if (lookupTimerRef.current !== null) {
+        window.clearTimeout(lookupTimerRef.current)
+      }
     }
   }, [])
 
@@ -213,14 +237,75 @@ export function VocabularyModal({
 
   const handleLookupWord = (raw: string) => {
     setWordDraft(raw)
-    const hit = lookupOfflineDefinition(raw, customDict)
-    if (hit && !defDraft.trim()) {
-      setPosDraft(hit.partOfSpeech)
-      setDefDraft(hit.definition)
+    if (lookupTimerRef.current !== null) {
+      window.clearTimeout(lookupTimerRef.current)
+    }
+    const gen = lookupGenRef.current + 1
+    lookupGenRef.current = gen
+    if (!raw.trim()) {
+      setLookupPreview(null)
+      return
+    }
+    lookupTimerRef.current = window.setTimeout(() => {
+      lookupTimerRef.current = null
+      void lookupOfflineWordAsync(raw, customDict).then((hit) => {
+        if (lookupGenRef.current !== gen) return
+        setLookupPreview(hit)
+        if (hit && hit.senses[0] && !defDraft.trim()) {
+          setPosDraft(hit.senses[0].partOfSpeech)
+          setDefDraft(hit.senses[0].definition)
+        }
+      })
+    }, 180)
+  }
+
+  const handleDownloadFullDictionary = async () => {
+    if (preloading) return
+    setDictError(null)
+    const controller = new AbortController()
+    preloadAbortRef.current = controller
+    setPreloading(true)
+    setPreloadProgress(null)
+    try {
+      await preloadFullOfflineDictionary(
+        (progress) => {
+          setPreloadProgress(progress)
+        },
+        controller.signal,
+      )
+      const nextStatus = await getDictionaryOfflineStatus()
+      setDictStatus(nextStatus)
+      setStatusMessage(
+        `Offline dictionary ready: ${nextStatus.cachedShards} / ${nextStatus.totalShards} shards cached.`,
+      )
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        const nextStatus = await getDictionaryOfflineStatus().catch(() => null)
+        if (nextStatus) setDictStatus(nextStatus)
+        setStatusMessage('Dictionary download paused.')
+      } else {
+        setDictError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to download offline dictionary shards.',
+        )
+      }
+    } finally {
+      if (preloadAbortRef.current === controller) {
+        preloadAbortRef.current = null
+      }
+      setPreloading(false)
+      setPreloadProgress(null)
     }
   }
 
   const resetDraft = () => {
+    lookupGenRef.current += 1
+    if (lookupTimerRef.current !== null) {
+      window.clearTimeout(lookupTimerRef.current)
+      lookupTimerRef.current = null
+    }
+    setLookupPreview(null)
     setWordDraft('')
     setPosDraft('')
     setDefDraft('')
@@ -593,6 +678,95 @@ export function VocabularyModal({
             )
           ) : (
             <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 text-xs">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-slate-100">
+                      <Database className="h-3.5 w-3.5 text-sky-400" />
+                      Offline Dictionary
+                    </span>
+                    {dictStatus?.isFullyCached ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                        <CheckCircle2 className="h-3 w-3" />
+                        100% Offline Ready
+                      </span>
+                    ) : dictStatus?.available ? (
+                      <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium tabular-nums text-sky-200">
+                        Cached {dictStatus.cachedShards} / {dictStatus.totalShards} shards
+                      </span>
+                    ) : (
+                      <span className="rounded-full border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] text-slate-400">
+                        Starter pack ({getBuiltinDictionaryCount()} terms)
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    {dictStatus?.available
+                      ? `English Wiktionary · ${dictStatus.totalWords.toLocaleString()} entries · ${dictStatus.license} (via Kaikki.org)`
+                      : 'Sharded Wiktionary pack not deployed yet (run npm run build:dict) — starter + custom JSON packs active.'}
+                  </p>
+                  {preloading && preloadProgress && (
+                    <div className="max-w-sm space-y-1 pt-1">
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                        <div
+                          className="h-full rounded-full bg-sky-400 transition-[width] duration-150"
+                          style={{
+                            width: `${
+                              preloadProgress.totalShards > 0
+                                ? Math.min(
+                                    100,
+                                    Math.round(
+                                      (preloadProgress.loadedShards /
+                                        preloadProgress.totalShards) *
+                                        100,
+                                    ),
+                                  )
+                                : 0
+                            }%`,
+                          }}
+                        />
+                      </div>
+                      <p className="text-[10px] tabular-nums text-sky-300">
+                        Caching {preloadProgress.loadedShards} /{' '}
+                        {preloadProgress.totalShards} shards (
+                        {(preloadProgress.loadedBytes / (1024 * 1024)).toFixed(1)}{' '}
+                        / {(preloadProgress.totalBytes / (1024 * 1024)).toFixed(1)}{' '}
+                        MB)
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {dictStatus?.available && !dictStatus.isFullyCached && (
+                  <div className="flex shrink-0 items-center gap-2">
+                    {preloading ? (
+                      <button
+                        type="button"
+                        onClick={() => preloadAbortRef.current?.abort()}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/25"
+                      >
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Cancel
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void handleDownloadFullDictionary()}
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download Full Offline Dictionary (~
+                        {Math.max(
+                          1,
+                          Math.round(dictStatus.totalBytes / (1024 * 1024)),
+                        )}{' '}
+                        MB)
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="relative">
@@ -708,6 +882,49 @@ export function VocabularyModal({
                       />
                     </label>
                   </div>
+                  {lookupPreview && (
+                    <div className="space-y-1.5 rounded-lg border border-slate-800 bg-slate-900/70 p-2.5">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                        <span className="font-semibold text-emerald-300">
+                          {lookupPreview.source === 'wiktionary'
+                            ? 'Wiktionary Offline'
+                            : lookupPreview.source === 'custom'
+                              ? 'Custom Pack'
+                              : 'Starter'}
+                        </span>
+                        {lookupPreview.ipa && (
+                          <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-sky-300">
+                            {lookupPreview.ipa}
+                          </span>
+                        )}
+                        {lookupPreview.inflectionNote && (
+                          <span className="italic text-slate-400">
+                            {lookupPreview.inflectionNote}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap gap-1">
+                        {lookupPreview.senses.map((sense, idx) => (
+                          <button
+                            key={`${sense.partOfSpeech}-${idx}`}
+                            type="button"
+                            onClick={() => {
+                              setPosDraft(sense.partOfSpeech)
+                              setDefDraft(sense.definition)
+                            }}
+                            className="max-w-full truncate rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-left text-[11px] text-slate-200 hover:border-emerald-500/50 hover:text-emerald-200"
+                          >
+                            {sense.partOfSpeech && (
+                              <span className="mr-1 font-mono text-[10px] text-sky-300">
+                                {sense.partOfSpeech}
+                              </span>
+                            )}
+                            {sense.definition}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <label className="block">
                     <span className="mb-1 block text-slate-400">Definition</span>
                     <textarea
