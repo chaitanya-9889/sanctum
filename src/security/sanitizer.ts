@@ -89,6 +89,27 @@ export function sanitizeHtml(input: string | null | undefined): string {
 }
 
 /**
+ * Sanitizes untrusted inline SVG markup for safe lightbox snapshot display.
+ */
+export function sanitizeSvg(input: string | null | undefined): string {
+  if (!input) return ''
+  return DOMPurify.sanitize(String(input), {
+    USE_PROFILES: { svg: true, svgFilters: true },
+    FORBID_TAGS: ['script', 'foreignObject', 'iframe', 'object', 'embed'],
+    FORBID_ATTR: [
+      'onerror',
+      'onload',
+      'onclick',
+      'onmouseover',
+      'onfocus',
+      'onblur',
+      'onanimationstart',
+      'onpointerdown',
+    ],
+  })
+}
+
+/**
  * Strips untrusted executable elements, inline event handlers, and javascript: URLs
  * from EPUB/book XHTML or HTML documents, and injects a strict CSP meta tag.
  * Intended for foliate-js transformTarget 'data' hooks.

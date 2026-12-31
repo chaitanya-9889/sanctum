@@ -1,13 +1,18 @@
 import { Loader2 } from 'lucide-react'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { GlobalSearchModal } from './library/GlobalSearchModal'
 import { LibraryView } from './library/LibraryView'
 import { importBookFiles } from './storage/bookImporter'
 import {
   deleteBookRecords,
+  deleteShelf,
   getAllProgress,
   listBooks,
   listBooksByFolder,
   listMountedFolders,
+  listShelves,
+  saveShelf,
+  updateBookMetadata,
   updateMountedFolderCount,
 } from './storage/db'
 import {
@@ -22,10 +27,13 @@ import {
   requestStoragePersistence,
 } from './storage/persistence'
 import type {
+  BookMetadataPatch,
   BookRecord,
   ImportResult,
   MountedFolderRecord,
+  PendingJumpTarget,
   ReadingProgress,
+  ShelfRecord,
   StorageStatus,
 } from './types/book'
 
@@ -37,6 +45,7 @@ const ReaderShell = lazy(() =>
 
 export default function App() {
   const [books, setBooks] = useState<BookRecord[]>([])
+  const [shelves, setShelves] = useState<ShelfRecord[]>([])
   const [mountedFolders, setMountedFolders] = useState<MountedFolderRecord[]>(
     [],
   )
@@ -45,6 +54,10 @@ export default function App() {
   )
   const [storageStatus, setStorageStatus] = useState<StorageStatus | null>(null)
   const [selectedBook, setSelectedBook] = useState<BookRecord | null>(null)
+  const [pendingTarget, setPendingTarget] = useState<PendingJumpTarget | null>(
+    null,
+  )
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
   const [initializing, setInitializing] = useState(true)
   const [importing, setImporting] = useState(false)
   const [folderBusyId, setFolderBusyId] = useState<string | null>(null)
@@ -60,14 +73,16 @@ export default function App() {
   const folderSupported = isFolderMountSupported()
 
   const refreshLibrary = useCallback(async () => {
-    const [nextBooks, nextFolders, nextProgress, nextStorage] =
+    const [nextBooks, nextShelves, nextFolders, nextProgress, nextStorage] =
       await Promise.all([
         listBooks(),
+        listShelves(),
         listMountedFolders(),
         getAllProgress(),
         getStorageEstimate(),
       ])
     setBooks(nextBooks)
+    setShelves(nextShelves)
     setMountedFolders(nextFolders)
     setProgressMap(nextProgress)
     setStorageStatus(nextStorage)
@@ -81,17 +96,20 @@ export default function App() {
         const [
           initialStorage,
           initialBooks,
+          initialShelves,
           initialFolders,
           initialProgress,
         ] = await Promise.all([
           requestStoragePersistence(),
           listBooks(),
+          listShelves(),
           listMountedFolders(),
           getAllProgress(),
         ])
         if (cancelled) return
         setStorageStatus(initialStorage)
         setBooks(initialBooks)
+        setShelves(initialShelves)
         setMountedFolders(initialFolders)
         setProgressMap(initialProgress)
       } catch (err: unknown) {
@@ -108,6 +126,19 @@ export default function App() {
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    const onKeydown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        if (!selectedBook) {
+          event.preventDefault()
+          setGlobalSearchOpen((open) => !open)
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeydown)
+    return () => window.removeEventListener('keydown', onKeydown)
+  }, [selectedBook])
 
   const handleImportFiles = useCallback(
     async (files: FileList | File[]) => {
@@ -200,6 +231,47 @@ export default function App() {
     [folderBusyId, refreshLibrary],
   )
 
+  const handleCreateShelf = useCallback(
+    async (name: string): Promise<ShelfRecord> => {
+      const existing = shelves.find(
+        (shelf) => shelf.name.toLowerCase() === name.toLowerCase(),
+      )
+      if (existing) return existing
+      const record: ShelfRecord = {
+        id: crypto.randomUUID(),
+        name,
+        createdAt: Date.now(),
+      }
+      await saveShelf(record)
+      setShelves((prev) =>
+        [...prev, record].sort((a, b) => a.name.localeCompare(b.name)),
+      )
+      return record
+    },
+    [shelves],
+  )
+
+  const handleDeleteShelf = useCallback(
+    async (shelfId: string) => {
+      await deleteShelf(shelfId)
+      await refreshLibrary()
+    },
+    [refreshLibrary],
+  )
+
+  const handleUpdateBookMetadata = useCallback(
+    async (bookId: string, patch: BookMetadataPatch) => {
+      const updated = await updateBookMetadata(bookId, patch)
+      if (updated) {
+        setBooks((prev) =>
+          prev.map((item) => (item.id === bookId ? updated : item)),
+        )
+        setSelectedBook((prev) => (prev?.id === bookId ? updated : prev))
+      }
+    },
+    [],
+  )
+
   const handleDeleteBook = useCallback(
     async (book: BookRecord) => {
       if (book.storageType !== 'folder') {
@@ -215,8 +287,23 @@ export default function App() {
     [refreshLibrary],
   )
 
+  const handleOpenBook = useCallback((book: BookRecord) => {
+    setPendingTarget(null)
+    setSelectedBook(book)
+  }, [])
+
+  const handleSelectSearchResult = useCallback(
+    (book: BookRecord, target: PendingJumpTarget) => {
+      setGlobalSearchOpen(false)
+      setPendingTarget(target)
+      setSelectedBook(book)
+    },
+    [],
+  )
+
   const handleBackToLibrary = useCallback(() => {
     setSelectedBook(null)
+    setPendingTarget(null)
     void refreshLibrary()
   }, [refreshLibrary])
 
@@ -239,31 +326,55 @@ export default function App() {
           </div>
         }
       >
-        <ReaderShell book={selectedBook} onBack={handleBackToLibrary} />
+        <ReaderShell
+          book={selectedBook}
+          initialTarget={pendingTarget}
+          onBookUpdated={(updated) => {
+            setSelectedBook(updated)
+            setBooks((prev) =>
+              prev.map((item) => (item.id === updated.id ? updated : item)),
+            )
+          }}
+          onBack={handleBackToLibrary}
+        />
       </Suspense>
     )
   }
 
   return (
-    <LibraryView
-      books={books}
-      mountedFolders={mountedFolders}
-      folderSupported={folderSupported}
-      folderBusyId={folderBusyId}
-      folderError={folderError}
-      progressMap={progressMap}
-      storageStatus={storageStatus}
-      importing={importing}
-      importProgress={importProgress}
-      lastImportResult={lastImportResult}
-      onDismissImportResult={() => setLastImportResult(null)}
-      onDismissFolderError={() => setFolderError(null)}
-      onImportFiles={handleImportFiles}
-      onMountFolder={handleMountFolder}
-      onRescanFolder={handleRescanFolder}
-      onUnmountFolder={handleUnmountFolder}
-      onOpenBook={setSelectedBook}
-      onDeleteBook={handleDeleteBook}
-    />
+    <>
+      <LibraryView
+        books={books}
+        shelves={shelves}
+        mountedFolders={mountedFolders}
+        folderSupported={folderSupported}
+        folderBusyId={folderBusyId}
+        folderError={folderError}
+        progressMap={progressMap}
+        storageStatus={storageStatus}
+        importing={importing}
+        importProgress={importProgress}
+        lastImportResult={lastImportResult}
+        onDismissImportResult={() => setLastImportResult(null)}
+        onDismissFolderError={() => setFolderError(null)}
+        onImportFiles={handleImportFiles}
+        onMountFolder={handleMountFolder}
+        onRescanFolder={handleRescanFolder}
+        onUnmountFolder={handleUnmountFolder}
+        onCreateShelf={handleCreateShelf}
+        onDeleteShelf={handleDeleteShelf}
+        onUpdateBookMetadata={handleUpdateBookMetadata}
+        onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
+        onOpenBook={handleOpenBook}
+        onDeleteBook={handleDeleteBook}
+      />
+      {globalSearchOpen && (
+        <GlobalSearchModal
+          books={books}
+          onSelectResult={handleSelectSearchResult}
+          onClose={() => setGlobalSearchOpen(false)}
+        />
+      )}
+    </>
   )
 }

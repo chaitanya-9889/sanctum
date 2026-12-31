@@ -17,9 +17,68 @@ export interface BookRecord {
   status: BookStatus
   addedAt: number
   lastOpenedAt: number | null
+  finishedAt?: number
   storageType?: BookStorageType
   folderId?: string
   relativePath?: string
+  shelves?: string[]
+  tags?: string[]
+  seriesName?: string
+  seriesIndex?: number
+  description?: string
+  estimatedMinutes?: number
+}
+
+export interface BookMetadataPatch {
+  title?: string
+  author?: string
+  status?: BookStatus
+  seriesName?: string
+  seriesIndex?: number
+  shelves?: string[]
+  tags?: string[]
+  description?: string
+  estimatedMinutes?: number
+  coverDataUrl?: string | null
+  finishedAt?: number | undefined
+}
+
+export interface ShelfRecord {
+  id: string
+  name: string
+  createdAt: number
+}
+
+export type ReaderTheme = 'dark' | 'sepia' | 'light' | 'midnight'
+export type ReaderFontFamily = 'serif' | 'literary' | 'sans' | 'mono'
+export type ReaderTextAlign = 'left' | 'justify'
+export type ReaderFlow = 'paginated' | 'scrolled'
+export type PdfTheme = 'original' | 'sepia' | 'dark'
+
+export interface ReaderPreferences {
+  theme: ReaderTheme
+  fontFamily: ReaderFontFamily
+  fontSize: number
+  lineHeight: number
+  maxWidth: number
+  textAlign: ReaderTextAlign
+  hyphenate: boolean
+  flow: ReaderFlow
+  visualSafeDark: boolean
+  pdfTheme: PdfTheme
+}
+
+export const DEFAULT_READER_PREFERENCES: ReaderPreferences = {
+  theme: 'dark',
+  fontFamily: 'literary',
+  fontSize: 105,
+  lineHeight: 1.65,
+  maxWidth: 740,
+  textAlign: 'left',
+  hyphenate: true,
+  flow: 'paginated',
+  visualSafeDark: true,
+  pdfTheme: 'original',
 }
 
 export interface MountedFolderRecord {
@@ -42,15 +101,44 @@ export interface ReadingProgress {
   updatedAt: number
 }
 
+export type AnnotationType = 'highlight' | 'bookmark' | 'note'
+export type HighlightColor = 'amber' | 'emerald' | 'sky' | 'rose'
+
 export interface AnnotationRecord {
   id: string
   bookId: string
-  locator: string
+  type: AnnotationType
+  color?: HighlightColor
+  cfi?: string
+  page?: number
+  chapterTitle?: string
   quote: string
-  note: string
-  color: string
+  note?: string
+  locator?: string
   createdAt: number
   updatedAt: number
+}
+
+export interface SearchChunk {
+  index: number
+  label: string
+  href?: string
+  page?: number
+  text: string
+}
+
+export interface SearchIndexEntry {
+  bookId: string
+  updatedAt: number
+  chunkCount: number
+  chunks: SearchChunk[]
+}
+
+export interface PendingJumpTarget {
+  cfi?: string
+  href?: string
+  page?: number
+  query?: string
 }
 
 export interface SettingRecord {

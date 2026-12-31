@@ -1,9 +1,14 @@
 import {
   AlertTriangle,
   ArrowLeft,
+  Bookmark,
+  CheckCircle2,
   FolderKey,
   FolderX,
+  Highlighter,
   Loader2,
+  Search,
+  SlidersHorizontal,
 } from 'lucide-react'
 import {
   Component,
@@ -11,18 +16,41 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useRef,
   useState,
   type ErrorInfo,
   type ReactNode,
 } from 'react'
-import { getProgress, updateBookLastOpened } from '../storage/db'
+import { sanitizeText } from '../security/sanitizer'
+import {
+  deleteAnnotationRecord,
+  getProgress,
+  getReaderPreferences,
+  listAnnotationsByBook,
+  saveAnnotation,
+  saveReaderPreferences,
+  updateBookLastOpened,
+  updateBookMetadata,
+} from '../storage/db'
 import {
   FolderFileMissingError,
   FolderPermissionError,
   readMountedBookFile,
 } from '../storage/folderMount'
 import { binaryStorage } from '../storage/opfs'
-import type { BookRecord, ReadingProgress } from '../types/book'
+import {
+  DEFAULT_READER_PREFERENCES,
+  type AnnotationRecord,
+  type BookRecord,
+  type HighlightColor,
+  type PendingJumpTarget,
+  type ReaderPreferences,
+  type ReadingProgress,
+} from '../types/book'
+import { AnnotationsDrawer } from './AnnotationsDrawer'
+import type { EpubReaderHandle } from './EpubReader'
+import type { PdfReaderHandle } from './PdfReader'
+import { ReaderSettingsDrawer } from './ReaderSettingsDrawer'
 
 const EpubReader = lazy(() =>
   import('./EpubReader').then((module) => ({ default: module.EpubReader })),
@@ -95,14 +123,31 @@ function ReaderChunkFallback({ label }: { label: string }) {
 
 interface ReaderShellProps {
   book: BookRecord
+  initialTarget?: PendingJumpTarget | null
+  onBookUpdated: (book: BookRecord) => void
   onBack: () => void
 }
 
-export function ReaderShell({ book, onBack }: ReaderShellProps) {
+export function ReaderShell({
+  book,
+  initialTarget,
+  onBookUpdated,
+  onBack,
+}: ReaderShellProps) {
   const [blob, setBlob] = useState<Blob | null>(null)
   const [initialProgress, setInitialProgress] = useState<
     ReadingProgress | undefined
   >(undefined)
+  const [preferences, setPreferences] = useState<ReaderPreferences>(
+    DEFAULT_READER_PREFERENCES,
+  )
+  const [annotations, setAnnotations] = useState<AnnotationRecord[]>([])
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [annotationsOpen, setAnnotationsOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(Boolean(initialTarget?.query))
+  const [focusedAnnotationId, setFocusedAnnotationId] = useState<string | null>(
+    null,
+  )
   const [progressFraction, setProgressFraction] = useState(0)
   const [progressLabel, setProgressLabel] = useState('')
   const [loading, setLoading] = useState(true)
@@ -112,12 +157,47 @@ export function ReaderShell({ book, onBack }: ReaderShellProps) {
   >(null)
   const [fileMissing, setFileMissing] = useState(false)
   const [grantingAccess, setGrantingAccess] = useState(false)
+  const [updatingStatus, setUpdatingStatus] = useState(false)
+  const [toast, setToast] = useState<string | null>(null)
+
+  const bookRef = useRef(book)
+  const epubRef = useRef<EpubReaderHandle | null>(null)
+  const pdfRef = useRef<PdfReaderHandle | null>(null)
+  const toastTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    bookRef.current = book
+  }, [book])
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current)
+      }
+    }
+  }, [])
+
+  const showToast = useCallback((message: string) => {
+    setToast(message)
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current)
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      toastTimerRef.current = null
+      setToast(null)
+    }, 2000)
+  }, [])
 
   const applyLoadedBook = useCallback(
-    (storedBlob: Blob, progress: ReadingProgress | undefined) => {
+    (
+      storedBlob: Blob,
+      progress: ReadingProgress | undefined,
+      loadedAnnotations: AnnotationRecord[],
+    ) => {
       void updateBookLastOpened(book.id).catch(() => undefined)
       setBlob(storedBlob)
       setInitialProgress(progress)
+      setAnnotations(loadedAnnotations)
       setProgressFraction(progress?.fraction ?? 0)
       setProgressLabel(
         progress?.page && progress?.totalPages
@@ -141,12 +221,20 @@ export function ReaderShell({ book, onBack }: ReaderShellProps) {
       setPermissionFolderName(null)
       setFileMissing(false)
       try {
-        const isLinked = book.storageType === 'folder'
-        const [storedBlob, progress] = await Promise.all([
-          isLinked ? readMountedBookFile(book) : binaryStorage.read(book.id),
-          getProgress(book.id),
-        ])
+        const currentBook = bookRef.current
+        const isLinked = currentBook.storageType === 'folder'
+        const [storedBlob, progress, savedPrefs, loadedAnnotations] =
+          await Promise.all([
+            isLinked
+              ? readMountedBookFile(currentBook)
+              : binaryStorage.read(currentBook.id),
+            getProgress(currentBook.id),
+            getReaderPreferences(),
+            listAnnotationsByBook(currentBook.id),
+          ])
         if (cancelled) return
+
+        setPreferences(savedPrefs)
 
         if (!storedBlob) {
           setError(
@@ -156,7 +244,7 @@ export function ReaderShell({ book, onBack }: ReaderShellProps) {
           return
         }
 
-        applyLoadedBook(storedBlob, progress)
+        applyLoadedBook(storedBlob, progress, loadedAnnotations)
       } catch (err: unknown) {
         if (cancelled) return
         if (err instanceof FolderPermissionError) {
@@ -184,17 +272,25 @@ export function ReaderShell({ book, onBack }: ReaderShellProps) {
     return () => {
       cancelled = true
     }
-  }, [applyLoadedBook, book])
+  }, [
+    applyLoadedBook,
+    book.id,
+    book.fileName,
+    book.storageType,
+    book.folderId,
+    book.relativePath,
+  ])
 
   const handleGrantFolderAccess = useCallback(async () => {
     setGrantingAccess(true)
     setError(null)
     try {
-      const [file, progress] = await Promise.all([
+      const [file, progress, loadedAnnotations] = await Promise.all([
         readMountedBookFile(book, { requestPermission: true }),
         getProgress(book.id),
+        listAnnotationsByBook(book.id),
       ])
-      applyLoadedBook(file, progress)
+      applyLoadedBook(file, progress, loadedAnnotations)
     } catch (err: unknown) {
       if (err instanceof FolderPermissionError) {
         setPermissionFolderName(err.folderName)
@@ -217,6 +313,168 @@ export function ReaderShell({ book, onBack }: ReaderShellProps) {
     }
   }, [applyLoadedBook, book])
 
+  const handlePreferencesChange = useCallback((next: ReaderPreferences) => {
+    setPreferences(next)
+    void saveReaderPreferences(next).catch((err: unknown) => {
+      console.warn('Failed to persist reader preferences:', err)
+    })
+  }, [])
+
+  const handleToggleFinished = useCallback(async () => {
+    if (updatingStatus) return
+    setUpdatingStatus(true)
+    try {
+      const nextStatus = book.status === 'finished' ? 'reading' : 'finished'
+      const updated = await updateBookMetadata(book.id, { status: nextStatus })
+      if (updated) {
+        onBookUpdated(updated)
+      }
+    } finally {
+      setUpdatingStatus(false)
+    }
+  }, [book.id, book.status, onBookUpdated, updatingStatus])
+
+  const handleCreateHighlight = useCallback(
+    async (payload: {
+      cfi: string
+      quote: string
+      color: HighlightColor
+      chapterTitle?: string
+      openNoteEditor: boolean
+    }): Promise<AnnotationRecord | undefined> => {
+      const now = Date.now()
+      const record: AnnotationRecord = {
+        id: crypto.randomUUID(),
+        bookId: book.id,
+        type: 'highlight',
+        color: payload.color,
+        cfi: payload.cfi,
+        chapterTitle: payload.chapterTitle,
+        quote: sanitizeText(payload.quote),
+        createdAt: now,
+        updatedAt: now,
+      }
+      await saveAnnotation(record)
+      setAnnotations((prev) => [record, ...prev])
+      if (payload.openNoteEditor) {
+        setFocusedAnnotationId(record.id)
+        setSettingsOpen(false)
+        setSearchOpen(false)
+        setAnnotationsOpen(true)
+      } else {
+        showToast('Highlight saved')
+      }
+      return record
+    },
+    [book.id, showToast],
+  )
+
+  const handleBookmarkCurrentSpot = useCallback(async () => {
+    const now = Date.now()
+    if (book.format === 'pdf') {
+      const page = pdfRef.current?.getCurrentPage() ?? 1
+      const record: AnnotationRecord = {
+        id: crypto.randomUUID(),
+        bookId: book.id,
+        type: 'bookmark',
+        page,
+        quote: `Page ${page}`,
+        createdAt: now,
+        updatedAt: now,
+      }
+      await saveAnnotation(record)
+      setAnnotations((prev) => [record, ...prev])
+      showToast(`Bookmarked page ${page}`)
+      return
+    }
+
+    const loc = epubRef.current?.getCurrentLocation()
+    if (!loc?.cfi) return
+    const label = loc.chapterTitle || `${Math.round(progressFraction * 100)}%`
+    const record: AnnotationRecord = {
+      id: crypto.randomUUID(),
+      bookId: book.id,
+      type: 'bookmark',
+      cfi: loc.cfi,
+      chapterTitle: loc.chapterTitle,
+      quote: label,
+      createdAt: now,
+      updatedAt: now,
+    }
+    await saveAnnotation(record)
+    setAnnotations((prev) => [record, ...prev])
+    showToast('Bookmark saved')
+  }, [book.format, book.id, progressFraction, showToast])
+
+  const handleAddPdfPageNote = useCallback(
+    async (page: number) => {
+      const now = Date.now()
+      const record: AnnotationRecord = {
+        id: crypto.randomUUID(),
+        bookId: book.id,
+        type: 'note',
+        color: 'amber',
+        page,
+        quote: `Note on page ${page}`,
+        note: '',
+        createdAt: now,
+        updatedAt: now,
+      }
+      await saveAnnotation(record)
+      setAnnotations((prev) => [record, ...prev])
+      setFocusedAnnotationId(record.id)
+      setSettingsOpen(false)
+      setSearchOpen(false)
+      setAnnotationsOpen(true)
+    },
+    [book.id],
+  )
+
+  const handleUpdateAnnotationNote = useCallback(
+    async (id: string, note: string) => {
+      const target = annotations.find((item) => item.id === id)
+      if (!target) return
+      const updated: AnnotationRecord = {
+        ...target,
+        note: note || undefined,
+        updatedAt: Date.now(),
+      }
+      await saveAnnotation(updated)
+      setAnnotations((prev) =>
+        prev.map((item) => (item.id === id ? updated : item)),
+      )
+    },
+    [annotations],
+  )
+
+  const handleDeleteAnnotation = useCallback(async (ann: AnnotationRecord) => {
+    await deleteAnnotationRecord(ann.id)
+    setAnnotations((prev) => prev.filter((item) => item.id !== ann.id))
+    if (ann.cfi && ann.type === 'highlight') {
+      epubRef.current?.syncAnnotationRemoved(ann.cfi)
+    }
+    setFocusedAnnotationId((prev) => (prev === ann.id ? null : prev))
+  }, [])
+
+  const handleJumpToAnnotation = useCallback(
+    (ann: AnnotationRecord) => {
+      setAnnotationsOpen(false)
+      if (book.format === 'pdf' && ann.page !== undefined) {
+        pdfRef.current?.goToPage(ann.page)
+      } else if (ann.cfi) {
+        void epubRef.current?.goToTarget({ cfi: ann.cfi })
+      }
+    },
+    [book.format],
+  )
+
+  const handleOpenAnnotation = useCallback((annotationId: string) => {
+    setFocusedAnnotationId(annotationId)
+    setSettingsOpen(false)
+    setSearchOpen(false)
+    setAnnotationsOpen(true)
+  }, [])
+
   const handleProgressChange = useCallback(
     (fraction: number, label: string) => {
       setProgressFraction(fraction)
@@ -225,16 +483,24 @@ export function ReaderShell({ book, onBack }: ReaderShellProps) {
     [],
   )
 
+  const togglePanel = (panel: 'search' | 'annotations' | 'settings') => {
+    setSearchOpen((prev) => (panel === 'search' ? !prev : false))
+    setAnnotationsOpen((prev) => (panel === 'annotations' ? !prev : false))
+    setSettingsOpen((prev) => (panel === 'settings' ? !prev : false))
+    if (panel !== 'annotations') setFocusedAnnotationId(null)
+  }
+
   const percent = Math.round(Math.min(1, Math.max(0, progressFraction)) * 100)
+  const isFinished = book.status === 'finished'
 
   return (
     <div className="flex h-full w-full flex-col bg-[#0b1120] text-slate-100">
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-slate-800 bg-slate-950 px-4 py-2.5">
-        <div className="flex min-w-0 items-center gap-3">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-slate-950 px-3 py-2.5 sm:px-4">
+        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Library</span>
@@ -247,21 +513,98 @@ export function ReaderShell({ book, onBack }: ReaderShellProps) {
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-3">
-          <span className="rounded-md border border-slate-700/80 bg-slate-900 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wide text-slate-300">
-            {book.format}
-          </span>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => togglePanel('search')}
+            aria-label="Search in book"
+            aria-expanded={searchOpen}
+            title="Search in book"
+            className={`inline-flex items-center rounded-lg border p-1.5 text-xs font-medium transition-colors ${
+              searchOpen
+                ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
+                : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800'
+            }`}
+          >
+            <Search className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            disabled={loading || Boolean(error)}
+            onClick={() => void handleBookmarkCurrentSpot()}
+            aria-label="Bookmark current location"
+            title="Bookmark current location"
+            className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:opacity-40"
+          >
+            <Bookmark className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => togglePanel('annotations')}
+            aria-label="Highlights and notes"
+            aria-expanded={annotationsOpen}
+            title="Highlights, notes & bookmarks"
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
+              annotationsOpen
+                ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
+                : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800'
+            }`}
+          >
+            <Highlighter className="h-3.5 w-3.5" />
+            {annotations.length > 0 && (
+              <span className="tabular-nums text-[10px]">
+                {annotations.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            disabled={updatingStatus}
+            onClick={() => void handleToggleFinished()}
+            title={
+              isFinished ? 'Mark as currently reading' : 'Mark book as finished'
+            }
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
+              isFinished
+                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600 hover:bg-slate-800'
+            }`}
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            <span className="hidden lg:inline">
+              {isFinished ? 'Finished' : 'Mark Finished'}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => togglePanel('settings')}
+            aria-label="Reader display settings"
+            aria-expanded={settingsOpen}
+            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
+              settingsOpen
+                ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
+                : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800'
+            }`}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Aa</span>
+          </button>
+
           <div
-            className="flex items-center gap-2 text-xs tabular-nums text-slate-300"
+            className="hidden items-center gap-2 text-xs tabular-nums text-slate-300 md:flex"
             title={progressLabel || `${percent}% complete`}
           >
-            <div className="hidden h-1.5 w-20 overflow-hidden rounded-full bg-slate-800 sm:block">
+            <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-slate-800 xl:block">
               <div
                 className="h-full rounded-full bg-sky-400 transition-[width] duration-200"
                 style={{ width: `${percent}%` }}
               />
             </div>
-            <span className="min-w-[2.5rem] text-right">{percent}%</span>
+            <span className="min-w-[2.25rem] text-right">{percent}%</span>
           </div>
         </div>
       </header>
@@ -347,22 +690,75 @@ export function ReaderShell({ book, onBack }: ReaderShellProps) {
             <Suspense fallback={<ReaderChunkFallback label="Loading viewer…" />}>
               {book.format === 'pdf' ? (
                 <PdfReader
+                  ref={pdfRef}
                   book={book}
                   blob={blob}
+                  pdfTheme={preferences.pdfTheme}
+                  searchOpen={searchOpen}
+                  onPdfThemeChange={(nextPdfTheme) =>
+                    handlePreferencesChange({
+                      ...preferences,
+                      pdfTheme: nextPdfTheme,
+                    })
+                  }
+                  onAddPageNote={(page) => void handleAddPdfPageNote(page)}
+                  onCloseSearch={() => setSearchOpen(false)}
                   initialProgress={initialProgress}
+                  initialTarget={initialTarget}
                   onProgressChange={handleProgressChange}
                 />
               ) : (
                 <EpubReader
+                  ref={epubRef}
                   book={book}
                   blob={blob}
+                  preferences={preferences}
+                  annotations={annotations}
+                  searchOpen={searchOpen}
                   initialProgress={initialProgress}
+                  initialTarget={initialTarget}
                   onProgressChange={handleProgressChange}
+                  onCreateHighlight={handleCreateHighlight}
+                  onOpenAnnotation={handleOpenAnnotation}
+                  onCloseSearch={() => setSearchOpen(false)}
                 />
               )}
             </Suspense>
           )}
         </ReaderErrorBoundary>
+
+        {annotationsOpen && !loading && !error && !permissionFolderName && (
+          <AnnotationsDrawer
+            book={book}
+            annotations={annotations}
+            focusedAnnotationId={focusedAnnotationId}
+            onJump={handleJumpToAnnotation}
+            onUpdateNote={handleUpdateAnnotationNote}
+            onDelete={handleDeleteAnnotation}
+            onClose={() => {
+              setAnnotationsOpen(false)
+              setFocusedAnnotationId(null)
+            }}
+          />
+        )}
+
+        {settingsOpen && !loading && !error && !permissionFolderName && (
+          <ReaderSettingsDrawer
+            format={book.format}
+            preferences={preferences}
+            onChange={handlePreferencesChange}
+            onClose={() => setSettingsOpen(false)}
+          />
+        )}
+
+        {toast && (
+          <div
+            role="status"
+            className="pointer-events-none fixed bottom-16 left-1/2 z-50 -translate-x-1/2 rounded-full border border-sky-500/40 bg-slate-900/95 px-4 py-1.5 text-xs font-medium text-sky-100 shadow-xl backdrop-blur"
+          >
+            {toast}
+          </div>
+        )}
       </main>
     </div>
   )

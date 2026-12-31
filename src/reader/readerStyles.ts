@@ -1,0 +1,171 @@
+import type {
+  ReaderFontFamily,
+  ReaderPreferences,
+  ReaderTheme,
+} from '../types/book'
+
+export interface ThemePalette {
+  name: string
+  colorScheme: 'dark' | 'light'
+  outerBg: string
+  pageBg: string
+  text: string
+  muted: string
+  border: string
+  link: string
+  codeBg: string
+  codeText: string
+}
+
+export const READER_THEME_PALETTES: Record<ReaderTheme, ThemePalette> = {
+  dark: {
+    name: 'Dark',
+    colorScheme: 'dark',
+    outerBg: '#0f172a',
+    pageBg: '#131c2e',
+    text: '#e2e8f0',
+    muted: '#94a3b8',
+    border: '#263244',
+    link: '#7dd3fc',
+    codeBg: '#0b1120',
+    codeText: '#e2e8f0',
+  },
+  midnight: {
+    name: 'Midnight',
+    colorScheme: 'dark',
+    outerBg: '#020617',
+    pageBg: '#05080f',
+    text: '#cbd5e1',
+    muted: '#64748b',
+    border: '#1e293b',
+    link: '#38bdf8',
+    codeBg: '#0f172a',
+    codeText: '#e2e8f0',
+  },
+  sepia: {
+    name: 'Sepia',
+    colorScheme: 'light',
+    outerBg: '#e8dfd0',
+    pageBg: '#f6f0e3',
+    text: '#2d241b',
+    muted: '#6c5c4a',
+    border: '#d6c8b0',
+    link: '#1d4ed8',
+    codeBg: '#ece3d2',
+    codeText: '#2c2218',
+  },
+  light: {
+    name: 'Light',
+    colorScheme: 'light',
+    outerBg: '#eef2f6',
+    pageBg: '#ffffff',
+    text: '#0f172a',
+    muted: '#475569',
+    border: '#cbd5e1',
+    link: '#0369a1',
+    codeBg: '#f1f5f9',
+    codeText: '#0f172a',
+  },
+}
+
+// Local/system font stacks only — zero CDN or external font downloads.
+export const READER_FONT_STACKS: Record<ReaderFontFamily, string> = {
+  serif: 'Georgia, Cambria, "Times New Roman", Times, serif',
+  literary: '"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif',
+  sans: 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+  mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
+}
+
+export function isDarkReaderTheme(theme: ReaderTheme): boolean {
+  return theme === 'dark' || theme === 'midnight'
+}
+
+/**
+ * Builds CSS injected into foliate-js chapter documents.
+ * In Visual-Safe Dark Mode, photos (<img>/<picture>) are never inverted; only
+ * .sanctum-transparent-visual elements receive a soft light matte for legibility.
+ */
+export function buildReaderCss(preferences: ReaderPreferences): string {
+  const palette = READER_THEME_PALETTES[preferences.theme]
+  const fontFamily = READER_FONT_STACKS[preferences.fontFamily]
+  const fontSize = Math.min(180, Math.max(80, Math.round(preferences.fontSize)))
+  const lineHeight = Math.min(
+    2.2,
+    Math.max(1.2, Number(preferences.lineHeight.toFixed(2))),
+  )
+  const align = preferences.textAlign === 'justify' ? 'justify' : 'start'
+  const hyphens = preferences.hyphenate ? 'auto' : 'none'
+  const darkVisualRules =
+    isDarkReaderTheme(preferences.theme) && preferences.visualSafeDark
+      ? `
+  img, picture, video {
+    filter: none !important;
+  }
+  .sanctum-transparent-visual {
+    background-color: rgba(241, 245, 249, 0.92) !important;
+    padding: 6px !important;
+    border-radius: 6px !important;
+    box-sizing: border-box !important;
+  }`
+      : ''
+
+  return `
+  @namespace epub "http://www.idpf.org/2007/ops";
+  html, body {
+    color-scheme: ${palette.colorScheme};
+    background-color: ${palette.pageBg} !important;
+    color: ${palette.text} !important;
+  }
+  body {
+    font-family: ${fontFamily} !important;
+    font-size: ${fontSize}% !important;
+    line-height: ${lineHeight} !important;
+  }
+  p, li, blockquote, dd {
+    font-family: inherit;
+    line-height: ${lineHeight} !important;
+    text-align: ${align};
+    -webkit-hyphens: ${hyphens};
+    hyphens: ${hyphens};
+  }
+  p {
+    margin-block: 0.7em;
+  }
+  [align="left"] { text-align: left; }
+  [align="right"] { text-align: right; }
+  [align="center"] { text-align: center; }
+  [align="justify"] { text-align: justify; }
+  h1, h2, h3, h4, h5, h6 {
+    color: ${palette.text} !important;
+    line-height: 1.3;
+  }
+  a:link, a:visited {
+    color: ${palette.link} !important;
+  }
+  pre, code {
+    font-family: ${READER_FONT_STACKS.mono} !important;
+    background-color: ${palette.codeBg} !important;
+    color: ${palette.codeText} !important;
+  }
+  pre {
+    white-space: pre-wrap !important;
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    border: 1px solid ${palette.border};
+    overflow-x: auto;
+  }
+  img, svg {
+    max-width: 100%;
+    height: auto;
+  }
+  table, th, td {
+    border-color: ${palette.border};
+  }
+  aside[epub|type~="endnote"],
+  aside[epub|type~="footnote"],
+  aside[epub|type~="note"],
+  aside[epub|type~="rearnote"] {
+    display: none;
+  }${darkVisualRules}
+`.trim()
+}

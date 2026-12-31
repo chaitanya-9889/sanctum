@@ -1,0 +1,404 @@
+import {
+  AlignJustify,
+  AlignLeft,
+  BookOpen,
+  Minus,
+  Plus,
+  ScrollText,
+  X,
+} from 'lucide-react'
+import type {
+  BookFormat,
+  PdfTheme,
+  ReaderFontFamily,
+  ReaderPreferences,
+  ReaderTheme,
+} from '../types/book'
+import {
+  isDarkReaderTheme,
+  READER_THEME_PALETTES,
+} from './readerStyles'
+
+interface ReaderSettingsDrawerProps {
+  format: BookFormat
+  preferences: ReaderPreferences
+  onChange: (next: ReaderPreferences) => void
+  onClose: () => void
+}
+
+const THEME_OPTIONS: ReaderTheme[] = ['dark', 'midnight', 'sepia', 'light']
+const FONT_OPTIONS: Array<{ id: ReaderFontFamily; label: string }> = [
+  { id: 'literary', label: 'Literary' },
+  { id: 'serif', label: 'Serif' },
+  { id: 'sans', label: 'Sans' },
+  { id: 'mono', label: 'Mono' },
+]
+const PDF_THEME_OPTIONS: Array<{ id: PdfTheme; label: string }> = [
+  { id: 'original', label: 'Original' },
+  { id: 'sepia', label: 'Warm Sepia' },
+  { id: 'dark', label: 'Dark Comfort' },
+]
+
+export function ReaderSettingsDrawer({
+  format,
+  preferences,
+  onChange,
+  onClose,
+}: ReaderSettingsDrawerProps) {
+  const isPdf = format === 'pdf'
+  const update = <K extends keyof ReaderPreferences>(
+    key: K,
+    value: ReaderPreferences[K],
+  ) => {
+    onChange({ ...preferences, [key]: value })
+  }
+
+  return (
+    <div className="absolute inset-0 z-30 flex justify-end">
+      <button
+        type="button"
+        aria-label="Close reader settings"
+        onClick={onClose}
+        className="flex-1 cursor-default bg-black/45"
+      />
+      <aside
+        role="dialog"
+        aria-label="Reader settings"
+        className="flex h-full w-80 max-w-[90vw] flex-col border-l border-slate-800 bg-slate-950/95 shadow-2xl backdrop-blur"
+      >
+        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
+          <h2 className="text-sm font-semibold text-slate-100">
+            Display &amp; Typography
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close settings panel"
+            className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex-1 space-y-5 overflow-y-auto p-4 text-xs">
+          {isPdf ? (
+            <section className="space-y-2.5">
+              <h3 className="font-semibold uppercase tracking-wider text-slate-400">
+                PDF Display Mode
+              </h3>
+              <div className="grid grid-cols-1 gap-2">
+                {PDF_THEME_OPTIONS.map((opt) => {
+                  const active = preferences.pdfTheme === opt.id
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => update('pdfTheme', opt.id)}
+                      className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+                        active
+                          ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
+                          : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700 hover:bg-slate-800'
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      <span
+                        className={`h-3 w-3 rounded-full border ${
+                          opt.id === 'original'
+                            ? 'border-slate-400 bg-white'
+                            : opt.id === 'sepia'
+                              ? 'border-amber-700/60 bg-[#f4ebd6]'
+                              : 'border-slate-600 bg-slate-900'
+                        }`}
+                      />
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="text-[11px] leading-relaxed text-slate-500">
+                Use the quick &ldquo;Original colors&rdquo; button in the PDF
+                toolbar anytime you want unaltered diagram or photo colors.
+              </p>
+            </section>
+          ) : (
+            <>
+              <section className="space-y-2.5">
+                <h3 className="font-semibold uppercase tracking-wider text-slate-400">
+                  Theme
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  {THEME_OPTIONS.map((themeId) => {
+                    const palette = READER_THEME_PALETTES[themeId]
+                    const active = preferences.theme === themeId
+                    return (
+                      <button
+                        key={themeId}
+                        type="button"
+                        onClick={() => update('theme', themeId)}
+                        className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                          active
+                            ? 'border-sky-500 bg-sky-500/15 text-sky-100'
+                            : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                        }`}
+                      >
+                        <span
+                          className="h-4 w-4 shrink-0 rounded-full border border-slate-500/50"
+                          style={{ backgroundColor: palette.pageBg }}
+                        />
+                        {palette.name}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                {isDarkReaderTheme(preferences.theme) && (
+                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2.5">
+                    <div>
+                      <span className="block font-medium text-slate-200">
+                        Visual-Safe Dark Mode
+                      </span>
+                      <span className="block text-[11px] text-slate-500">
+                        Keeps photos natural; adds soft light mattes to
+                        transparent diagrams &amp; SVGs.
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={preferences.visualSafeDark}
+                      onChange={(e) =>
+                        update('visualSafeDark', e.target.checked)
+                      }
+                      className="h-4 w-4 accent-sky-500"
+                    />
+                  </label>
+                )}
+              </section>
+
+              <section className="space-y-2.5">
+                <h3 className="font-semibold uppercase tracking-wider text-slate-400">
+                  Layout Flow
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => update('flow', 'paginated')}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-medium transition-colors ${
+                      preferences.flow === 'paginated'
+                        ? 'border-sky-500 bg-sky-500/15 text-sky-200'
+                        : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                    }`}
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    Paginated
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => update('flow', 'scrolled')}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-medium transition-colors ${
+                      preferences.flow === 'scrolled'
+                        ? 'border-sky-500 bg-sky-500/15 text-sky-200'
+                        : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                    }`}
+                  >
+                    <ScrollText className="h-3.5 w-3.5" />
+                    Scrolled
+                  </button>
+                </div>
+              </section>
+
+              <section className="space-y-2.5">
+                <h3 className="font-semibold uppercase tracking-wider text-slate-400">
+                  Font Family
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  {FONT_OPTIONS.map((font) => (
+                    <button
+                      key={font.id}
+                      type="button"
+                      onClick={() => update('fontFamily', font.id)}
+                      className={`rounded-lg border px-3 py-2 font-medium transition-colors ${
+                        preferences.fontFamily === font.id
+                          ? 'border-sky-500 bg-sky-500/15 text-sky-200'
+                          : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                      }`}
+                    >
+                      {font.label}
+                    </button>
+                  ))}
+                </div>
+              </section>
+
+              <section className="space-y-3">
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="font-semibold uppercase tracking-wider text-slate-400">
+                      Font Size
+                    </span>
+                    <span className="tabular-nums text-slate-200">
+                      {preferences.fontSize}%
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Decrease font size"
+                      onClick={() =>
+                        update('fontSize', Math.max(80, preferences.fontSize - 5))
+                      }
+                      className="rounded border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800"
+                    >
+                      <Minus className="h-3 w-3" />
+                    </button>
+                    <input
+                      type="range"
+                      min={80}
+                      max={180}
+                      step={5}
+                      value={preferences.fontSize}
+                      onChange={(e) =>
+                        update('fontSize', Number(e.target.value))
+                      }
+                      className="flex-1 accent-sky-500"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Increase font size"
+                      onClick={() =>
+                        update(
+                          'fontSize',
+                          Math.min(180, preferences.fontSize + 5),
+                        )
+                      }
+                      className="rounded border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800"
+                    >
+                      <Plus className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="font-semibold uppercase tracking-wider text-slate-400">
+                      Line Height
+                    </span>
+                    <span className="tabular-nums text-slate-200">
+                      {preferences.lineHeight.toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      aria-label="Decrease line height"
+                      onClick={() =>
+                        update(
+                          'lineHeight',
+                          Math.max(
+                            1.2,
+                            Number((preferences.lineHeight - 0.1).toFixed(2)),
+                          ),
+                        )
+                      }
+                      className="rounded border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800"
+                    >
+                      <Minus className="h-3 w-3" />
+                    </button>
+                    <input
+                      type="range"
+                      min={1.2}
+                      max={2.2}
+                      step={0.05}
+                      value={preferences.lineHeight}
+                      onChange={(e) =>
+                        update('lineHeight', Number(e.target.value))
+                      }
+                      className="flex-1 accent-sky-500"
+                    />
+                    <button
+                      type="button"
+                      aria-label="Increase line height"
+                      onClick={() =>
+                        update(
+                          'lineHeight',
+                          Math.min(
+                            2.2,
+                            Number((preferences.lineHeight + 0.1).toFixed(2)),
+                          ),
+                        )
+                      }
+                      className="rounded border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800"
+                    >
+                      <Plus className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="font-semibold uppercase tracking-wider text-slate-400">
+                      Column Width
+                    </span>
+                    <span className="tabular-nums text-slate-200">
+                      {preferences.maxWidth}px
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={560}
+                    max={1040}
+                    step={20}
+                    value={preferences.maxWidth}
+                    onChange={(e) => update('maxWidth', Number(e.target.value))}
+                    className="w-full accent-sky-500"
+                  />
+                </div>
+              </section>
+
+              <section className="space-y-2.5">
+                <h3 className="font-semibold uppercase tracking-wider text-slate-400">
+                  Alignment &amp; Hyphenation
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => update('textAlign', 'left')}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-medium transition-colors ${
+                      preferences.textAlign === 'left'
+                        ? 'border-sky-500 bg-sky-500/15 text-sky-200'
+                        : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                    }`}
+                  >
+                    <AlignLeft className="h-3.5 w-3.5" />
+                    Left
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => update('textAlign', 'justify')}
+                    className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-medium transition-colors ${
+                      preferences.textAlign === 'justify'
+                        ? 'border-sky-500 bg-sky-500/15 text-sky-200'
+                        : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                    }`}
+                  >
+                    <AlignJustify className="h-3.5 w-3.5" />
+                    Justify
+                  </button>
+                </div>
+
+                <label className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2">
+                  <span className="font-medium text-slate-200">
+                    Auto Hyphenation
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={preferences.hyphenate}
+                    onChange={(e) => update('hyphenate', e.target.checked)}
+                    className="h-4 w-4 accent-sky-500"
+                  />
+                </label>
+              </section>
+            </>
+          )}
+        </div>
+      </aside>
+    </div>
+  )
+}
