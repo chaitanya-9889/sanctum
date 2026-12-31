@@ -29,11 +29,11 @@ async function extractPdfChunks(
     data: new Uint8Array(buffer),
     useSystemFonts: true,
   })
-  const pdf = await loadingTask.promise
   const chunks: SearchChunk[] = []
   let totalChars = 0
 
   try {
+    const pdf = await loadingTask.promise
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum += 1) {
       if (totalChars >= maxChars) break
       const page = await pdf.getPage(pageNum)

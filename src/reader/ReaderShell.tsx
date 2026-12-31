@@ -3,12 +3,14 @@ import {
   ArrowLeft,
   Bookmark,
   CheckCircle2,
+  FileOutput,
   FolderKey,
   FolderX,
   Highlighter,
   Loader2,
   Search,
   SlidersHorizontal,
+  Sparkles,
 } from 'lucide-react'
 import {
   Component,
@@ -57,6 +59,16 @@ const EpubReader = lazy(() =>
 )
 const PdfReader = lazy(() =>
   import('./PdfReader').then((module) => ({ default: module.PdfReader })),
+)
+const ConverterModal = lazy(() =>
+  import('../converter/ConverterModal').then((module) => ({
+    default: module.ConverterModal,
+  })),
+)
+const EpubToPdfModal = lazy(() =>
+  import('../converter/EpubToPdfModal').then((module) => ({
+    default: module.EpubToPdfModal,
+  })),
 )
 
 interface ErrorBoundaryProps {
@@ -125,6 +137,8 @@ interface ReaderShellProps {
   book: BookRecord
   initialTarget?: PendingJumpTarget | null
   onBookUpdated: (book: BookRecord) => void
+  onImportConverted?: (file: File) => Promise<BookRecord | undefined>
+  onOpenBook?: (book: BookRecord) => void
   onBack: () => void
 }
 
@@ -132,6 +146,8 @@ export function ReaderShell({
   book,
   initialTarget,
   onBookUpdated,
+  onImportConverted,
+  onOpenBook,
   onBack,
 }: ReaderShellProps) {
   const [blob, setBlob] = useState<Blob | null>(null)
@@ -144,6 +160,8 @@ export function ReaderShell({
   const [annotations, setAnnotations] = useState<AnnotationRecord[]>([])
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [annotationsOpen, setAnnotationsOpen] = useState(false)
+  const [converterOpen, setConverterOpen] = useState(false)
+  const [epubExportOpen, setEpubExportOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(Boolean(initialTarget?.query))
   const [focusedAnnotationId, setFocusedAnnotationId] = useState<string | null>(
     null,
@@ -560,6 +578,36 @@ export function ReaderShell({
             )}
           </button>
 
+          {book.format === 'pdf' &&
+            !loading &&
+            !error &&
+            blob &&
+            onImportConverted && (
+              <button
+                type="button"
+                onClick={() => setConverterOpen(true)}
+                aria-label="Convert PDF to EPUB"
+                title="Convert this PDF to reflowable EPUB 3"
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-sky-500/50 hover:bg-slate-800 hover:text-sky-200"
+              >
+                <Sparkles className="h-3.5 w-3.5 text-sky-400" />
+                <span className="hidden xl:inline">Convert to EPUB</span>
+              </button>
+            )}
+
+          {book.format === 'epub' && !loading && !error && blob && (
+            <button
+              type="button"
+              onClick={() => setEpubExportOpen(true)}
+              aria-label="Export EPUB as PDF"
+              title="Export print-ready PDF"
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-sky-500/50 hover:bg-slate-800 hover:text-sky-200"
+            >
+              <FileOutput className="h-3.5 w-3.5 text-sky-400" />
+              <span className="hidden xl:inline">Export PDF</span>
+            </button>
+          )}
+
           <button
             type="button"
             disabled={updatingStatus}
@@ -749,6 +797,28 @@ export function ReaderShell({
             onChange={handlePreferencesChange}
             onClose={() => setSettingsOpen(false)}
           />
+        )}
+
+        {converterOpen && book.format === 'pdf' && blob && onImportConverted && (
+          <Suspense fallback={null}>
+            <ConverterModal
+              preloadedBook={book}
+              preloadedBlob={blob}
+              onImportConverted={onImportConverted}
+              onOpenBook={onOpenBook}
+              onClose={() => setConverterOpen(false)}
+            />
+          </Suspense>
+        )}
+
+        {epubExportOpen && book.format === 'epub' && blob && (
+          <Suspense fallback={null}>
+            <EpubToPdfModal
+              book={book}
+              preloadedBlob={blob}
+              onClose={() => setEpubExportOpen(false)}
+            />
+          </Suspense>
         )}
 
         {toast && (

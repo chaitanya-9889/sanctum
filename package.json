@@ -16,9 +16,12 @@
     "fflate": "^0.8.4",
     "idb": "^8.0.4",
     "lucide-react": "^1.97.0",
+    "mammoth": "^1.13.1",
+    "marked": "^18.4.5",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
