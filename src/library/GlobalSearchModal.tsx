@@ -175,7 +175,7 @@ export function GlobalSearchModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/80 p-4 pt-[8vh] backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-forest-bg/80 p-4 pt-[8vh] backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Search library"
@@ -187,39 +187,39 @@ export function GlobalSearchModal({
         className="absolute inset-0 cursor-default"
       />
 
-      <div className="relative z-10 flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl">
-        <div className="flex items-center gap-3 border-b border-slate-800 px-4 py-3">
-          <Search className="h-4 w-4 shrink-0 text-sky-400" />
+      <div className="relative z-10 flex max-h-[82vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-forest-border bg-forest-surface shadow-2xl">
+        <div className="flex items-center gap-3 border-b border-forest-border px-4 py-3">
+          <Search className="h-4 w-4 shrink-0 text-forest-accent" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search books, highlights, notes, and indexed text…"
             autoFocus
-            className="flex-1 bg-transparent text-sm text-slate-100 placeholder:text-slate-500 outline-none"
+            className="flex-1 bg-transparent text-sm text-forest-text placeholder:text-forest-dim outline-none"
           />
-          <kbd className="hidden rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[10px] text-slate-400 sm:inline">
+          <kbd className="hidden rounded border border-forest-border bg-forest-bg px-1.5 py-0.5 text-[10px] text-forest-muted sm:inline">
             Esc
           </kbd>
           <button
             type="button"
             aria-label="Close search modal"
             onClick={onClose}
-            className="rounded-md p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-md p-1 text-forest-muted hover:bg-forest-elevated hover:text-forest-text"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/60 px-4 py-2 text-xs">
-          <div className="flex items-center gap-2 text-slate-400">
-            <Database className="h-3.5 w-3.5 text-sky-400" />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-forest-border bg-forest-bg/60 px-4 py-2 text-xs">
+          <div className="flex items-center gap-2 text-forest-muted">
+            <Database className="h-3.5 w-3.5 text-forest-accent" />
             <span>
-              <strong className="font-medium text-slate-200">
+              <strong className="font-medium text-forest-text">
                 {books.length - unindexedBooks.length}
               </strong>{' '}
               of{' '}
-              <strong className="font-medium text-slate-200">
+              <strong className="font-medium text-forest-text">
                 {books.length}
               </strong>{' '}
               books indexed for full-text search
@@ -232,7 +232,7 @@ export function GlobalSearchModal({
               onClick={() => {
                 cancelRef.current = true
               }}
-              className="rounded-md border border-slate-700 bg-slate-800 px-2.5 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-700"
+              className="rounded-md border border-forest-border bg-forest-elevated px-2.5 py-1 text-[11px] font-medium text-forest-text hover:bg-forest-border"
             >
               Stop indexing
             </button>
@@ -240,7 +240,7 @@ export function GlobalSearchModal({
             <button
               type="button"
               onClick={() => void handleIndexUnindexed()}
-              className="rounded-md bg-sky-500 px-2.5 py-1 text-[11px] font-semibold text-slate-950 transition-colors hover:bg-sky-400"
+              className="rounded-md bg-forest-accent px-2.5 py-1 text-[11px] font-semibold text-forest-bg transition-colors hover:bg-forest-accent-hover"
             >
               Index {unindexedBooks.length} unindexed book
               {unindexedBooks.length === 1 ? '' : 's'}
@@ -249,24 +249,24 @@ export function GlobalSearchModal({
         </div>
 
         {indexing && indexProgress && (
-          <div className="space-y-1.5 border-b border-slate-800 bg-sky-950/25 px-4 py-2.5 text-xs text-sky-100">
+          <div className="space-y-1.5 border-b border-forest-border bg-forest-surface/25 px-4 py-2.5 text-xs text-forest-text">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex min-w-0 items-center gap-2 truncate">
-                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-sky-400" />
+                <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-forest-accent" />
                 Indexing {indexProgress.current} of {indexProgress.total}:{' '}
                 <strong className="truncate font-medium">
                   {indexProgress.bookTitle}
                 </strong>
               </span>
-              <span className="tabular-nums text-sky-300">
+              <span className="tabular-nums text-forest-accent-hover">
                 {indexProgress.total > 0
                   ? `${Math.round((indexProgress.current / indexProgress.total) * 100)}%`
                   : '0%'}
               </span>
             </div>
-            <div className="h-1 w-full overflow-hidden rounded-full bg-slate-800">
+            <div className="h-1 w-full overflow-hidden rounded-full bg-forest-elevated">
               <div
-                className="h-full rounded-full bg-sky-400 transition-[width] duration-150"
+                className="h-full rounded-full bg-forest-accent-hover transition-[width] duration-150"
                 style={{
                   width: `${
                     indexProgress.total > 0
@@ -282,24 +282,24 @@ export function GlobalSearchModal({
         )}
 
         {indexNote && !indexing && (
-          <div className="border-b border-slate-800 bg-emerald-950/25 px-4 py-2 text-xs text-emerald-200">
+          <div className="border-b border-forest-border bg-emerald-950/25 px-4 py-2 text-xs text-emerald-200">
             {indexNote}
           </div>
         )}
 
         <div className="flex-1 overflow-y-auto p-3">
           {loadingData ? (
-            <div className="flex items-center justify-center gap-2 py-12 text-xs text-slate-400">
-              <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
+            <div className="flex items-center justify-center gap-2 py-12 text-xs text-forest-muted">
+              <Loader2 className="h-4 w-4 animate-spin text-forest-accent" />
               Loading search index…
             </div>
           ) : !query.trim() ? (
-            <p className="py-12 text-center text-xs text-slate-500">
+            <p className="py-12 text-center text-xs text-forest-dim">
               Type keywords to search across all titles, authors, highlights,
               notes, and indexed book text.
             </p>
           ) : results.length === 0 ? (
-            <p className="py-12 text-center text-xs text-slate-500">
+            <p className="py-12 text-center text-xs text-forest-dim">
               No matches found for &ldquo;{query.trim()}&rdquo;.
             </p>
           ) : (
@@ -316,23 +316,23 @@ export function GlobalSearchModal({
                     <button
                       type="button"
                       onClick={() => handlePickResult(result)}
-                      className="w-full rounded-xl border border-slate-800 bg-slate-950/60 p-3 text-left transition-colors hover:border-sky-500/40 hover:bg-slate-950"
+                      className="w-full rounded-xl border border-forest-border bg-forest-bg/60 p-3 text-left transition-colors hover:border-forest-accent/40 hover:bg-forest-bg"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <Icon className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-                          <span className="truncate text-xs font-semibold text-slate-100">
+                          <Icon className="h-3.5 w-3.5 shrink-0 text-forest-accent" />
+                          <span className="truncate text-xs font-semibold text-forest-text">
                             {result.bookTitle}
                           </span>
-                          <span className="rounded border border-slate-700 bg-slate-900 px-1.5 py-0.5 text-[9px] uppercase text-slate-400">
+                          <span className="rounded border border-forest-border bg-forest-surface px-1.5 py-0.5 text-[9px] uppercase text-forest-muted">
                             {result.format}
                           </span>
                         </div>
-                        <span className="shrink-0 truncate text-[10px] text-sky-300/90">
+                        <span className="shrink-0 truncate text-[10px] text-forest-accent-hover/90">
                           {result.locationLabel}
                         </span>
                       </div>
-                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-300">
+                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-forest-muted">
                         <HighlightedSnippet
                           text={result.snippet}
                           ranges={result.highlightRanges}

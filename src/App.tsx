@@ -538,8 +538,8 @@ export default function App() {
 
   if (initializing) {
     return (
-      <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#0b1120] text-slate-300">
-        <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
+      <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-forest-bg text-forest-muted">
+        <Loader2 className="h-6 w-6 animate-spin text-forest-accent" />
         <p className="text-sm">Loading Sanctum…</p>
       </div>
     )
@@ -549,8 +549,8 @@ export default function App() {
     return (
       <Suspense
         fallback={
-          <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#0b1120] text-slate-300">
-            <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
+          <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-forest-bg text-forest-muted">
+            <Loader2 className="h-6 w-6 animate-spin text-forest-accent" />
             <p className="text-sm">Opening reader…</p>
           </div>
         }

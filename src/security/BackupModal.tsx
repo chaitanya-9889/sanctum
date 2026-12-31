@@ -32,7 +32,7 @@ function estimatePassphraseStrength(pass: string): {
   score: number
   barClass: string
 } {
-  if (!pass) return { label: '', score: 0, barClass: 'bg-slate-700' }
+  if (!pass) return { label: '', score: 0, barClass: 'bg-forest-border' }
   let score = 0
   if (pass.length >= 8) score += 1
   if (pass.length >= 12) score += 1
@@ -40,7 +40,7 @@ function estimatePassphraseStrength(pass: string): {
   if (/\d/.test(pass) || /[^a-zA-Z0-9]/.test(pass)) score += 1
   if (score <= 1) return { label: 'Weak', score: 25, barClass: 'bg-rose-500' }
   if (score === 2) return { label: 'Fair', score: 50, barClass: 'bg-amber-400' }
-  if (score === 3) return { label: 'Strong', score: 75, barClass: 'bg-sky-400' }
+  if (score === 3) return { label: 'Strong', score: 75, barClass: 'bg-forest-accent-hover' }
   return { label: 'Very strong', score: 100, barClass: 'bg-emerald-400' }
 }
 
@@ -169,7 +169,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-forest-bg/80 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="backup-modal-title"
@@ -177,8 +177,8 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+      <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-forest-border bg-forest-surface shadow-2xl">
+        <div className="flex items-center justify-between border-b border-forest-border px-5 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
               <Lock className="h-4 w-4" />
@@ -186,11 +186,11 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
             <div>
               <h2
                 id="backup-modal-title"
-                className="text-sm font-semibold text-slate-100"
+                className="text-sm font-semibold text-forest-text"
               >
                 Encrypted Backup &amp; Sync
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-forest-muted">
                 Account-free Web Crypto archive (PBKDF2 600k + AES-256-GCM)
               </p>
             </div>
@@ -199,13 +199,13 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close backup modal"
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-lg p-1.5 text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex border-b border-slate-800 bg-slate-950/50 px-5 pt-2">
+        <div className="flex border-b border-forest-border bg-forest-bg/50 px-5 pt-2">
           {(['export', 'restore'] as const).map((item) => (
             <button
               key={item}
@@ -213,8 +213,8 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               onClick={() => setTab(item)}
               className={`border-b-2 px-4 py-2 text-xs font-medium capitalize transition-colors ${
                 tab === item
-                  ? 'border-sky-400 text-sky-300'
-                  : 'border-transparent text-slate-400 hover:text-slate-200'
+                  ? 'border-forest-accent text-forest-accent-hover'
+                  : 'border-transparent text-forest-muted hover:text-forest-text'
               }`}
             >
               {item === 'export' ? 'Export Encrypted Backup' : 'Restore .sanctum Backup'}
@@ -226,7 +226,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
           {tab === 'export' ? (
             <>
               <div className="space-y-2 text-xs">
-                <span className="font-medium text-slate-300">Backup Scope</span>
+                <span className="font-medium text-forest-muted">Backup Scope</span>
                 <div className="space-y-1.5">
                   {(
                     [
@@ -251,8 +251,8 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                       key={option.id}
                       className={`flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 transition-colors ${
                         scope === option.id
-                          ? 'border-sky-500/50 bg-sky-500/10'
-                          : 'border-slate-800 bg-slate-950/50 hover:border-slate-700'
+                          ? 'border-forest-accent/50 bg-forest-accent/10'
+                          : 'border-forest-border bg-forest-bg/50 hover:border-forest-border'
                       }`}
                     >
                       <input
@@ -260,13 +260,13 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                         name="backup-scope"
                         checked={scope === option.id}
                         onChange={() => setScope(option.id)}
-                        className="mt-0.5 accent-sky-500"
+                        className="mt-0.5 accent-forest-accent"
                       />
                       <span>
-                        <span className="block font-medium text-slate-100">
+                        <span className="block font-medium text-forest-text">
                           {option.label}
                         </span>
-                        <span className="block text-[11px] text-slate-400">
+                        <span className="block text-[11px] text-forest-muted">
                           {option.desc}
                         </span>
                       </span>
@@ -277,24 +277,24 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
 
               <div className="space-y-2.5">
                 <label className="block space-y-1 text-xs">
-                  <span className="font-medium text-slate-300">
+                  <span className="font-medium text-forest-muted">
                     Encryption Passphrase (min. 8 characters)
                   </span>
                   <div className="relative">
-                    <KeyRound className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                    <KeyRound className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-forest-dim" />
                     <input
                       type={showExportPass ? 'text' : 'password'}
                       value={exportPass}
                       onChange={(e) => setExportPass(e.target.value)}
                       autoComplete="new-password"
                       placeholder="Choose a strong passphrase…"
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pl-8 pr-9 text-sm text-slate-100 outline-none focus:border-sky-500"
+                      className="w-full rounded-lg border border-forest-border bg-forest-bg py-2 pl-8 pr-9 text-sm text-forest-text outline-none focus:border-forest-accent"
                     />
                     <button
                       type="button"
                       onClick={() => setShowExportPass((v) => !v)}
                       aria-label={showExportPass ? 'Hide passphrase' : 'Show passphrase'}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-forest-muted hover:text-forest-text"
                     >
                       {showExportPass ? (
                         <EyeOff className="h-3.5 w-3.5" />
@@ -307,20 +307,20 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
 
                 {exportPass && (
                   <div className="space-y-1">
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-forest-elevated">
                       <div
                         className={`h-full rounded-full transition-all ${strength.barClass}`}
                         style={{ width: `${strength.score}%` }}
                       />
                     </div>
-                    <p className="text-[11px] text-slate-400">
-                      Strength: <span className="text-slate-200">{strength.label}</span>
+                    <p className="text-[11px] text-forest-muted">
+                      Strength: <span className="text-forest-text">{strength.label}</span>
                     </p>
                   </div>
                 )}
 
                 <label className="block space-y-1 text-xs">
-                  <span className="font-medium text-slate-300">
+                  <span className="font-medium text-forest-muted">
                     Confirm Passphrase
                   </span>
                   <input
@@ -329,7 +329,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                     onChange={(e) => setConfirmPass(e.target.value)}
                     autoComplete="new-password"
                     placeholder="Re-enter passphrase…"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-forest-border bg-forest-bg px-3 py-2 text-sm text-forest-text outline-none focus:border-forest-accent"
                   />
                 </label>
                 {confirmPass && exportPass !== confirmPass && (
@@ -350,7 +350,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               </div>
 
               {exporting && exportProgress && (
-                <div className="flex items-center gap-2 text-xs text-sky-300">
+                <div className="flex items-center gap-2 text-xs text-forest-accent-hover">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   <span>{exportProgress}</span>
                 </div>
@@ -401,13 +401,13 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="flex w-full flex-col items-center gap-1.5 rounded-xl border border-dashed border-slate-700 bg-slate-950/50 p-5 text-center transition-colors hover:border-sky-500/60"
+                className="flex w-full flex-col items-center gap-1.5 rounded-xl border border-dashed border-forest-border bg-forest-bg/50 p-5 text-center transition-colors hover:border-forest-accent/60"
               >
-                <Upload className="h-5 w-5 text-sky-400" />
-                <span className="text-xs font-medium text-slate-200">
+                <Upload className="h-5 w-5 text-forest-accent" />
+                <span className="text-xs font-medium text-forest-text">
                   {restoreFile ? restoreFile.name : 'Choose a .sanctum backup file'}
                 </span>
-                <span className="text-[11px] text-slate-400">
+                <span className="text-[11px] text-forest-muted">
                   {restoreFile
                     ? formatBytes(restoreFile.size)
                     : 'Authenticated AES-256-GCM archives only'}
@@ -415,24 +415,24 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               </button>
 
               <label className="block space-y-1 text-xs">
-                <span className="font-medium text-slate-300">
+                <span className="font-medium text-forest-muted">
                   Backup Passphrase
                 </span>
                 <div className="relative">
-                  <KeyRound className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                  <KeyRound className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-forest-dim" />
                   <input
                     type={showRestorePass ? 'text' : 'password'}
                     value={restorePass}
                     onChange={(e) => setRestorePass(e.target.value)}
                     autoComplete="current-password"
                     placeholder="Enter archive passphrase…"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 py-2 pl-8 pr-9 text-sm text-slate-100 outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-forest-border bg-forest-bg py-2 pl-8 pr-9 text-sm text-forest-text outline-none focus:border-forest-accent"
                   />
                   <button
                     type="button"
                     onClick={() => setShowRestorePass((v) => !v)}
                     aria-label={showRestorePass ? 'Hide passphrase' : 'Show passphrase'}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-forest-muted hover:text-forest-text"
                   >
                     {showRestorePass ? (
                       <EyeOff className="h-3.5 w-3.5" />
@@ -444,13 +444,13 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               </label>
 
               <div className="space-y-1.5 text-xs">
-                <span className="font-medium text-slate-300">Restore Mode</span>
+                <span className="font-medium text-forest-muted">Restore Mode</span>
                 <div className="grid grid-cols-2 gap-2">
                   <label
                     className={`flex cursor-pointer items-start gap-2 rounded-xl border p-2.5 ${
                       restoreMode === 'merge'
-                        ? 'border-sky-500/50 bg-sky-500/10'
-                        : 'border-slate-800 bg-slate-950/50'
+                        ? 'border-forest-accent/50 bg-forest-accent/10'
+                        : 'border-forest-border bg-forest-bg/50'
                     }`}
                   >
                     <input
@@ -458,13 +458,13 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                       name="restore-mode"
                       checked={restoreMode === 'merge'}
                       onChange={() => setRestoreMode('merge')}
-                      className="mt-0.5 accent-sky-500"
+                      className="mt-0.5 accent-forest-accent"
                     />
                     <span>
-                      <span className="block font-medium text-slate-100">
+                      <span className="block font-medium text-forest-text">
                         Merge
                       </span>
-                      <span className="block text-[10px] text-slate-400">
+                      <span className="block text-[10px] text-forest-muted">
                         Keep existing data, add missing/newer records.
                       </span>
                     </span>
@@ -473,7 +473,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                     className={`flex cursor-pointer items-start gap-2 rounded-xl border p-2.5 ${
                       restoreMode === 'replace'
                         ? 'border-amber-500/50 bg-amber-500/10'
-                        : 'border-slate-800 bg-slate-950/50'
+                        : 'border-forest-border bg-forest-bg/50'
                     }`}
                   >
                     <input
@@ -484,7 +484,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                       className="mt-0.5 accent-amber-500"
                     />
                     <span>
-                      <span className="block font-medium text-slate-100">
+                      <span className="block font-medium text-forest-text">
                         Replace
                       </span>
                       <span className="block text-[10px] text-amber-200/80">
@@ -506,7 +506,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               )}
 
               {restoring && restoreProgress && (
-                <div className="flex items-center gap-2 text-xs text-sky-300">
+                <div className="flex items-center gap-2 text-xs text-forest-accent-hover">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   <span>{restoreProgress}</span>
                 </div>
@@ -560,11 +560,11 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-slate-800 bg-slate-950/60 px-5 py-3.5">
+        <div className="flex items-center justify-between border-t border-forest-border bg-forest-bg/60 px-5 py-3.5">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-lg border border-forest-border px-3 py-2 text-xs font-medium text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text"
           >
             Close
           </button>
@@ -574,7 +574,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               type="button"
               disabled={!canExport}
               onClick={() => void handleExport()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-sky-500 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-forest-accent px-4 py-2 text-xs font-semibold text-forest-bg transition-colors hover:bg-forest-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {exporting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -588,7 +588,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               type="button"
               disabled={!restoreFile || !restorePass || restoring}
               onClick={() => void handleRestore()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-forest-bg transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {restoring ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

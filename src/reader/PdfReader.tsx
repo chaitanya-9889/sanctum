@@ -466,7 +466,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
     const isComfortMode = pdfTheme !== 'original'
 
     return (
-      <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#0b1120]">
+      <div className="relative flex h-full w-full flex-col overflow-hidden bg-forest-bg">
         <div
           className="relative flex-1 overflow-auto px-4 pb-[108px] pt-[68px] sm:px-6 sm:pb-[68px] sm:pt-[68px]"
           onClick={(ev) => {
@@ -492,33 +492,33 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
           }}
         >
           {loading && (
-            <div className="flex h-full flex-col items-center justify-center gap-3 text-slate-300">
-              <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
+            <div className="flex h-full flex-col items-center justify-center gap-3 text-forest-muted">
+              <Loader2 className="h-6 w-6 animate-spin text-forest-accent" />
               <p className="text-sm">Loading PDF…</p>
             </div>
           )}
 
           {error && (
             <div className="flex h-full items-center justify-center p-6">
-              <div className="max-w-md rounded-xl border border-red-500/30 bg-slate-900 p-6 text-center">
-                <h2 className="text-base font-semibold text-slate-100">
+              <div className="max-w-md rounded-xl border border-red-500/30 bg-forest-surface p-6 text-center">
+                <h2 className="text-base font-semibold text-forest-text">
                   Could not render PDF
                 </h2>
-                <p className="mt-2 text-sm text-slate-400">{error}</p>
+                <p className="mt-2 text-sm text-forest-muted">{error}</p>
               </div>
             </div>
           )}
 
           {!loading && !error && (
             <div className="mx-auto flex min-h-full w-fit items-start justify-center">
-              <div className="relative rounded-md bg-white shadow-2xl ring-1 ring-slate-700/60">
+              <div className="relative rounded-md bg-white shadow-2xl ring-1 ring-forest-border/60">
                 <canvas
                   ref={canvasRef}
                   className="block rounded-md transition-[filter] duration-200"
                   style={{ filter: PDF_CANVAS_FILTERS[pdfTheme] }}
                 />
                 {rendering && (
-                  <div className="pointer-events-none absolute right-2 top-2 rounded-full bg-slate-900/75 p-1.5 text-sky-400">
+                  <div className="pointer-events-none absolute right-2 top-2 rounded-full bg-forest-surface/75 p-1.5 text-forest-accent">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   </div>
                 )}
@@ -547,7 +547,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
 
         <footer
           aria-hidden={!chromeVisible}
-          className={`absolute inset-x-0 bottom-0 z-10 flex min-h-[60px] flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/95 px-3 py-1.5 text-xs text-slate-300 backdrop-blur transition-all duration-200 sm:h-[60px] sm:py-0 sm:px-4 ${
+          className={`absolute inset-x-0 bottom-0 z-10 flex min-h-[60px] flex-wrap items-center justify-between gap-2 border-t border-forest-border bg-forest-bg/95 px-3 py-1.5 text-xs text-forest-muted backdrop-blur transition-all duration-200 sm:h-[60px] sm:py-0 sm:px-4 ${
             chromeVisible
               ? 'translate-y-0 opacity-100'
               : 'pointer-events-none translate-y-full opacity-0'
@@ -559,7 +559,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
               onClick={() => goToPage(pageNumber - 1)}
               disabled={loading || Boolean(error) || pageNumber <= 1}
               aria-label="Previous page"
-              className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-md border border-forest-border bg-forest-surface px-2.5 py-1.5 font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
               Prev
@@ -584,9 +584,9 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
                   }
                 }}
                 aria-label="Current page number"
-                className="w-14 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-center tabular-nums text-slate-100 outline-none focus:border-sky-500"
+                className="w-14 rounded-md border border-forest-border bg-forest-surface px-2 py-1 text-center tabular-nums text-forest-text outline-none focus:border-forest-accent"
               />
-              <span className="tabular-nums text-slate-400">
+              <span className="tabular-nums text-forest-muted">
                 / {totalPages || '—'}
               </span>
             </form>
@@ -601,7 +601,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
                 pageNumber >= totalPages
               }
               aria-label="Next page"
-              className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-md border border-forest-border bg-forest-surface px-2.5 py-1.5 font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-40"
             >
               Next
               <ChevronRight className="h-3.5 w-3.5" />
@@ -614,7 +614,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
               disabled={loading || Boolean(error)}
               onClick={() => onAddPageNote(pageNumber)}
               title="Add a note for this page"
-              className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:opacity-40"
+              className="inline-flex items-center gap-1 rounded-md border border-forest-border bg-forest-surface px-2.5 py-1.5 font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:opacity-40"
             >
               <StickyNote className="h-3.5 w-3.5 text-amber-300" />
               <span className="hidden sm:inline">Add note</span>
@@ -635,8 +635,8 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
               }
               className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-medium transition-colors ${
                 isComfortMode
-                  ? 'border-sky-500/40 bg-sky-500/15 text-sky-200 hover:bg-sky-500/25'
-                  : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600 hover:bg-slate-800'
+                  ? 'border-forest-accent/40 bg-forest-accent/15 text-forest-text hover:bg-forest-accent/25'
+                  : 'border-forest-border bg-forest-surface text-forest-muted hover:border-forest-border hover:bg-forest-elevated'
               }`}
             >
               <Eye className="h-3.5 w-3.5" />
@@ -654,11 +654,11 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
               }
               disabled={zoom <= MIN_ZOOM}
               aria-label="Zoom out"
-              className="rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-md border border-forest-border bg-forest-surface p-1.5 text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ZoomOut className="h-3.5 w-3.5" />
             </button>
-            <span className="min-w-[3rem] text-center tabular-nums text-slate-300">
+            <span className="min-w-[3rem] text-center tabular-nums text-forest-muted">
               {Math.round(zoom * 100)}%
             </span>
             <button
@@ -670,7 +670,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
               }
               disabled={zoom >= MAX_ZOOM}
               aria-label="Zoom in"
-              className="rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-md border border-forest-border bg-forest-surface p-1.5 text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ZoomIn className="h-3.5 w-3.5" />
             </button>
@@ -679,7 +679,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
               onClick={() => setZoom(1.0)}
               aria-label="Reset zoom"
               title="Reset zoom (100%)"
-              className="rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800"
+              className="rounded-md border border-forest-border bg-forest-surface p-1.5 text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated"
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>

@@ -64,17 +64,17 @@ export function ReaderSettingsDrawer({
       <aside
         role="dialog"
         aria-label="Reader settings"
-        className="flex h-full w-80 max-w-[90vw] flex-col border-l border-slate-800 bg-slate-950/95 shadow-2xl backdrop-blur"
+        className="flex h-full w-80 max-w-[90vw] flex-col border-l border-forest-border bg-forest-bg/95 shadow-2xl backdrop-blur"
       >
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-          <h2 className="text-sm font-semibold text-slate-100">
+        <div className="flex items-center justify-between border-b border-forest-border px-4 py-3">
+          <h2 className="text-sm font-semibold text-forest-text">
             Display &amp; Typography
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close settings panel"
-            className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-md p-1 text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text"
           >
             <X className="h-4 w-4" />
           </button>
@@ -83,7 +83,7 @@ export function ReaderSettingsDrawer({
         <div className="flex-1 space-y-5 overflow-y-auto p-4 text-xs">
           {isPdf ? (
             <section className="space-y-2.5">
-              <h3 className="font-semibold uppercase tracking-wider text-slate-400">
+              <h3 className="font-semibold uppercase tracking-wider text-forest-muted">
                 PDF Display Mode
               </h3>
               <div className="grid grid-cols-1 gap-2">
@@ -96,8 +96,8 @@ export function ReaderSettingsDrawer({
                       onClick={() => update('pdfTheme', opt.id)}
                       className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
                         active
-                          ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
-                          : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700 hover:bg-slate-800'
+                          ? 'border-forest-accent/60 bg-forest-accent/15 text-forest-text'
+                          : 'border-forest-border bg-forest-surface text-forest-muted hover:border-forest-border hover:bg-forest-elevated'
                       }`}
                     >
                       <span>{opt.label}</span>
@@ -107,14 +107,14 @@ export function ReaderSettingsDrawer({
                             ? 'border-slate-400 bg-white'
                             : opt.id === 'sepia'
                               ? 'border-amber-700/60 bg-[#f4ebd6]'
-                              : 'border-slate-600 bg-slate-900'
+                              : 'border-forest-border bg-forest-surface'
                         }`}
                       />
                     </button>
                   )
                 })}
               </div>
-              <p className="text-[11px] leading-relaxed text-slate-500">
+              <p className="text-[11px] leading-relaxed text-forest-dim">
                 Use the quick &ldquo;Original colors&rdquo; button in the PDF
                 toolbar anytime you want unaltered diagram or photo colors.
               </p>
@@ -122,7 +122,7 @@ export function ReaderSettingsDrawer({
           ) : (
             <>
               <section className="space-y-2.5">
-                <h3 className="font-semibold uppercase tracking-wider text-slate-400">
+                <h3 className="font-semibold uppercase tracking-wider text-forest-muted">
                   Theme
                 </h3>
                 <div className="grid grid-cols-2 gap-2">
@@ -136,12 +136,12 @@ export function ReaderSettingsDrawer({
                         onClick={() => update('theme', themeId)}
                         className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
                           active
-                            ? 'border-sky-500 bg-sky-500/15 text-sky-100'
-                            : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                            ? 'border-forest-accent bg-forest-accent/15 text-forest-text'
+                            : 'border-forest-border bg-forest-surface text-forest-muted hover:border-forest-border'
                         }`}
                       >
                         <span
-                          className="h-4 w-4 shrink-0 rounded-full border border-slate-500/50"
+                          className="h-4 w-4 shrink-0 rounded-full border border-forest-border/50"
                           style={{ backgroundColor: palette.pageBg }}
                         />
                         {palette.name}
@@ -151,12 +151,12 @@ export function ReaderSettingsDrawer({
                 </div>
 
                 {isDarkReaderTheme(preferences.theme) && (
-                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2.5">
+                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-forest-border bg-forest-surface/70 px-3 py-2.5">
                     <div>
-                      <span className="block font-medium text-slate-200">
+                      <span className="block font-medium text-forest-text">
                         Visual-Safe Dark Mode
                       </span>
-                      <span className="block text-[11px] text-slate-500">
+                      <span className="block text-[11px] text-forest-dim">
                         Keeps photos natural; adds soft light mattes to
                         transparent diagrams &amp; SVGs.
                       </span>
@@ -167,14 +167,14 @@ export function ReaderSettingsDrawer({
                       onChange={(e) =>
                         update('visualSafeDark', e.target.checked)
                       }
-                      className="h-4 w-4 accent-sky-500"
+                      className="h-4 w-4 accent-forest-accent"
                     />
                   </label>
                 )}
               </section>
 
               <section className="space-y-2.5">
-                <h3 className="font-semibold uppercase tracking-wider text-slate-400">
+                <h3 className="font-semibold uppercase tracking-wider text-forest-muted">
                   Layout Flow
                 </h3>
                 <div className="grid grid-cols-2 gap-2">
@@ -183,8 +183,8 @@ export function ReaderSettingsDrawer({
                     onClick={() => update('flow', 'paginated')}
                     className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-medium transition-colors ${
                       preferences.flow === 'paginated'
-                        ? 'border-sky-500 bg-sky-500/15 text-sky-200'
-                        : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                        ? 'border-forest-accent bg-forest-accent/15 text-forest-text'
+                        : 'border-forest-border bg-forest-surface text-forest-muted hover:border-forest-border'
                     }`}
                   >
                     <BookOpen className="h-3.5 w-3.5" />
@@ -195,8 +195,8 @@ export function ReaderSettingsDrawer({
                     onClick={() => update('flow', 'scrolled')}
                     className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-medium transition-colors ${
                       preferences.flow === 'scrolled'
-                        ? 'border-sky-500 bg-sky-500/15 text-sky-200'
-                        : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                        ? 'border-forest-accent bg-forest-accent/15 text-forest-text'
+                        : 'border-forest-border bg-forest-surface text-forest-muted hover:border-forest-border'
                     }`}
                   >
                     <ScrollText className="h-3.5 w-3.5" />
@@ -206,7 +206,7 @@ export function ReaderSettingsDrawer({
               </section>
 
               <section className="space-y-2.5">
-                <h3 className="font-semibold uppercase tracking-wider text-slate-400">
+                <h3 className="font-semibold uppercase tracking-wider text-forest-muted">
                   Font Family
                 </h3>
                 <div className="grid grid-cols-2 gap-2">
@@ -217,8 +217,8 @@ export function ReaderSettingsDrawer({
                       onClick={() => update('fontFamily', font.id)}
                       className={`rounded-lg border px-3 py-2 font-medium transition-colors ${
                         preferences.fontFamily === font.id
-                          ? 'border-sky-500 bg-sky-500/15 text-sky-200'
-                          : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                          ? 'border-forest-accent bg-forest-accent/15 text-forest-text'
+                          : 'border-forest-border bg-forest-surface text-forest-muted hover:border-forest-border'
                       }`}
                     >
                       {font.label}
@@ -230,10 +230,10 @@ export function ReaderSettingsDrawer({
               <section className="space-y-3">
                 <div>
                   <div className="mb-1.5 flex items-center justify-between">
-                    <span className="font-semibold uppercase tracking-wider text-slate-400">
+                    <span className="font-semibold uppercase tracking-wider text-forest-muted">
                       Font Size
                     </span>
-                    <span className="tabular-nums text-slate-200">
+                    <span className="tabular-nums text-forest-text">
                       {preferences.fontSize}%
                     </span>
                   </div>
@@ -244,7 +244,7 @@ export function ReaderSettingsDrawer({
                       onClick={() =>
                         update('fontSize', Math.max(80, preferences.fontSize - 5))
                       }
-                      className="rounded border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800"
+                      className="rounded border border-forest-border bg-forest-surface p-1.5 text-forest-text hover:bg-forest-elevated"
                     >
                       <Minus className="h-3 w-3" />
                     </button>
@@ -257,7 +257,7 @@ export function ReaderSettingsDrawer({
                       onChange={(e) =>
                         update('fontSize', Number(e.target.value))
                       }
-                      className="flex-1 accent-sky-500"
+                      className="flex-1 accent-forest-accent"
                     />
                     <button
                       type="button"
@@ -268,7 +268,7 @@ export function ReaderSettingsDrawer({
                           Math.min(180, preferences.fontSize + 5),
                         )
                       }
-                      className="rounded border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800"
+                      className="rounded border border-forest-border bg-forest-surface p-1.5 text-forest-text hover:bg-forest-elevated"
                     >
                       <Plus className="h-3 w-3" />
                     </button>
@@ -277,10 +277,10 @@ export function ReaderSettingsDrawer({
 
                 <div>
                   <div className="mb-1.5 flex items-center justify-between">
-                    <span className="font-semibold uppercase tracking-wider text-slate-400">
+                    <span className="font-semibold uppercase tracking-wider text-forest-muted">
                       Line Height
                     </span>
-                    <span className="tabular-nums text-slate-200">
+                    <span className="tabular-nums text-forest-text">
                       {preferences.lineHeight.toFixed(2)}
                     </span>
                   </div>
@@ -297,7 +297,7 @@ export function ReaderSettingsDrawer({
                           ),
                         )
                       }
-                      className="rounded border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800"
+                      className="rounded border border-forest-border bg-forest-surface p-1.5 text-forest-text hover:bg-forest-elevated"
                     >
                       <Minus className="h-3 w-3" />
                     </button>
@@ -310,7 +310,7 @@ export function ReaderSettingsDrawer({
                       onChange={(e) =>
                         update('lineHeight', Number(e.target.value))
                       }
-                      className="flex-1 accent-sky-500"
+                      className="flex-1 accent-forest-accent"
                     />
                     <button
                       type="button"
@@ -324,7 +324,7 @@ export function ReaderSettingsDrawer({
                           ),
                         )
                       }
-                      className="rounded border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800"
+                      className="rounded border border-forest-border bg-forest-surface p-1.5 text-forest-text hover:bg-forest-elevated"
                     >
                       <Plus className="h-3 w-3" />
                     </button>
@@ -333,10 +333,10 @@ export function ReaderSettingsDrawer({
 
                 <div>
                   <div className="mb-1.5 flex items-center justify-between">
-                    <span className="font-semibold uppercase tracking-wider text-slate-400">
+                    <span className="font-semibold uppercase tracking-wider text-forest-muted">
                       Column Width
                     </span>
-                    <span className="tabular-nums text-slate-200">
+                    <span className="tabular-nums text-forest-text">
                       {preferences.maxWidth}px
                     </span>
                   </div>
@@ -347,13 +347,13 @@ export function ReaderSettingsDrawer({
                     step={20}
                     value={preferences.maxWidth}
                     onChange={(e) => update('maxWidth', Number(e.target.value))}
-                    className="w-full accent-sky-500"
+                    className="w-full accent-forest-accent"
                   />
                 </div>
               </section>
 
               <section className="space-y-2.5">
-                <h3 className="font-semibold uppercase tracking-wider text-slate-400">
+                <h3 className="font-semibold uppercase tracking-wider text-forest-muted">
                   Alignment &amp; Hyphenation
                 </h3>
                 <div className="grid grid-cols-2 gap-2">
@@ -362,8 +362,8 @@ export function ReaderSettingsDrawer({
                     onClick={() => update('textAlign', 'left')}
                     className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-medium transition-colors ${
                       preferences.textAlign === 'left'
-                        ? 'border-sky-500 bg-sky-500/15 text-sky-200'
-                        : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                        ? 'border-forest-accent bg-forest-accent/15 text-forest-text'
+                        : 'border-forest-border bg-forest-surface text-forest-muted hover:border-forest-border'
                     }`}
                   >
                     <AlignLeft className="h-3.5 w-3.5" />
@@ -374,8 +374,8 @@ export function ReaderSettingsDrawer({
                     onClick={() => update('textAlign', 'justify')}
                     className={`inline-flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 font-medium transition-colors ${
                       preferences.textAlign === 'justify'
-                        ? 'border-sky-500 bg-sky-500/15 text-sky-200'
-                        : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                        ? 'border-forest-accent bg-forest-accent/15 text-forest-text'
+                        : 'border-forest-border bg-forest-surface text-forest-muted hover:border-forest-border'
                     }`}
                   >
                     <AlignJustify className="h-3.5 w-3.5" />
@@ -383,15 +383,15 @@ export function ReaderSettingsDrawer({
                   </button>
                 </div>
 
-                <label className="flex cursor-pointer items-center justify-between rounded-lg border border-slate-800 bg-slate-900/70 px-3 py-2">
-                  <span className="font-medium text-slate-200">
+                <label className="flex cursor-pointer items-center justify-between rounded-lg border border-forest-border bg-forest-surface/70 px-3 py-2">
+                  <span className="font-medium text-forest-text">
                     Auto Hyphenation
                   </span>
                   <input
                     type="checkbox"
                     checked={preferences.hyphenate}
                     onChange={(e) => update('hyphenate', e.target.checked)}
-                    className="h-4 w-4 accent-sky-500"
+                    className="h-4 w-4 accent-forest-accent"
                   />
                 </label>
               </section>

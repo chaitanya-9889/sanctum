@@ -1,24 +1,39 @@
 @import "tailwindcss";
 
+@theme {
+  --color-forest-bg: #0f1714;
+  --color-forest-surface: #18231e;
+  --color-forest-elevated: #1f2d27;
+  --color-forest-border: #283830;
+  --color-forest-track: #24342c;
+  --color-forest-text: #e8f0ea;
+  --color-forest-muted: #9db0a4;
+  --color-forest-dim: #7d9285;
+  --color-forest-accent: #8bbf8c;
+  --color-forest-accent-hover: #9dcf9e;
+  --color-forest-firefly: #e8d58e;
+}
+
 :root {
   color-scheme: dark;
 
-  --sanctum-bg: #0b1120;
-  --sanctum-surface: #111827;
-  --sanctum-surface-elevated: #1e293b;
-  --sanctum-border: #263244;
-  --sanctum-border-subtle: #1e293b;
-  --sanctum-text: #f1f5f9;
-  --sanctum-text-muted: #94a3b8;
-  --sanctum-text-dim: #64748b;
-  --sanctum-accent: #38bdf8;
-  --sanctum-accent-strong: #0ea5e9;
-  --sanctum-accent-soft: rgba(56, 189, 248, 0.14);
-  --sanctum-danger: #f87171;
-  --sanctum-success: #34d399;
-  --sanctum-warning: #fbbf24;
+  --sanctum-bg: #0f1714;
+  --sanctum-surface: #18231e;
+  --sanctum-surface-elevated: #1f2d27;
+  --sanctum-border: #283830;
+  --sanctum-border-subtle: #24342c;
+  --sanctum-text: #e8f0ea;
+  --sanctum-text-muted: #9db0a4;
+  --sanctum-text-dim: #7d9285;
+  --sanctum-accent: #8bbf8c;
+  --sanctum-accent-strong: #9dcf9e;
+  --sanctum-accent-soft: rgba(139, 191, 140, 0.14);
+  --sanctum-firefly: #e8d58e;
+  --sanctum-danger: #e58585;
+  --sanctum-success: #8bbf8c;
+  --sanctum-warning: #e0be78;
 
-  /* Reader surface/text theming variables */
+  /* Reader surface/text theming variables (book content themes stay untouched) */
   --reader-bg: #0f172a;
   --reader-surface: #111827;
   --reader-page-bg: #131c2e;
@@ -59,6 +74,8 @@ body,
   height: 100%;
   margin: 0;
   padding: 0;
+  background-color: var(--sanctum-bg);
+  color: var(--sanctum-text);
 }
 
 body {
@@ -85,4 +102,33 @@ foliate-view::part(foot) {
   color: var(--reader-text-muted);
   font-family: var(--font-sans);
   font-size: 0.75rem;
+}
+
+@keyframes sanctum-firefly-drift {
+  0%,
+  100% {
+    opacity: 0.14;
+    transform: translate3d(0, 0, 0) scale(0.85);
+  }
+  50% {
+    opacity: 0.72;
+    transform: translate3d(8px, -5px, 0) scale(1.18);
+  }
+}
+
+.sanctum-firefly {
+  position: absolute;
+  border-radius: 9999px;
+  background-color: #e8d58e;
+  box-shadow: 0 0 8px 2px rgba(232, 213, 142, 0.52);
+  animation-name: sanctum-firefly-drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sanctum-firefly {
+    display: none;
+    animation: none;
+  }
 }

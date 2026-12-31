@@ -1,7 +1,6 @@
 import {
   AlertTriangle,
   BarChart3,
-  BookOpen,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -69,6 +68,13 @@ import {
   type ReadingTimeFilter,
   type StatusFilter,
 } from './libraryFilters'
+import {
+  ForestHillsBackdrop,
+  ForestLeafLogo,
+  HeaderFireflies,
+  SaplingIllustration,
+  VineProgressBar,
+} from './ForestMotifs'
 import { ManageSeriesModal } from './ManageSeriesModal'
 import { MetadataEditorModal } from './MetadataEditorModal'
 import { normalizeAuthorName, splitTitleSubtitle } from './metadataNormalize'
@@ -120,17 +126,17 @@ interface LibraryViewProps {
 }
 
 const COVER_GRADIENTS: Record<BookFormat, string> = {
-  epub: 'from-slate-800 via-sky-950/70 to-slate-900',
-  pdf: 'from-slate-800 via-rose-950/60 to-slate-900',
-  mobi: 'from-slate-800 via-emerald-950/60 to-slate-900',
-  azw3: 'from-slate-800 via-teal-950/60 to-slate-900',
-  fb2: 'from-slate-800 via-indigo-950/60 to-slate-900',
-  cbz: 'from-slate-800 via-amber-950/60 to-slate-900',
+  epub: 'from-forest-elevated via-[#1a2e25]/70 to-forest-bg',
+  pdf: 'from-forest-elevated via-[#2a1f20]/60 to-forest-bg',
+  mobi: 'from-forest-elevated via-[#182c22]/60 to-forest-bg',
+  azw3: 'from-forest-elevated via-[#162b26]/60 to-forest-bg',
+  fb2: 'from-forest-elevated via-[#1d2825]/60 to-forest-bg',
+  cbz: 'from-forest-elevated via-[#2b261b]/60 to-forest-bg',
 }
 
 const STATUS_BADGE_STYLES: Record<BookStatus, string> = {
-  reading: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-  want_to_read: 'bg-slate-800/80 text-slate-300 border-slate-700',
+  reading: 'bg-forest-accent/15 text-forest-accent-hover border-forest-accent/30',
+  want_to_read: 'bg-forest-elevated/80 text-forest-muted border-forest-border',
   finished: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
   paused: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
 }
@@ -187,8 +193,8 @@ function ImportToast({
       role="status"
       className={`fixed bottom-4 left-1/2 z-50 w-[min(92vw,30rem)] -translate-x-1/2 rounded-xl border px-4 py-3 text-sm shadow-2xl backdrop-blur ${
         hasIssues
-          ? 'border-amber-500/40 bg-slate-950/95 text-amber-100'
-          : 'border-emerald-500/40 bg-slate-950/95 text-emerald-100'
+          ? 'border-amber-500/40 bg-forest-bg/95 text-amber-100'
+          : 'border-emerald-500/40 bg-forest-bg/95 text-emerald-100'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -201,7 +207,7 @@ function ImportToast({
             )}
             <span className="font-medium">{primaryMessage}</span>
             {result.duplicates.length > 0 && (
-              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-300">
+              <span className="rounded bg-forest-elevated px-1.5 py-0.5 text-[11px] text-forest-muted">
                 {result.duplicates.length} duplicate
                 {result.duplicates.length === 1 ? '' : 's'}
               </span>
@@ -219,7 +225,7 @@ function ImportToast({
           </div>
 
           {totalSkipped > 0 && hasIssues && (
-            <p className="truncate pl-6 text-xs text-slate-300/90">
+            <p className="truncate pl-6 text-xs text-forest-muted/90">
               {result.items
                 .filter((item) => item.status !== 'imported')
                 .slice(0, 2)
@@ -233,7 +239,7 @@ function ImportToast({
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss notification"
-          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100 -my-1.5 -mr-2"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text -my-1.5 -mr-2"
         >
           <X className="h-4 w-4" />
         </button>
@@ -524,12 +530,14 @@ export function LibraryView({
 
   return (
     <div
-      className="relative flex min-h-full flex-col bg-[#0b1120] text-slate-100"
+      className="relative flex min-h-full flex-col overflow-x-hidden bg-forest-bg text-forest-text"
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
+      <ForestHillsBackdrop />
+
       <input
         ref={fileInputRef}
         type="file"
@@ -540,20 +548,17 @@ export function LibraryView({
         aria-label="Import book files"
       />
 
-      <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-slate-950/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6">
+      <header className="sticky top-0 z-20 border-b border-forest-border/80 bg-forest-bg/95 backdrop-blur">
+        <HeaderFireflies />
+        <div className="relative z-10 mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
-            <img
-              src="/favicon.svg"
-              alt=""
-              className="h-9 w-9 shrink-0 rounded-lg"
-            />
+            <ForestLeafLogo className="h-9 w-9" />
             <div className="min-w-0">
-              <h1 className="truncate text-base font-semibold leading-tight tracking-tight text-slate-50 sm:text-lg">
+              <h1 className="truncate text-base font-semibold leading-tight tracking-tight text-forest-text sm:text-lg">
                 Sanctum
               </h1>
-              <p className="truncate text-[11px] text-slate-400 sm:text-xs">
-                Your offline library
+              <p className="truncate text-[11px] text-forest-muted sm:text-xs">
+                Your quiet corner to read
               </p>
             </div>
           </div>
@@ -566,13 +571,13 @@ export function LibraryView({
                   onClick={() => setStorageOpen((open) => !open)}
                   aria-expanded={storageOpen}
                   aria-haspopup="dialog"
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-slate-800 bg-slate-900/90 px-3 text-xs font-medium text-slate-200 transition-colors hover:border-slate-700 hover:bg-slate-800"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-forest-border bg-forest-surface/90 px-3 text-xs font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated"
                 >
                   <ShieldCheck
                     className={`h-3.5 w-3.5 ${
                       storageStatus.persisted
                         ? 'text-emerald-400'
-                        : 'text-sky-400'
+                        : 'text-forest-accent'
                     }`}
                   />
                   <span>Saved on this device</span>
@@ -582,56 +587,56 @@ export function LibraryView({
                   <div
                     role="dialog"
                     aria-label="Storage details"
-                    className="absolute right-0 top-full z-40 mt-2 w-64 rounded-xl border border-slate-700 bg-slate-900 p-3.5 text-xs shadow-2xl"
+                    className="absolute right-0 top-full z-40 mt-2 w-64 rounded-xl border border-forest-border bg-forest-surface p-3.5 text-xs shadow-2xl"
                   >
                     <div className="flex items-center justify-between gap-2 pb-2">
-                      <span className="font-semibold text-slate-100">
+                      <span className="font-semibold text-forest-text">
                         Local Vault Storage
                       </span>
                       <button
                         type="button"
                         onClick={() => setStorageOpen(false)}
                         aria-label="Close storage details"
-                        className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                        className="rounded p-1 text-forest-muted hover:bg-forest-elevated hover:text-forest-text"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                    <dl className="space-y-1.5 border-t border-slate-800 pt-2 text-[11px]">
+                    <dl className="space-y-1.5 border-t border-forest-border pt-2 text-[11px]">
                       <div className="flex items-center justify-between">
-                        <dt className="inline-flex items-center gap-1.5 text-slate-400">
+                        <dt className="inline-flex items-center gap-1.5 text-forest-muted">
                           {storageStatus.backend === 'opfs' ? (
-                            <HardDrive className="h-3.5 w-3.5 text-sky-400" />
+                            <HardDrive className="h-3.5 w-3.5 text-forest-accent" />
                           ) : (
                             <Database className="h-3.5 w-3.5 text-amber-400" />
                           )}
                           Engine
                         </dt>
-                        <dd className="font-medium text-slate-100">
+                        <dd className="font-medium text-forest-text">
                           {engineLabel}
                         </dd>
                       </div>
                       <div className="flex items-center justify-between">
-                        <dt className="text-slate-400">Persistence</dt>
+                        <dt className="text-forest-muted">Persistence</dt>
                         <dd
                           className={
                             storageStatus.persisted
                               ? 'font-medium text-emerald-300'
-                              : 'font-medium text-slate-200'
+                              : 'font-medium text-forest-text'
                           }
                         >
                           {storageStatus.persisted ? 'Persisted' : 'Standard'}
                         </dd>
                       </div>
                       <div className="flex items-center justify-between">
-                        <dt className="text-slate-400">Used</dt>
-                        <dd className="tabular-nums text-slate-100">
+                        <dt className="text-forest-muted">Used</dt>
+                        <dd className="tabular-nums text-forest-text">
                           {formatMegabytes(storageStatus.usage)}
                         </dd>
                       </div>
                       <div className="flex items-center justify-between">
-                        <dt className="text-slate-400">Quota</dt>
-                        <dd className="tabular-nums text-slate-300">
+                        <dt className="text-forest-muted">Quota</dt>
+                        <dd className="tabular-nums text-forest-muted">
                           {formatMegabytes(storageStatus.quota)}
                         </dd>
                       </div>
@@ -646,11 +651,11 @@ export function LibraryView({
               onClick={onOpenGlobalSearch}
               title="Search across library metadata, highlights, notes, and indexed text (Ctrl+K)"
               aria-label="Search library"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-sky-500/50 hover:bg-slate-800 sm:px-3"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-lg border border-forest-border bg-forest-surface px-2.5 text-sm font-medium text-forest-text transition-colors hover:border-forest-accent/50 hover:bg-forest-elevated sm:px-3"
             >
-              <Search className="h-4 w-4 text-sky-400" />
+              <Search className="h-4 w-4 text-forest-accent" />
               <span className="hidden md:inline">Search</span>
-              <kbd className="hidden rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[10px] font-normal text-slate-400 xl:inline">
+              <kbd className="hidden rounded border border-forest-border bg-forest-bg px-1.5 py-0.5 text-[10px] font-normal text-forest-muted xl:inline">
                 Ctrl+K
               </kbd>
             </button>
@@ -659,7 +664,7 @@ export function LibraryView({
               type="button"
               disabled={anyBusy}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-sky-500 px-3 text-sm font-medium text-slate-950 transition-colors hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60 sm:px-3.5"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-forest-accent px-3 text-sm font-medium text-forest-bg transition-colors hover:bg-forest-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:px-3.5"
             >
               {importing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -680,9 +685,9 @@ export function LibraryView({
                 aria-haspopup="menu"
                 aria-expanded={moreOpen}
                 aria-label="More tools"
-                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 sm:px-3"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-forest-border bg-forest-surface px-2.5 text-sm font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated sm:px-3"
               >
-                <MoreVertical className="h-4 w-4 text-slate-300" />
+                <MoreVertical className="h-4 w-4 text-forest-muted" />
                 <span className="hidden sm:inline">More</span>
                 {vocabDueCount > 0 && (
                   <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-emerald-300">
@@ -695,21 +700,21 @@ export function LibraryView({
                 <div
                   role="menu"
                   aria-label="Library tools"
-                  className="absolute right-0 top-full z-40 mt-2 w-64 rounded-xl border border-slate-700 bg-slate-900 p-1.5 shadow-2xl"
+                  className="absolute right-0 top-full z-40 mt-2 w-64 rounded-xl border border-forest-border bg-forest-surface p-1.5 shadow-2xl"
                 >
                   {storageStatus && (
-                    <div className="mb-1 border-b border-slate-800 px-3 py-2 text-[11px] lg:hidden">
-                      <p className="inline-flex items-center gap-1.5 font-medium text-slate-100">
+                    <div className="mb-1 border-b border-forest-border px-3 py-2 text-[11px] lg:hidden">
+                      <p className="inline-flex items-center gap-1.5 font-medium text-forest-text">
                         <ShieldCheck
                           className={`h-3.5 w-3.5 ${
                             storageStatus.persisted
                               ? 'text-emerald-400'
-                              : 'text-sky-400'
+                              : 'text-forest-accent'
                           }`}
                         />
                         Saved on this device
                       </p>
-                      <p className="mt-0.5 text-slate-400">
+                      <p className="mt-0.5 text-forest-muted">
                         {engineLabel} ·{' '}
                         {storageStatus.persisted ? 'Persisted' : 'Standard'} ·{' '}
                         {formatMegabytes(storageStatus.usage)} used
@@ -724,9 +729,9 @@ export function LibraryView({
                       setMoreOpen(false)
                       onOpenAnalytics()
                     }}
-                    className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-200 transition-colors hover:bg-slate-800"
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-forest-text transition-colors hover:bg-forest-elevated"
                   >
-                    <BarChart3 className="h-4 w-4 shrink-0 text-sky-400" />
+                    <BarChart3 className="h-4 w-4 shrink-0 text-forest-accent" />
                     <span>Insights</span>
                   </button>
 
@@ -737,9 +742,9 @@ export function LibraryView({
                       setMoreOpen(false)
                       onOpenOpdsCatalogs()
                     }}
-                    className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-200 transition-colors hover:bg-slate-800"
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-forest-text transition-colors hover:bg-forest-elevated"
                   >
-                    <Globe className="h-4 w-4 shrink-0 text-sky-400" />
+                    <Globe className="h-4 w-4 shrink-0 text-forest-accent" />
                     <span>Catalogs (OPDS)</span>
                   </button>
 
@@ -750,7 +755,7 @@ export function LibraryView({
                       setMoreOpen(false)
                       onOpenVocabulary()
                     }}
-                    className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-slate-200 transition-colors hover:bg-slate-800"
+                    className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-forest-text transition-colors hover:bg-forest-elevated"
                   >
                     <span className="inline-flex items-center gap-3">
                       <GraduationCap className="h-4 w-4 shrink-0 text-emerald-400" />
@@ -770,7 +775,7 @@ export function LibraryView({
                       setMoreOpen(false)
                       onOpenBackup()
                     }}
-                    className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-200 transition-colors hover:bg-slate-800"
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-forest-text transition-colors hover:bg-forest-elevated"
                   >
                     <Lock className="h-4 w-4 shrink-0 text-emerald-400" />
                     <span>Backup / Sync</span>
@@ -783,9 +788,9 @@ export function LibraryView({
                       setMoreOpen(false)
                       onOpenConverter()
                     }}
-                    className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-200 transition-colors hover:bg-slate-800"
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-forest-text transition-colors hover:bg-forest-elevated"
                   >
-                    <Sparkles className="h-4 w-4 shrink-0 text-sky-400" />
+                    <Sparkles className="h-4 w-4 shrink-0 text-forest-accent" />
                     <span>Convert</span>
                   </button>
 
@@ -798,9 +803,9 @@ export function LibraryView({
                         setMoreOpen(false)
                         void onMountFolder()
                       }}
-                      className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-200 transition-colors hover:bg-slate-800 disabled:opacity-50"
+                      className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-forest-text transition-colors hover:bg-forest-elevated disabled:opacity-50"
                     >
-                      <FolderPlus className="h-4 w-4 shrink-0 text-sky-400" />
+                      <FolderPlus className="h-4 w-4 shrink-0 text-forest-accent" />
                       <span>Mount Folder</span>
                     </button>
                   )}
@@ -811,13 +816,13 @@ export function LibraryView({
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-3 py-4 sm:gap-5 sm:px-6 sm:py-5">
+      <main className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-3 py-4 sm:gap-5 sm:px-6 sm:py-5">
         {anyBusy && importProgress && (
           <div
             role="status"
-            className="flex items-center gap-3 rounded-xl border border-sky-500/30 bg-sky-950/30 px-4 py-3 text-sm text-sky-100"
+            className="flex items-center gap-3 rounded-xl border border-forest-accent/30 bg-forest-surface/30 px-4 py-3 text-sm text-forest-text"
           >
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sky-400" />
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-forest-accent" />
             <span className="truncate">
               {importProgress.total > 0 ? (
                 <>
@@ -856,14 +861,14 @@ export function LibraryView({
         {mountedFolders.length > 0 && (
           <section
             aria-label="Mounted local folders"
-            className="rounded-xl border border-slate-800/90 bg-slate-900/50 p-3.5"
+            className="rounded-xl border border-forest-border/90 bg-forest-surface/50 p-3.5"
           >
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <h2 className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                <Folder className="h-3.5 w-3.5 text-sky-400" />
+              <h2 className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-forest-muted">
+                <Folder className="h-3.5 w-3.5 text-forest-accent" />
                 Mounted Folders
               </h2>
-              <span className="hidden text-[11px] text-slate-500 sm:inline">
+              <span className="hidden text-[11px] text-forest-dim sm:inline">
                 Zero-copy read-only links — files remain on disk
               </span>
             </div>
@@ -876,26 +881,26 @@ export function LibraryView({
                 return (
                   <div
                     key={folder.id}
-                    className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-1.5 text-xs"
+                    className="flex flex-wrap items-center gap-2 rounded-lg border border-forest-border bg-forest-bg/80 px-3 py-1.5 text-xs"
                   >
                     <div className="flex items-center gap-2">
-                      <Folder className="h-4 w-4 text-sky-400" />
-                      <span className="font-medium text-slate-100">
+                      <Folder className="h-4 w-4 text-forest-accent" />
+                      <span className="font-medium text-forest-text">
                         {folder.name}
                       </span>
-                      <span className="rounded bg-slate-800 px-1.5 py-0.5 tabular-nums text-slate-400">
+                      <span className="rounded bg-forest-elevated px-1.5 py-0.5 tabular-nums text-forest-muted">
                         {folder.bookCount}{' '}
                         {folder.bookCount === 1 ? 'book' : 'books'}
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1 border-l border-slate-800 pl-2">
+                    <div className="flex items-center gap-1 border-l border-forest-border pl-2">
                       <button
                         type="button"
                         disabled={anyBusy}
                         onClick={() => void onRescanFolder(folder.id)}
                         title="Rescan folder for new or removed books (also re-authorizes read access)"
-                        className="inline-flex min-h-[44px] items-center gap-1 rounded px-2.5 text-slate-300 transition-colors hover:bg-slate-800 hover:text-sky-300 disabled:opacity-40"
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded px-2.5 text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-accent-hover disabled:opacity-40"
                       >
                         {isBusy ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -910,7 +915,7 @@ export function LibraryView({
                           <button
                             type="button"
                             onClick={() => setConfirmUnmountId(null)}
-                            className="inline-flex min-h-[44px] items-center rounded px-2.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200"
+                            className="inline-flex min-h-[44px] items-center rounded px-2.5 text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text"
                           >
                             Cancel
                           </button>
@@ -931,7 +936,7 @@ export function LibraryView({
                           disabled={anyBusy}
                           onClick={() => void handleUnmountClick(folder)}
                           title="Unmount folder (removes links from Sanctum only; keeps files on disk)"
-                          className="inline-flex min-h-[44px] items-center gap-1 rounded px-2.5 text-slate-400 transition-colors hover:bg-red-500/15 hover:text-red-300 disabled:opacity-40"
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded px-2.5 text-forest-muted transition-colors hover:bg-red-500/15 hover:text-red-300 disabled:opacity-40"
                         >
                           <Unlink className="h-3.5 w-3.5" />
                           Unmount
@@ -947,14 +952,12 @@ export function LibraryView({
 
         {books.length === 0 ? (
           <div className="flex flex-1 items-center justify-center py-12">
-            <div className="flex w-full max-w-xl flex-col items-center rounded-2xl border border-dashed border-slate-700 bg-slate-900/40 px-6 py-12 text-center sm:px-8">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-700/80 bg-slate-800/80 text-sky-400">
-                <BookOpen className="h-7 w-7" />
-              </div>
-              <h2 className="mt-5 text-lg font-semibold text-slate-100">
-                Your local vault is empty
+            <div className="flex w-full max-w-xl flex-col items-center rounded-2xl border border-dashed border-forest-border bg-forest-surface/85 px-6 py-12 text-center backdrop-blur sm:px-8">
+              <SaplingIllustration />
+              <h2 className="mt-4 text-lg font-semibold text-forest-text">
+                Plant your first book
               </h2>
-              <p className="mt-2 max-w-md text-sm text-slate-400">
+              <p className="mt-2 max-w-md text-sm text-forest-muted">
                 Drop e-books anywhere on this page or import files. Books are
                 checked for DRM, deduplicated with SHA-256, and never leave this
                 device.
@@ -964,7 +967,7 @@ export function LibraryView({
                   type="button"
                   disabled={anyBusy}
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-sky-500 px-5 text-sm font-semibold text-slate-950 transition-colors hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-forest-accent px-5 text-sm font-semibold text-forest-bg transition-colors hover:bg-forest-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Upload className="h-4 w-4" />
                   Import Books
@@ -973,7 +976,7 @@ export function LibraryView({
                   type="button"
                   disabled={anyBusy}
                   onClick={() => void onTrySampleBook()}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-950/70 px-4 text-sm font-medium text-sky-300 transition-colors hover:border-sky-500/50 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-forest-border bg-forest-bg/70 px-4 text-sm font-medium text-forest-accent-hover transition-colors hover:border-forest-accent/50 hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Sparkles className="h-4 w-4" />
                   Try a sample book
@@ -983,7 +986,7 @@ export function LibraryView({
                 {SUPPORTED_EXTENSIONS.map((ext) => (
                   <span
                     key={ext}
-                    className="rounded border border-slate-700/80 bg-slate-950/60 px-2 py-0.5 font-mono text-[11px] uppercase text-slate-400"
+                    className="rounded border border-forest-border/80 bg-forest-bg/60 px-2 py-0.5 font-mono text-[11px] uppercase text-forest-muted"
                   >
                     {ext.slice(1)}
                   </span>
@@ -996,7 +999,7 @@ export function LibraryView({
             <div className="space-y-2.5">
               <div className="flex items-center gap-2">
                 <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forest-dim" />
                   <input
                     type="search"
                     value={filters.query}
@@ -1005,7 +1008,7 @@ export function LibraryView({
                     }
                     placeholder="Filter title, author, series, tag…"
                     aria-label="Filter library"
-                    className="min-h-[44px] w-full rounded-xl border border-slate-800 bg-slate-900/80 py-2 pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-500"
+                    className="min-h-[44px] w-full rounded-xl border border-forest-border bg-forest-surface/80 py-2 pl-9 pr-3 text-sm text-forest-text placeholder:text-forest-dim outline-none focus:border-forest-accent"
                   />
                 </div>
 
@@ -1016,14 +1019,14 @@ export function LibraryView({
                   aria-controls="library-collapsible-filters"
                   className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors ${
                     filtersOpen || activeFilterCount > 0
-                      ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
-                      : 'border-slate-800 bg-slate-900/80 text-slate-200 hover:border-slate-700'
+                      ? 'border-forest-accent/50 bg-forest-accent/15 text-forest-text'
+                      : 'border-forest-border bg-forest-surface/80 text-forest-text hover:border-forest-border'
                   }`}
                 >
-                  <SlidersHorizontal className="h-4 w-4 text-sky-400" />
+                  <SlidersHorizontal className="h-4 w-4 text-forest-accent" />
                   <span>Filters</span>
                   {activeFilterCount > 0 && (
-                    <span className="rounded-full bg-sky-500 px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-slate-950">
+                    <span className="rounded-full bg-forest-accent px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-forest-bg">
                       {activeFilterCount}
                     </span>
                   )}
@@ -1048,8 +1051,8 @@ export function LibraryView({
                       }
                       className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors ${
                         active
-                          ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
-                          : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                          ? 'border-forest-accent/50 bg-forest-accent/15 text-forest-text'
+                          : 'border-forest-border bg-forest-bg/60 text-forest-muted hover:border-forest-border hover:text-forest-text'
                       }`}
                     >
                       <span>{tab.label}</span>
@@ -1064,7 +1067,7 @@ export function LibraryView({
               {filtersOpen && (
                 <div
                   id="library-collapsible-filters"
-                  className="space-y-3 rounded-xl border border-slate-800/90 bg-slate-900/60 p-3.5"
+                  className="space-y-3 rounded-xl border border-forest-border/90 bg-forest-surface/60 p-3.5"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1077,7 +1080,7 @@ export function LibraryView({
                             shelfId: e.target.value || null,
                           }))
                         }
-                        className="min-h-[44px] rounded-lg border border-slate-700/90 bg-slate-950 px-3 text-xs text-slate-200 outline-none focus:border-sky-500"
+                        className="min-h-[44px] rounded-lg border border-forest-border/90 bg-forest-bg px-3 text-xs text-forest-text outline-none focus:border-forest-accent"
                       >
                         <option value="">All Shelves</option>
                         {shelves.map((shelf) => (
@@ -1093,7 +1096,7 @@ export function LibraryView({
                           onClick={() => void handleDeleteActiveShelf()}
                           title="Delete selected shelf (books remain in library)"
                           aria-label="Delete selected shelf"
-                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-700/90 bg-slate-950 text-slate-400 transition-colors hover:border-red-500/40 hover:text-red-300"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-forest-border/90 bg-forest-bg text-forest-muted transition-colors hover:border-red-500/40 hover:text-red-300"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -1115,12 +1118,12 @@ export function LibraryView({
                             }}
                             placeholder="Shelf name…"
                             autoFocus
-                            className="min-h-[44px] w-32 rounded-lg border border-sky-500/60 bg-slate-950 px-2.5 text-xs text-slate-100 outline-none"
+                            className="min-h-[44px] w-32 rounded-lg border border-forest-accent/60 bg-forest-bg px-2.5 text-xs text-forest-text outline-none"
                           />
                           <button
                             type="button"
                             onClick={() => void handleQuickCreateShelf()}
-                            className="min-h-[44px] rounded-lg bg-sky-500 px-3 text-xs font-medium text-slate-950 hover:bg-sky-400"
+                            className="min-h-[44px] rounded-lg bg-forest-accent px-3 text-xs font-medium text-forest-bg hover:bg-forest-accent-hover"
                           >
                             Add
                           </button>
@@ -1128,7 +1131,7 @@ export function LibraryView({
                             type="button"
                             onClick={() => setShowShelfCreator(false)}
                             aria-label="Cancel new shelf"
-                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-forest-muted hover:bg-forest-elevated hover:text-forest-text"
                           >
                             <X className="h-4 w-4" />
                           </button>
@@ -1137,7 +1140,7 @@ export function LibraryView({
                         <button
                           type="button"
                           onClick={() => setShowShelfCreator(true)}
-                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-700/90 bg-slate-950 px-3 text-xs text-slate-300 transition-colors hover:border-sky-500/50 hover:text-sky-300"
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-forest-border/90 bg-forest-bg px-3 text-xs text-forest-muted transition-colors hover:border-forest-accent/50 hover:text-forest-accent-hover"
                         >
                           <Plus className="h-3.5 w-3.5" />
                           New Shelf
@@ -1154,7 +1157,7 @@ export function LibraryView({
                           readingTime: e.target.value as ReadingTimeFilter,
                         }))
                       }
-                      className="min-h-[44px] rounded-lg border border-slate-700/90 bg-slate-950 px-3 text-xs text-slate-200 outline-none focus:border-sky-500"
+                      className="min-h-[44px] rounded-lg border border-forest-border/90 bg-forest-bg px-3 text-xs text-forest-text outline-none focus:border-forest-accent"
                     >
                       <option value="any">Any length</option>
                       <option value="quick">Quick (&lt; 2h)</option>
@@ -1171,7 +1174,7 @@ export function LibraryView({
                           sort: e.target.value as LibrarySortOption,
                         }))
                       }
-                      className="min-h-[44px] rounded-lg border border-slate-700/90 bg-slate-950 px-3 text-xs text-slate-200 outline-none focus:border-sky-500"
+                      className="min-h-[44px] rounded-lg border border-forest-border/90 bg-forest-bg px-3 text-xs text-forest-text outline-none focus:border-forest-accent"
                     >
                       <option value="recently_opened">Recently Opened</option>
                       <option value="recently_added">Recently Added</option>
@@ -1188,11 +1191,11 @@ export function LibraryView({
                       onClick={toggleGroupBySeries}
                       className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${
                         groupBySeries
-                          ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
-                          : 'border-slate-700/90 bg-slate-950 text-slate-300 hover:border-slate-600'
+                          ? 'border-forest-accent/50 bg-forest-accent/15 text-forest-text'
+                          : 'border-forest-border/90 bg-forest-bg text-forest-muted hover:border-forest-border'
                       }`}
                     >
-                      <Layers className="h-3.5 w-3.5 text-sky-400" />
+                      <Layers className="h-3.5 w-3.5 text-forest-accent" />
                       <span>Group by Series</span>
                     </button>
 
@@ -1202,12 +1205,12 @@ export function LibraryView({
                         disabled={refreshingCovers || anyBusy}
                         onClick={() => void onRefreshMissingCovers()}
                         title={`Scan ${missingEpubCoverCount} EPUB book${missingEpubCoverCount === 1 ? '' : 's'} missing covers`}
-                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-700/90 bg-slate-950 px-3 text-xs text-slate-300 transition-colors hover:border-sky-500/50 hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-forest-border/90 bg-forest-bg px-3 text-xs text-forest-muted transition-colors hover:border-forest-accent/50 hover:text-forest-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {refreshingCovers ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-forest-accent" />
                         ) : (
-                          <ImagePlus className="h-3.5 w-3.5 text-sky-400" />
+                          <ImagePlus className="h-3.5 w-3.5 text-forest-accent" />
                         )}
                         <span>Find Missing Covers</span>
                       </button>
@@ -1219,7 +1222,7 @@ export function LibraryView({
                         onClick={() =>
                           setFilters(DEFAULT_LIBRARY_FILTER_STATE)
                         }
-                        className="min-h-[44px] rounded-lg px-3 text-xs font-medium text-sky-400 hover:bg-slate-800 hover:text-sky-300"
+                        className="min-h-[44px] rounded-lg px-3 text-xs font-medium text-forest-accent hover:bg-forest-elevated hover:text-forest-accent-hover"
                       >
                         Clear filters
                       </button>
@@ -1227,8 +1230,8 @@ export function LibraryView({
                   </div>
 
                   {allTags.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-800/70 pt-2.5">
-                      <span className="mr-1 text-[11px] uppercase tracking-wider text-slate-500">
+                    <div className="flex flex-wrap items-center gap-1.5 border-t border-forest-border/70 pt-2.5">
+                      <span className="mr-1 text-[11px] uppercase tracking-wider text-forest-dim">
                         Tags:
                       </span>
                       {allTags.map((tag) => {
@@ -1245,8 +1248,8 @@ export function LibraryView({
                             }
                             className={`min-h-[36px] rounded-full border px-3 text-xs transition-colors ${
                               active
-                                ? 'border-sky-500/50 bg-sky-500/20 text-sky-200'
-                                : 'border-slate-700/80 bg-slate-950/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                                ? 'border-forest-accent/50 bg-forest-accent/20 text-forest-text'
+                                : 'border-forest-border/80 bg-forest-bg/60 text-forest-muted hover:border-forest-border hover:text-forest-text'
                             }`}
                           >
                             #{tag}
@@ -1260,14 +1263,14 @@ export function LibraryView({
             </div>
 
             {visibleBooks.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-700 bg-slate-900/30 px-6 py-12 text-center">
-                <p className="text-sm font-medium text-slate-300">
+              <div className="rounded-xl border border-dashed border-forest-border bg-forest-surface/30 px-6 py-12 text-center">
+                <p className="text-sm font-medium text-forest-muted">
                   No books match your active filters.
                 </p>
                 <button
                   type="button"
                   onClick={() => setFilters(DEFAULT_LIBRARY_FILTER_STATE)}
-                  className="mt-3 min-h-[44px] rounded-lg px-4 text-xs font-medium text-sky-400 hover:bg-slate-800 hover:text-sky-300"
+                  className="mt-3 min-h-[44px] rounded-lg px-4 text-xs font-medium text-forest-accent hover:bg-forest-elevated hover:text-forest-accent-hover"
                 >
                   Reset filters
                 </button>
@@ -1296,7 +1299,7 @@ export function LibraryView({
                   return (
                     <article
                       key={book.id}
-                      className="group relative flex flex-col rounded-xl border border-slate-800 bg-slate-900/70 transition-all hover:border-slate-700 hover:bg-slate-900"
+                      className="group relative flex flex-col rounded-xl border border-forest-border bg-forest-surface/70 transition-all hover:border-forest-border hover:bg-forest-surface"
                     >
                       <button
                         type="button"
@@ -1305,9 +1308,9 @@ export function LibraryView({
                           setConfirmDeleteId(null)
                           onOpenBook(book)
                         }}
-                        className="flex flex-1 flex-col overflow-hidden rounded-t-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                        className="flex flex-1 flex-col overflow-hidden rounded-t-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-forest-accent"
                       >
-                        <div className="relative aspect-[2/3] w-full overflow-hidden bg-slate-950">
+                        <div className="relative aspect-[2/3] w-full overflow-hidden bg-forest-bg">
                           {book.coverDataUrl ? (
                             <img
                               src={book.coverDataUrl}
@@ -1320,29 +1323,29 @@ export function LibraryView({
                               className={`flex h-full w-full flex-col justify-between bg-gradient-to-br p-4 ${COVER_GRADIENTS[book.format]}`}
                             >
                               <div className="space-y-1.5">
-                                <p className="line-clamp-4 text-sm font-semibold leading-snug text-slate-100">
+                                <p className="line-clamp-4 text-sm font-semibold leading-snug text-forest-text">
                                   {mainTitle}
                                 </p>
-                                <p className="line-clamp-2 text-xs text-slate-400">
+                                <p className="line-clamp-2 text-xs text-forest-muted">
                                   {displayAuthor}
                                 </p>
                               </div>
-                              <div className="h-px w-8 bg-sky-400/50" />
+                              <div className="h-px w-8 bg-forest-accent-hover/50" />
                             </div>
                           )}
 
                           {isLinked && (
                             <span
                               title={`Zero-copy link from mounted folder${book.relativePath ? `: ${book.relativePath}` : ''}`}
-                              className="absolute right-2 top-2 inline-flex items-center gap-1 rounded border border-slate-500/40 bg-slate-950/80 px-1.5 py-0.5 text-[10px] font-medium text-sky-200 backdrop-blur"
+                              className="absolute right-2 top-2 inline-flex items-center gap-1 rounded border border-forest-border/40 bg-forest-bg/80 px-1.5 py-0.5 text-[10px] font-medium text-forest-text backdrop-blur"
                             >
-                              <Folder className="h-2.5 w-2.5 text-sky-400" />
+                              <Folder className="h-2.5 w-2.5 text-forest-accent" />
                               Linked
                             </span>
                           )}
 
                           {book.seriesName && (
-                            <span className="absolute bottom-2 left-2 max-w-[90%] truncate rounded border border-slate-600/50 bg-slate-950/85 px-1.5 py-0.5 text-[10px] font-medium text-slate-200 backdrop-blur">
+                            <span className="absolute bottom-2 left-2 max-w-[90%] truncate rounded border border-forest-border/50 bg-forest-bg/85 px-1.5 py-0.5 text-[10px] font-medium text-forest-text backdrop-blur">
                               {book.seriesName}
                               {book.seriesIndex !== undefined
                                 ? ` #${book.seriesIndex}`
@@ -1355,23 +1358,23 @@ export function LibraryView({
                           <div className="space-y-1">
                             <div>
                               <h3
-                                className="line-clamp-2 text-sm font-medium leading-snug text-slate-100 group-hover:text-sky-300"
+                                className="line-clamp-2 text-sm font-medium leading-snug text-forest-text group-hover:text-forest-accent-hover"
                                 title={book.title}
                               >
                                 {mainTitle}
                               </h3>
                               {subtitle && (
-                                <p className="mt-0.5 hidden text-[11px] text-slate-500 sm:line-clamp-1">
+                                <p className="mt-0.5 hidden text-[11px] text-forest-dim sm:line-clamp-1">
                                   {subtitle}
                                 </p>
                               )}
-                              <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">
+                              <p className="mt-0.5 line-clamp-1 text-xs text-forest-muted">
                                 {displayAuthor}
                               </p>
                             </div>
 
-                            <p className="inline-flex flex-wrap items-center gap-1 text-[11px] text-slate-400">
-                              <span className="font-mono text-[10px] font-semibold uppercase tracking-wide text-slate-300">
+                            <p className="inline-flex flex-wrap items-center gap-1 text-[11px] text-forest-muted">
+                              <span className="font-mono text-[10px] font-semibold uppercase tracking-wide text-forest-muted">
                                 {book.format}
                               </span>
                               {readMinutes !== undefined && (
@@ -1390,7 +1393,7 @@ export function LibraryView({
                                 {bookShelfNames.slice(0, 2).map((name) => (
                                   <span
                                     key={name}
-                                    className="max-w-full truncate rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] text-sky-300"
+                                    className="max-w-full truncate rounded bg-forest-accent/10 px-1.5 py-0.5 text-[10px] text-forest-accent-hover"
                                   >
                                     {name}
                                   </span>
@@ -1399,15 +1402,13 @@ export function LibraryView({
                             )}
                           </div>
 
-                          <div className="space-y-1">
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                              <div
-                                className="h-full rounded-full bg-sky-400 transition-[width] duration-200"
-                                style={{ width: `${percent}%` }}
-                              />
-                            </div>
-                            <div className="flex items-center justify-between text-[11px] tabular-nums text-slate-500">
-                              <span>{percent}% read</span>
+                          <div className="space-y-0.5">
+                            <VineProgressBar
+                              percent={percent}
+                              label={`${mainTitle} reading progress`}
+                            />
+                            <div className="flex items-center justify-between text-[11px] tabular-nums text-forest-dim">
+                              <span>{percent}% grown</span>
                               <span>{formatMegabytes(book.fileSize)}</span>
                             </div>
                           </div>
@@ -1416,7 +1417,7 @@ export function LibraryView({
 
                       <div
                         data-card-menu-root
-                        className="relative flex items-center justify-between gap-1 border-t border-slate-800/80 pl-2.5 pr-1"
+                        className="relative flex items-center justify-between gap-1 border-t border-forest-border/80 pl-2.5 pr-1"
                       >
                         <span
                           className={`truncate rounded border px-2 py-0.5 text-[10px] font-medium ${STATUS_BADGE_STYLES[book.status]}`}
@@ -1435,7 +1436,7 @@ export function LibraryView({
                           aria-label={`Actions for ${mainTitle}`}
                           aria-haspopup="menu"
                           aria-expanded={isMenuOpen}
-                          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+                          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text"
                         >
                           <MoreVertical className="h-4 w-4" />
                         </button>
@@ -1444,7 +1445,7 @@ export function LibraryView({
                           <div
                             role="menu"
                             aria-label={`Actions for ${mainTitle}`}
-                            className="absolute bottom-full right-1 z-30 mb-1.5 w-56 rounded-xl border border-slate-700 bg-slate-900 p-1.5 shadow-2xl"
+                            className="absolute bottom-full right-1 z-30 mb-1.5 w-56 rounded-xl border border-forest-border bg-forest-surface p-1.5 shadow-2xl"
                           >
                             <button
                               type="button"
@@ -1453,9 +1454,9 @@ export function LibraryView({
                                 setOpenCardMenuId(null)
                                 setEditingBook(book)
                               }}
-                              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-slate-200 hover:bg-slate-800"
+                              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-forest-text hover:bg-forest-elevated"
                             >
-                              <Pencil className="h-4 w-4 text-sky-400" />
+                              <Pencil className="h-4 w-4 text-forest-accent" />
                               Edit metadata
                             </button>
 
@@ -1469,9 +1470,9 @@ export function LibraryView({
                                   bookId: book.id,
                                 })
                               }}
-                              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-slate-200 hover:bg-slate-800"
+                              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-forest-text hover:bg-forest-elevated"
                             >
-                              <Layers className="h-4 w-4 text-sky-400" />
+                              <Layers className="h-4 w-4 text-forest-accent" />
                               Set Series &amp; Order…
                             </button>
 
@@ -1483,9 +1484,9 @@ export function LibraryView({
                                   setOpenCardMenuId(null)
                                   onOpenConverter(book)
                                 }}
-                                className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-slate-200 hover:bg-slate-800"
+                                className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-forest-text hover:bg-forest-elevated"
                               >
-                                <Sparkles className="h-4 w-4 text-sky-400" />
+                                <Sparkles className="h-4 w-4 text-forest-accent" />
                                 Convert to EPUB
                               </button>
                             )}
@@ -1498,15 +1499,15 @@ export function LibraryView({
                                   setOpenCardMenuId(null)
                                   onExportEpubToPdf(book)
                                 }}
-                                className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-slate-200 hover:bg-slate-800"
+                                className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-forest-text hover:bg-forest-elevated"
                               >
-                                <FileOutput className="h-4 w-4 text-sky-400" />
+                                <FileOutput className="h-4 w-4 text-forest-accent" />
                                 Export as PDF
                               </button>
                             )}
 
-                            <div className="my-1 border-t border-slate-800 pt-1">
-                              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                            <div className="my-1 border-t border-forest-border pt-1">
+                              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-forest-dim">
                                 Change status
                               </p>
                               {(
@@ -1529,26 +1530,26 @@ export function LibraryView({
                                     }}
                                     className={`flex min-h-[44px] w-full items-center justify-between rounded-lg px-3 text-left text-xs transition-colors ${
                                       selected
-                                        ? 'bg-sky-500/15 font-medium text-sky-200'
-                                        : 'text-slate-300 hover:bg-slate-800'
+                                        ? 'bg-forest-accent/15 font-medium text-forest-text'
+                                        : 'text-forest-muted hover:bg-forest-elevated'
                                     }`}
                                   >
                                     <span>{label}</span>
                                     {selected && (
-                                      <CheckCircle2 className="h-3.5 w-3.5 text-sky-400" />
+                                      <CheckCircle2 className="h-3.5 w-3.5 text-forest-accent" />
                                     )}
                                   </button>
                                 )
                               })}
                             </div>
 
-                            <div className="mt-1 border-t border-slate-800 pt-1">
+                            <div className="mt-1 border-t border-forest-border pt-1">
                               {isConfirming ? (
                                 <div className="flex items-center gap-1 px-1">
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteId(null)}
-                                    className="min-h-[44px] flex-1 rounded-lg px-2 text-xs text-slate-300 hover:bg-slate-800"
+                                    className="min-h-[44px] flex-1 rounded-lg px-2 text-xs text-forest-muted hover:bg-forest-elevated"
                                   >
                                     Cancel
                                   </button>
@@ -1596,7 +1597,7 @@ export function LibraryView({
                         const isCollapsed = collapsedSeries.has(group.key)
                         return (
                           <div key={group.key} className="space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-forest-border/80 pb-2">
                               <button
                                 type="button"
                                 onClick={() =>
@@ -1611,15 +1612,15 @@ export function LibraryView({
                                   })
                                 }
                                 aria-expanded={!isCollapsed}
-                                className="inline-flex min-h-[44px] items-center gap-2 text-left text-sm font-semibold text-slate-100 hover:text-sky-300"
+                                className="inline-flex min-h-[44px] items-center gap-2 text-left text-sm font-semibold text-forest-text hover:text-forest-accent-hover"
                               >
                                 {isCollapsed ? (
-                                  <ChevronRight className="h-4 w-4 text-slate-400" />
+                                  <ChevronRight className="h-4 w-4 text-forest-muted" />
                                 ) : (
-                                  <ChevronDown className="h-4 w-4 text-sky-400" />
+                                  <ChevronDown className="h-4 w-4 text-forest-accent" />
                                 )}
                                 <span>{group.name}</span>
-                                <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-400">
+                                <span className="rounded-full bg-forest-elevated px-2 py-0.5 text-[11px] font-medium tabular-nums text-forest-muted">
                                   {group.books.length}
                                 </span>
                               </button>
@@ -1631,7 +1632,7 @@ export function LibraryView({
                                     seriesName: group.name,
                                   })
                                 }
-                                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3 text-xs font-medium text-sky-300 hover:border-sky-500/40 hover:bg-slate-800"
+                                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-forest-border bg-forest-surface px-3 text-xs font-medium text-forest-accent-hover hover:border-forest-accent/40 hover:bg-forest-elevated"
                               >
                                 <Layers className="h-3.5 w-3.5" />
                                 Manage Series
@@ -1649,7 +1650,7 @@ export function LibraryView({
 
                       {groupedBooks.standalone.length > 0 && (
                         <div className="space-y-3">
-                          <h3 className="border-b border-slate-800/80 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                          <h3 className="border-b border-forest-border/80 pb-2 text-xs font-semibold uppercase tracking-wider text-forest-muted">
                             Standalone Books ({groupedBooks.standalone.length})
                           </h3>
                           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
@@ -1682,17 +1683,17 @@ export function LibraryView({
       {!lastImportResult && coverRefreshMessage && (
         <div
           role="status"
-          className="fixed bottom-4 left-1/2 z-50 flex w-[min(92vw,28rem)] -translate-x-1/2 items-center justify-between gap-3 rounded-xl border border-sky-500/40 bg-slate-950/95 px-4 py-2.5 text-sm text-sky-100 shadow-2xl backdrop-blur"
+          className="fixed bottom-4 left-1/2 z-50 flex w-[min(92vw,28rem)] -translate-x-1/2 items-center justify-between gap-3 rounded-xl border border-forest-accent/40 bg-forest-bg/95 px-4 py-2.5 text-sm text-forest-text shadow-2xl backdrop-blur"
         >
           <div className="flex items-center gap-2">
-            <ImagePlus className="h-4 w-4 shrink-0 text-sky-400" />
+            <ImagePlus className="h-4 w-4 shrink-0 text-forest-accent" />
             <span>{coverRefreshMessage}</span>
           </div>
           <button
             type="button"
             onClick={onDismissCoverRefreshMessage}
             aria-label="Dismiss cover scan notification"
-            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-sky-300/80 transition-colors hover:bg-slate-800 hover:text-sky-100 -my-1.5 -mr-2"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-forest-accent-hover/80 transition-colors hover:bg-forest-elevated hover:text-forest-text -my-1.5 -mr-2"
           >
             <X className="h-4 w-4" />
           </button>
@@ -1722,13 +1723,13 @@ export function LibraryView({
       )}
 
       {isDragging && (
-        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-6 backdrop-blur-sm">
-          <div className="flex w-full max-w-lg flex-col items-center rounded-2xl border-2 border-dashed border-sky-400 bg-slate-900/90 px-8 py-14 text-center shadow-2xl">
-            <Upload className="h-10 w-10 text-sky-400" />
-            <h2 className="mt-4 text-lg font-semibold text-slate-50">
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-forest-bg/80 p-6 backdrop-blur-sm">
+          <div className="flex w-full max-w-lg flex-col items-center rounded-2xl border-2 border-dashed border-forest-accent bg-forest-surface/90 px-8 py-14 text-center shadow-2xl">
+            <Upload className="h-10 w-10 text-forest-accent" />
+            <h2 className="mt-4 text-lg font-semibold text-forest-text">
               Drop books to import into Sanctum
             </h2>
-            <p className="mt-1.5 text-sm text-slate-400">
+            <p className="mt-1.5 text-sm text-forest-muted">
               Supports EPUB, PDF, MOBI, AZW3, FB2, and CBZ — stored locally
               offline.
             </p>
