@@ -236,50 +236,96 @@ export function ThemeHeaderAmbient({ themeId }: { themeId: AppThemeId }) {
   )
 }
 
+function buildPinePath(
+  cx: number,
+  baseY: number,
+  height: number,
+  width: number,
+): string {
+  const hw = width / 2
+  const tipY = baseY - height
+  const fmt = (n: number) => n.toFixed(1)
+  const x = (factor: number) => fmt(cx + factor * hw)
+  const y = (factor: number) => fmt(tipY + factor * height)
+
+  return [
+    `M${fmt(cx)},${fmt(tipY)}`,
+    `C${x(0.09)},${y(0.12)} ${x(0.2)},${y(0.22)} ${x(0.38)},${y(0.29)}`,
+    `Q${x(0.23)},${y(0.3)} ${x(0.14)},${y(0.27)}`,
+    `C${x(0.29)},${y(0.37)} ${x(0.46)},${y(0.46)} ${x(0.64)},${y(0.52)}`,
+    `Q${x(0.38)},${y(0.53)} ${x(0.22)},${y(0.49)}`,
+    `C${x(0.41)},${y(0.6)} ${x(0.65)},${y(0.68)} ${x(0.86)},${y(0.73)}`,
+    `Q${x(0.52)},${y(0.75)} ${x(0.3)},${y(0.7)}`,
+    `C${x(0.52)},${y(0.8)} ${x(0.78)},${y(0.86)} ${x(1)},${y(0.9)}`,
+    `Q${x(0.58)},${y(0.92)} ${x(0.1)},${y(0.89)}`,
+    `L${x(0.1)},${fmt(baseY)} L${x(-0.1)},${fmt(baseY)} L${x(-0.1)},${y(0.89)}`,
+    `Q${x(-0.58)},${y(0.92)} ${x(-1)},${y(0.9)}`,
+    `C${x(-0.78)},${y(0.86)} ${x(-0.52)},${y(0.8)} ${x(-0.3)},${y(0.7)}`,
+    `Q${x(-0.52)},${y(0.75)} ${x(-0.86)},${y(0.73)}`,
+    `C${x(-0.65)},${y(0.68)} ${x(-0.41)},${y(0.6)} ${x(-0.22)},${y(0.49)}`,
+    `Q${x(-0.38)},${y(0.53)} ${x(-0.64)},${y(0.52)}`,
+    `C${x(-0.46)},${y(0.46)} ${x(-0.29)},${y(0.37)} ${x(-0.14)},${y(0.27)}`,
+    `Q${x(-0.23)},${y(0.3)} ${x(-0.38)},${y(0.29)}`,
+    `C${x(-0.2)},${y(0.22)} ${x(-0.09)},${y(0.12)} ${fmt(cx)},${fmt(tipY)} Z`,
+  ].join(' ')
+}
+
 export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
   if (themeId === 'ember') {
     return (
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-0 h-32 overflow-hidden select-none sm:h-40"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-0 h-[116px] overflow-hidden select-none sm:h-[144px]"
       >
+        {/* Left standing muted books (fixed true aspect ratio, never stretched) */}
         <svg
-          viewBox="0 0 1440 160"
-          preserveAspectRatio="xMidYMax slice"
+          viewBox="0 0 180 112"
+          preserveAspectRatio="xMinYMax meet"
           fill="none"
-          className="h-full w-full opacity-85"
+          className="absolute bottom-3 left-3 h-[84px] w-[135px] opacity-85 sm:bottom-4 sm:left-10 sm:h-[108px] sm:w-[174px]"
         >
-          {/* Left standing muted books */}
-          <g>
-            <rect x="64" y="64" width="24" height="80" rx="2" fill="#4A3027" />
-            <rect x="92" y="48" width="20" height="96" rx="2" fill="#3D4631" />
-            <rect x="116" y="74" width="28" height="70" rx="2" fill="#63452A" />
-            <rect x="148" y="56" width="22" height="88" rx="2" fill="#523A2B" />
-            <rect x="174" y="80" width="18" height="64" rx="2" fill="#4B3B24" />
-            <rect x="68" y="78" width="16" height="3" rx="1" fill="#7D5849" opacity="0.55" />
-            <rect x="96" y="64" width="12" height="3" rx="1" fill="#677555" opacity="0.55" />
-            <rect x="152" y="72" width="14" height="3" rx="1" fill="#7E5D46" opacity="0.55" />
-          </g>
-
-          {/* Subtle center books */}
-          <g opacity="0.5">
-            <rect x="640" y="92" width="20" height="52" rx="2" fill="#403227" />
-            <rect x="664" y="78" width="24" height="66" rx="2" fill="#393D2D" />
-            <rect x="692" y="100" width="18" height="44" rx="2" fill="#543A29" />
-          </g>
-
-          {/* Right horizontal stack of 3 books */}
-          <g>
-            <rect x="1220" y="122" width="146" height="22" rx="3" fill="#4A3027" />
-            <rect x="1234" y="100" width="122" height="21" rx="3" fill="#3D4631" />
-            <rect x="1248" y="80" width="100" height="19" rx="3" fill="#63452A" />
-            <rect x="1230" y="131" width="126" height="3" rx="1" fill="#7D5849" opacity="0.5" />
-          </g>
-
-          {/* Wooden shelf plank */}
-          <rect x="0" y="144" width="1440" height="16" fill="#2B2219" />
-          <line x1="0" y1="144" x2="1440" y2="144" stroke="#463728" strokeWidth="2" />
+          <rect x="8" y="32" width="24" height="80" rx="2" fill="#4A3027" />
+          <rect x="36" y="16" width="20" height="96" rx="2" fill="#3D4631" />
+          <rect x="60" y="42" width="28" height="70" rx="2" fill="#63452A" />
+          <rect x="92" y="24" width="22" height="88" rx="2" fill="#523A2B" />
+          <rect x="118" y="48" width="18" height="64" rx="2" fill="#4B3B24" />
+          <rect x="12" y="46" width="16" height="3" rx="1" fill="#7D5849" opacity="0.55" />
+          <rect x="40" y="32" width="12" height="3" rx="1" fill="#677555" opacity="0.55" />
+          <rect x="96" y="40" width="14" height="3" rx="1" fill="#7E5D46" opacity="0.55" />
         </svg>
+
+        {/* Subtle mid-left distant shelf books on wide viewports only */}
+        <svg
+          viewBox="0 0 92 78"
+          preserveAspectRatio="xMidYMax meet"
+          fill="none"
+          className="absolute bottom-4 left-[38%] hidden h-[68px] w-[80px] opacity-45 xl:block"
+        >
+          <rect x="8" y="24" width="20" height="54" rx="2" fill="#403227" />
+          <rect x="32" y="10" width="24" height="68" rx="2" fill="#393D2D" />
+          <rect x="60" y="32" width="18" height="46" rx="2" fill="#543A29" />
+        </svg>
+
+        {/* Right horizontal stack of 3 books (fixed true aspect ratio, never stretched) */}
+        <svg
+          viewBox="0 0 170 76"
+          preserveAspectRatio="xMaxYMax meet"
+          fill="none"
+          className="absolute bottom-3 right-3 h-[56px] w-[125px] opacity-85 sm:bottom-4 sm:right-10 sm:h-[74px] sm:w-[166px]"
+        >
+          <rect x="12" y="54" width="146" height="22" rx="3" fill="#4A3027" />
+          <rect x="26" y="32" width="122" height="21" rx="3" fill="#3D4631" />
+          <rect x="40" y="12" width="100" height="19" rx="3" fill="#63452A" />
+          <rect x="22" y="63" width="126" height="3" rx="1" fill="#7D5849" opacity="0.5" />
+        </svg>
+
+        {/* Continuous wooden shelf plank spanning edge-to-edge */}
+        <div
+          className="absolute inset-x-0 bottom-0 h-3 border-t border-[#463728]/90 sm:h-4"
+          style={{
+            background: 'linear-gradient(180deg, #2E241A 0%, #211A13 100%)',
+          }}
+        />
       </div>
     )
   }
@@ -288,21 +334,36 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
     return (
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 bottom-0 z-0 h-44 overflow-hidden select-none sm:h-56"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-0 h-[116px] overflow-hidden select-none sm:h-[164px]"
       >
         <svg
-          viewBox="0 0 1440 260"
-          preserveAspectRatio="xMidYMax slice"
+          viewBox="0 0 1440 180"
+          preserveAspectRatio="none"
           fill="none"
-          className="h-full w-full opacity-95"
+          className="h-full w-full"
         >
+          <defs>
+            <linearGradient id="sanctum-plum-mist" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#16111C" stopOpacity="0" />
+              <stop offset="100%" stopColor="#1E1727" stopOpacity="0.45" />
+            </linearGradient>
+            <linearGradient id="sanctum-plum-back" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#1E1626" stopOpacity="0.72" />
+              <stop offset="100%" stopColor="#16111C" stopOpacity="0.96" />
+            </linearGradient>
+            <linearGradient id="sanctum-plum-front" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#261D31" stopOpacity="0.88" />
+              <stop offset="100%" stopColor="#1A1422" stopOpacity="0.98" />
+            </linearGradient>
+          </defs>
+          <rect width="1440" height="180" fill="url(#sanctum-plum-mist)" />
           <path
-            d="M0 162C220 112 420 198 680 156C940 114 1160 118 1440 166V260H0V162Z"
-            fill="#1C1524"
+            d="M0 94C220 56 420 120 680 88C940 58 1160 64 1440 98V180H0V94Z"
+            fill="url(#sanctum-plum-back)"
           />
           <path
-            d="M0 202C240 176 460 226 740 196C1020 166 1220 182 1440 200V260H0V202Z"
-            fill="#231B2D"
+            d="M0 126C240 106 460 146 740 122C1020 98 1220 112 1440 128V180H0V126Z"
+            fill="url(#sanctum-plum-front)"
           />
         </svg>
       </div>
@@ -312,39 +373,79 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-0 h-44 overflow-hidden select-none sm:h-56"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-0 h-[132px] overflow-hidden select-none sm:h-[192px]"
     >
+      {/* Single panoramic SVG (xMidYMax slice keeps all pines strictly 1:1 unstretched
+          across ultrawide, desktop, tablet, and phone viewports). */}
       <svg
-        viewBox="0 0 1440 260"
+        viewBox="0 0 1680 200"
         preserveAspectRatio="xMidYMax slice"
         fill="none"
-        className="h-full w-full opacity-90"
+        className="h-full w-full"
       >
+        <defs>
+          <linearGradient id="sanctum-forest-mist" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#0F1714" stopOpacity="0" />
+            <stop offset="52%" stopColor="#141F1A" stopOpacity="0.24" />
+            <stop offset="100%" stopColor="#141F1A" stopOpacity="0.54" />
+          </linearGradient>
+          <linearGradient id="sanctum-forest-back-hill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#16241D" stopOpacity="0.62" />
+            <stop offset="68%" stopColor="#121D18" stopOpacity="0.86" />
+            <stop offset="100%" stopColor="#0F1714" stopOpacity="0.96" />
+          </linearGradient>
+          <linearGradient id="sanctum-forest-front-hill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#1A2821" stopOpacity="0.86" />
+            <stop offset="65%" stopColor="#131F19" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#0F1714" stopOpacity="0.99" />
+          </linearGradient>
+        </defs>
+
+        {/* 1. Soft rising ground mist */}
+        <rect width="1680" height="200" fill="url(#sanctum-forest-mist)" />
+
+        {/* 2. Distant rolling back ridge */}
         <path
-          d="M0 158C180 116 320 122 500 154C680 186 840 128 1060 118C1230 110 1350 132 1440 150V260H0V158Z"
-          fill="#141F1A"
+          d="M0 130C210 106 410 116 610 134C810 152 1030 114 1260 110C1450 106 1575 120 1680 128V200H0V130Z"
+          fill="url(#sanctum-forest-back-hill)"
         />
-        <g fill="#141F1A" opacity="0.95">
-          <polygon points="108,140 92,188 124,188" />
-          <polygon points="108,124 96,162 120,162" />
-          <polygon points="148,148 134,192 162,192" />
-          <polygon points="148,134 138,168 158,168" />
-          <polygon points="1220,116 1204,166 1236,166" />
-          <polygon points="1220,100 1208,140 1232,140" />
-          <polygon points="1270,126 1255,172 1285,172" />
-          <polygon points="1270,110 1259,148 1281,148" />
+
+        {/* 3. Back-ridge distant pines (8 trees in sparse uneven clusters; bases tuck behind front hill) */}
+        <g fill="#15221C">
+          {/* Left-outer pair */}
+          <path d={buildPinePath(250, 164, 72, 22)} opacity="0.54" />
+          <path d={buildPinePath(286, 164, 58, 18)} opacity="0.5" />
+          {/* Left-inner lone pine */}
+          <path d={buildPinePath(495, 170, 62, 19)} opacity="0.52" />
+          {/* Center-left pair */}
+          <path d={buildPinePath(696, 172, 54, 17)} opacity="0.5" />
+          <path d={buildPinePath(726, 172, 66, 20)} opacity="0.58" />
+          {/* Center-right lone pine */}
+          <path d={buildPinePath(1016, 168, 58, 18)} opacity="0.54" />
+          {/* Right flank pair */}
+          <path d={buildPinePath(1288, 164, 74, 22)} opacity="0.58" />
+          <path d={buildPinePath(1326, 164, 58, 18)} opacity="0.5" />
         </g>
+
+        {/* 4. Foreground mist-faded rolling hill (overlaps distant pine bases for depth) */}
         <path
-          d="M0 198C160 176 340 218 560 202C790 185 960 164 1180 186C1310 199 1385 190 1440 178V260H0V198Z"
-          fill="#1A2821"
+          d="M0 156C200 142 410 166 660 156C900 146 1120 138 1360 150C1500 157 1600 152 1680 146V200H0V156Z"
+          fill="url(#sanctum-forest-front-hill)"
         />
-        <g fill="#1A2821">
-          <polygon points="48,168 30,224 66,224" />
-          <polygon points="48,148 34,192 62,192" />
-          <polygon points="88,184 74,228 102,228" />
-          <polygon points="1340,166 1322,224 1358,224" />
-          <polygon points="1340,148 1326,192 1354,192" />
-          <polygon points="1386,180 1370,226 1402,226" />
+
+        {/* 5. Mid/foreground crisper pines (7 trees across bottom-left, center flanks, bottom-right) */}
+        <g fill="#1C2E25">
+          {/* Bottom-left pair */}
+          <path d={buildPinePath(184, 200, 118, 38)} opacity="0.84" />
+          <path d={buildPinePath(226, 200, 88, 29)} opacity="0.76" />
+          {/* Lower center-left subtle pine */}
+          <path d={buildPinePath(596, 200, 76, 25)} opacity="0.76" />
+          {/* Lower center-right subtle pine */}
+          <path d={buildPinePath(1086, 200, 82, 27)} opacity="0.78" />
+          {/* Bottom-right trio */}
+          <path d={buildPinePath(1408, 200, 98, 32)} opacity="0.78" />
+          <path d={buildPinePath(1454, 200, 124, 40)} opacity="0.85" />
+          <path d={buildPinePath(1498, 200, 88, 29)} opacity="0.76" />
         </g>
       </svg>
     </div>
