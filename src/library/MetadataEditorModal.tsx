@@ -267,24 +267,24 @@ export function MetadataEditorModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-forest-bg/80 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label={`Edit metadata for ${book.title}`}
     >
-      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-forest-border/80 bg-forest-surface shadow-2xl">
+        <div className="flex items-center justify-between border-b border-forest-border px-5 py-3.5">
           <div>
-            <h2 className="text-base font-semibold text-slate-100">
+            <h2 className="text-base font-semibold text-forest-text">
               Edit Book Details
             </h2>
-            <p className="truncate text-xs text-slate-400">{book.fileName}</p>
+            <p className="truncate text-xs text-forest-muted">{book.fileName}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close editor"
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-lg p-1.5 text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text"
           >
             <X className="h-4 w-4" />
           </button>
@@ -296,7 +296,7 @@ export function MetadataEditorModal({
         >
           <div className="grid flex-1 grid-cols-1 gap-5 overflow-y-auto p-5 sm:grid-cols-[160px_1fr]">
             <div className="space-y-3">
-              <div className="aspect-[2/3] w-full overflow-hidden rounded-xl border border-slate-700/80 bg-slate-950">
+              <div className="aspect-[2/3] w-full overflow-hidden rounded-xl border border-forest-border/80 bg-forest-bg">
                 {coverDataUrl ? (
                   <img
                     src={coverDataUrl}
@@ -304,7 +304,7 @@ export function MetadataEditorModal({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center p-3 text-center text-xs text-slate-500">
+                  <div className="flex h-full w-full items-center justify-center p-3 text-center text-xs text-forest-dim">
                     Default cover placeholder
                   </div>
                 )}
@@ -323,16 +323,16 @@ export function MetadataEditorModal({
                 <button
                   type="button"
                   onClick={() => coverInputRef.current?.click()}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-700"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-forest-border bg-forest-elevated px-3 py-1.5 text-xs font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-border"
                 >
-                  <ImagePlus className="h-3.5 w-3.5 text-sky-400" />
+                  <ImagePlus className="h-3.5 w-3.5 text-forest-accent" />
                   Upload Cover
                 </button>
                 {coverDataUrl && (
                   <button
                     type="button"
                     onClick={() => setCoverDataUrl(null)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-800 px-3 py-1.5 text-xs text-slate-400 transition-colors hover:bg-slate-800 hover:text-red-300"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-forest-border px-3 py-1.5 text-xs text-forest-muted transition-colors hover:bg-forest-elevated hover:text-red-300"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Reset Cover
@@ -342,7 +342,7 @@ export function MetadataEditorModal({
               {coverError && (
                 <p className="text-[11px] text-red-300">{coverError}</p>
               )}
-              <p className="text-[11px] leading-snug text-slate-500">
+              <p className="text-[11px] leading-snug text-forest-dim">
                 Resized client-side to max 480px width (WebP/JPEG) to keep local
                 storage compact.
               </p>
@@ -351,7 +351,7 @@ export function MetadataEditorModal({
             <div className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block sm:col-span-2">
-                  <span className="mb-1 block text-xs font-medium text-slate-300">
+                  <span className="mb-1 block text-xs font-medium text-forest-muted">
                     Title
                   </span>
                   <input
@@ -359,30 +359,30 @@ export function MetadataEditorModal({
                     required
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-forest-border bg-forest-bg px-3 py-2 text-sm text-forest-text outline-none focus:border-forest-accent"
                   />
                 </label>
 
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-slate-300">
+                  <span className="mb-1 block text-xs font-medium text-forest-muted">
                     Author
                   </span>
                   <input
                     type="text"
                     value={author}
                     onChange={(e) => setAuthor(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-forest-border bg-forest-bg px-3 py-2 text-sm text-forest-text outline-none focus:border-forest-accent"
                   />
                 </label>
 
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-slate-300">
+                  <span className="mb-1 block text-xs font-medium text-forest-muted">
                     Status
                   </span>
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as BookStatus)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-forest-border bg-forest-bg px-3 py-2 text-sm text-forest-text outline-none focus:border-forest-accent"
                   >
                     {(
                       Object.entries(STATUS_LABELS) as Array<
@@ -397,7 +397,7 @@ export function MetadataEditorModal({
                 </label>
 
                 <label className="block">
-                  <span className="mb-1 block text-xs font-medium text-slate-300">
+                  <span className="mb-1 block text-xs font-medium text-forest-muted">
                     Series Name
                   </span>
                   <input
@@ -405,13 +405,13 @@ export function MetadataEditorModal({
                     placeholder="e.g., Hands-On ML"
                     value={seriesName}
                     onChange={(e) => setSeriesName(e.target.value)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-forest-border bg-forest-bg px-3 py-2 text-sm text-forest-text placeholder:text-forest-dim outline-none focus:border-forest-accent"
                   />
                 </label>
 
                 <div className="grid grid-cols-2 gap-2">
                   <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-slate-300">
+                    <span className="mb-1 block text-xs font-medium text-forest-muted">
                       Series #
                     </span>
                     <input
@@ -421,12 +421,12 @@ export function MetadataEditorModal({
                       placeholder="1"
                       value={seriesIndex}
                       onChange={(e) => setSeriesIndex(e.target.value)}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-100 placeholder:text-slate-600 outline-none focus:border-sky-500"
+                      className="w-full rounded-lg border border-forest-border bg-forest-bg px-3 py-2 text-sm tabular-nums text-forest-text placeholder:text-forest-dim outline-none focus:border-forest-accent"
                     />
                   </label>
 
                   <label className="block">
-                    <span className="mb-1 block text-xs font-medium text-slate-300">
+                    <span className="mb-1 block text-xs font-medium text-forest-muted">
                       Est. Minutes
                     </span>
                     <input
@@ -435,14 +435,14 @@ export function MetadataEditorModal({
                       max={3000}
                       value={estimatedMinutes}
                       onChange={(e) => setEstimatedMinutes(e.target.value)}
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm tabular-nums text-slate-100 outline-none focus:border-sky-500"
+                      className="w-full rounded-lg border border-forest-border bg-forest-bg px-3 py-2 text-sm tabular-nums text-forest-text outline-none focus:border-forest-accent"
                     />
                   </label>
                 </div>
               </div>
 
               <div>
-                <span className="mb-1.5 block text-xs font-medium text-slate-300">
+                <span className="mb-1.5 block text-xs font-medium text-forest-muted">
                   Shelves
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -455,8 +455,8 @@ export function MetadataEditorModal({
                         onClick={() => handleToggleShelf(shelf.id)}
                         className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
                           active
-                            ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
-                            : 'border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                            ? 'border-forest-accent/50 bg-forest-accent/15 text-forest-text'
+                            : 'border-forest-border bg-forest-bg text-forest-muted hover:border-forest-border hover:text-forest-text'
                         }`}
                       >
                         {shelf.name}
@@ -475,13 +475,13 @@ export function MetadataEditorModal({
                           void handleAddShelf()
                         }
                       }}
-                      className="w-28 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-100 placeholder:text-slate-600 outline-none focus:border-sky-500"
+                      className="w-28 rounded-md border border-forest-border bg-forest-bg px-2 py-1 text-xs text-forest-text placeholder:text-forest-dim outline-none focus:border-forest-accent"
                     />
                     <button
                       type="button"
                       onClick={() => void handleAddShelf()}
                       aria-label="Create shelf"
-                      className="rounded-md border border-slate-700 bg-slate-800 p-1 text-slate-300 transition-colors hover:border-sky-500/50 hover:text-sky-300"
+                      className="rounded-md border border-forest-border bg-forest-elevated p-1 text-forest-muted transition-colors hover:border-forest-accent/50 hover:text-forest-accent-hover"
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
@@ -490,14 +490,14 @@ export function MetadataEditorModal({
               </div>
 
               <div>
-                <span className="mb-1.5 block text-xs font-medium text-slate-300">
+                <span className="mb-1.5 block text-xs font-medium text-forest-muted">
                   Tags
                 </span>
                 <div className="mb-2 flex flex-wrap gap-1.5">
                   {tags.map((tag) => (
                     <span
                       key={tag}
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-200"
+                      className="inline-flex items-center gap-1 rounded-md border border-forest-border bg-forest-elevated px-2 py-0.5 text-xs text-forest-text"
                     >
                       {tag}
                       <button
@@ -506,7 +506,7 @@ export function MetadataEditorModal({
                         onClick={() =>
                           setTags((prev) => prev.filter((item) => item !== tag))
                         }
-                        className="text-slate-400 hover:text-red-300"
+                        className="text-forest-muted hover:text-red-300"
                       >
                         <Trash2 className="h-2.5 w-2.5" />
                       </button>
@@ -525,12 +525,12 @@ export function MetadataEditorModal({
                         handleAddTag()
                       }
                     }}
-                    className="flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-slate-100 placeholder:text-slate-600 outline-none focus:border-sky-500"
+                    className="flex-1 rounded-lg border border-forest-border bg-forest-bg px-3 py-1.5 text-xs text-forest-text placeholder:text-forest-dim outline-none focus:border-forest-accent"
                   />
                   <button
                     type="button"
                     onClick={handleAddTag}
-                    className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:bg-slate-700"
+                    className="rounded-lg border border-forest-border bg-forest-elevated px-3 py-1.5 text-xs font-medium text-forest-text transition-colors hover:bg-forest-border"
                   >
                     Add
                   </button>
@@ -538,7 +538,7 @@ export function MetadataEditorModal({
               </div>
 
               <label className="block">
-                <span className="mb-1 block text-xs font-medium text-slate-300">
+                <span className="mb-1 block text-xs font-medium text-forest-muted">
                   Description / Notes
                 </span>
                 <textarea
@@ -546,32 +546,32 @@ export function MetadataEditorModal({
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Short summary or study context…"
-                  className="w-full resize-y rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 outline-none focus:border-sky-500"
+                  className="w-full resize-y rounded-lg border border-forest-border bg-forest-bg px-3 py-2 text-sm text-forest-text placeholder:text-forest-dim outline-none focus:border-forest-accent"
                 />
               </label>
 
               {similarBooks.length > 0 && (
-                <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
-                  <h3 className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-                    <Sparkles className="h-3.5 w-3.5 text-sky-400" />
+                <section className="rounded-xl border border-forest-border bg-forest-bg/60 p-3">
+                  <h3 className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-forest-text">
+                    <Sparkles className="h-3.5 w-3.5 text-forest-accent" />
                     Similar in Your Library
                   </h3>
                   <ul className="space-y-2">
                     {similarBooks.map((match) => (
                       <li
                         key={match.book.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-slate-900/70 px-2.5 py-2 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-forest-border/80 bg-forest-surface/70 px-2.5 py-2 text-xs"
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
-                            <span className="truncate font-medium text-slate-100">
+                            <span className="truncate font-medium text-forest-text">
                               {match.book.title}
                             </span>
-                            <span className="shrink-0 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-sky-300">
+                            <span className="shrink-0 rounded bg-forest-accent/15 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-forest-accent-hover">
                               {Math.round(match.score * 100)}% match
                             </span>
                           </div>
-                          <p className="truncate text-[11px] text-slate-400">
+                          <p className="truncate text-[11px] text-forest-muted">
                             {match.book.author}
                           </p>
                           {match.sharedTerms.length > 0 && (
@@ -579,7 +579,7 @@ export function MetadataEditorModal({
                               {match.sharedTerms.map((term) => (
                                 <span
                                   key={term}
-                                  className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300"
+                                  className="rounded bg-forest-elevated px-1.5 py-0.5 text-[10px] text-forest-muted"
                                 >
                                   {term}
                                 </span>
@@ -594,7 +594,7 @@ export function MetadataEditorModal({
                               onClose()
                               onOpenBook(match.book)
                             }}
-                            className="shrink-0 rounded-md border border-sky-500/40 bg-sky-500/10 px-2 py-1 text-[11px] font-medium text-sky-200 transition-colors hover:bg-sky-500/20"
+                            className="shrink-0 rounded-md border border-forest-accent/40 bg-forest-accent/10 px-2 py-1 text-[11px] font-medium text-forest-text transition-colors hover:bg-forest-accent/20"
                           >
                             Open Book
                           </button>
@@ -607,18 +607,18 @@ export function MetadataEditorModal({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 border-t border-slate-800 bg-slate-950/60 px-5 py-3">
+          <div className="flex items-center justify-end gap-2.5 border-t border-forest-border bg-forest-bg/60 px-5 py-3">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-300 transition-colors hover:bg-slate-800 hover:text-slate-100"
+              className="rounded-lg border border-forest-border bg-forest-surface px-4 py-2 text-sm font-medium text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-medium text-slate-950 transition-colors hover:bg-sky-400 disabled:opacity-60"
+              className="rounded-lg bg-forest-accent px-4 py-2 text-sm font-medium text-forest-bg transition-colors hover:bg-forest-accent-hover disabled:opacity-60"
             >
               {saving ? 'Saving…' : 'Save Changes'}
             </button>

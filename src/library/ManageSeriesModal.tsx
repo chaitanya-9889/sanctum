@@ -176,23 +176,23 @@ export function ManageSeriesModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-forest-bg/80 p-3 backdrop-blur-sm sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="Manage Series and Order"
     >
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-900 shadow-2xl"
+        className="flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-forest-border/80 bg-forest-surface shadow-2xl"
       >
-        <div className="flex items-center justify-between gap-3 border-b border-slate-800 bg-slate-950/80 px-5 py-3.5">
+        <div className="flex items-center justify-between gap-3 border-b border-forest-border bg-forest-bg/80 px-5 py-3.5">
           <div className="flex items-center gap-2.5">
-            <Layers className="h-5 w-5 text-sky-400" />
+            <Layers className="h-5 w-5 text-forest-accent" />
             <div>
-              <h2 className="text-sm font-semibold text-slate-100">
+              <h2 className="text-sm font-semibold text-forest-text">
                 Manage Series &amp; Order
               </h2>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-forest-muted">
                 Assign books and reorder them in one place
               </p>
             </div>
@@ -201,7 +201,7 @@ export function ManageSeriesModal({
             type="button"
             onClick={onClose}
             aria-label="Close manage series dialog"
-            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100 -mr-2"
+            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-forest-muted hover:bg-forest-elevated hover:text-forest-text -mr-2"
           >
             <X className="h-4 w-4" />
           </button>
@@ -209,14 +209,14 @@ export function ManageSeriesModal({
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5 text-xs">
           <label className="block space-y-1">
-            <span className="font-medium text-slate-300">Series Name</span>
+            <span className="font-medium text-forest-muted">Series Name</span>
             <input
               type="text"
               list="sanctum-existing-series"
               value={seriesName}
               onChange={(e) => setSeriesName(e.target.value)}
               placeholder="e.g. The Housemaid"
-              className="min-h-[44px] w-full rounded-lg border border-slate-700 bg-slate-950 px-3 text-sm text-slate-100 outline-none focus:border-sky-500"
+              className="min-h-[44px] w-full rounded-lg border border-forest-border bg-forest-bg px-3 text-sm text-forest-text outline-none focus:border-forest-accent"
             />
             <datalist id="sanctum-existing-series">
               {existingSeriesNames.map((name) => (
@@ -227,18 +227,18 @@ export function ManageSeriesModal({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="font-medium text-slate-300">
+              <span className="font-medium text-forest-muted">
                 Books in Series ({items.length})
               </span>
               {items.length > 1 && (
-                <span className="text-[11px] text-slate-500">
+                <span className="text-[11px] text-forest-dim">
                   Use arrows or type # order
                 </span>
               )}
             </div>
 
             {items.length === 0 ? (
-              <p className="rounded-xl border border-dashed border-slate-700 bg-slate-950/50 px-4 py-6 text-center text-slate-400">
+              <p className="rounded-xl border border-dashed border-forest-border bg-forest-bg/50 px-4 py-6 text-center text-forest-muted">
                 No books in this series yet. Add books below.
               </p>
             ) : (
@@ -248,7 +248,7 @@ export function ManageSeriesModal({
                   return (
                     <li
                       key={entry.book.id}
-                      className="flex items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-2"
+                      className="flex items-center gap-2 rounded-xl border border-forest-border bg-forest-bg/70 p-2"
                     >
                       <input
                         type="number"
@@ -271,14 +271,14 @@ export function ManageSeriesModal({
                             ),
                           )
                         }}
-                        className="min-h-[44px] w-14 shrink-0 rounded-lg border border-slate-700 bg-slate-900 px-2 text-center text-xs tabular-nums text-slate-100 outline-none focus:border-sky-500"
+                        className="min-h-[44px] w-14 shrink-0 rounded-lg border border-forest-border bg-forest-surface px-2 text-center text-xs tabular-nums text-forest-text outline-none focus:border-forest-accent"
                       />
 
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-medium text-slate-100">
+                        <p className="truncate font-medium text-forest-text">
                           {mainTitle}
                         </p>
-                        <p className="truncate text-[11px] text-slate-400">
+                        <p className="truncate text-[11px] text-forest-muted">
                           {normalizeAuthorName(entry.book.author)}
                         </p>
                       </div>
@@ -289,7 +289,7 @@ export function ManageSeriesModal({
                           disabled={idx === 0}
                           onClick={() => handleMove(idx, -1)}
                           aria-label={`Move ${mainTitle} up`}
-                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-30"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-forest-muted hover:bg-forest-elevated hover:text-forest-text disabled:opacity-30"
                         >
                           <ArrowUp className="h-4 w-4" />
                         </button>
@@ -298,7 +298,7 @@ export function ManageSeriesModal({
                           disabled={idx === items.length - 1}
                           onClick={() => handleMove(idx, 1)}
                           aria-label={`Move ${mainTitle} down`}
-                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100 disabled:opacity-30"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-forest-muted hover:bg-forest-elevated hover:text-forest-text disabled:opacity-30"
                         >
                           <ArrowDown className="h-4 w-4" />
                         </button>
@@ -306,7 +306,7 @@ export function ManageSeriesModal({
                           type="button"
                           onClick={() => handleRemoveBook(entry.book.id)}
                           aria-label={`Remove ${mainTitle} from series`}
-                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-500 hover:bg-red-500/15 hover:text-red-300"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-forest-dim hover:bg-red-500/15 hover:text-red-300"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -324,7 +324,7 @@ export function ManageSeriesModal({
                 aria-label="Add book to series"
                 value={selectedAddBookId}
                 onChange={(e) => setSelectedAddBookId(e.target.value)}
-                className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs text-slate-200 outline-none focus:border-sky-500"
+                className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-forest-border bg-forest-bg px-3 text-xs text-forest-text outline-none focus:border-forest-accent"
               >
                 <option value="">Add another book to this series…</option>
                 {availableBooks.map((book) => (
@@ -338,7 +338,7 @@ export function ManageSeriesModal({
                 type="button"
                 disabled={!selectedAddBookId}
                 onClick={handleAddBook}
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-slate-700 bg-slate-950 px-3 text-xs font-medium text-sky-300 hover:border-sky-500/50 hover:bg-slate-800 disabled:opacity-40"
+                className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-lg border border-forest-border bg-forest-bg px-3 text-xs font-medium text-forest-accent-hover hover:border-forest-accent/50 hover:bg-forest-elevated disabled:opacity-40"
               >
                 <Plus className="h-4 w-4" />
                 Add
@@ -356,18 +356,18 @@ export function ManageSeriesModal({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-slate-800 bg-slate-950/70 px-5 py-3">
+        <div className="flex items-center justify-end gap-2 border-t border-forest-border bg-forest-bg/70 px-5 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-lg border border-slate-700 px-4 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-slate-100"
+            className="min-h-[44px] rounded-lg border border-forest-border px-4 text-xs font-medium text-forest-muted hover:bg-forest-elevated hover:text-forest-text"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="min-h-[44px] rounded-lg bg-sky-500 px-4 text-xs font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+            className="min-h-[44px] rounded-lg bg-forest-accent px-4 text-xs font-semibold text-forest-bg hover:bg-forest-accent-hover disabled:opacity-50"
           >
             {saving ? 'Saving…' : 'Save Series'}
           </button>

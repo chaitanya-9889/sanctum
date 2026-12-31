@@ -54,17 +54,17 @@ export function InBookSearchDrawer({
       <aside
         role="dialog"
         aria-label="Search inside book"
-        className="flex h-full w-88 max-w-[92vw] flex-col border-l border-slate-800 bg-slate-950/95 shadow-2xl backdrop-blur"
+        className="flex h-full w-88 max-w-[92vw] flex-col border-l border-forest-border bg-forest-bg/95 shadow-2xl backdrop-blur"
       >
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-          <h2 className="text-sm font-semibold text-slate-100">
+        <div className="flex items-center justify-between border-b border-forest-border px-4 py-3">
+          <h2 className="text-sm font-semibold text-forest-text">
             Search in Book
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close search panel"
-            className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-md p-1 text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text"
           >
             <X className="h-4 w-4" />
           </button>
@@ -72,32 +72,32 @@ export function InBookSearchDrawer({
 
         <form
           onSubmit={handleSubmit}
-          className="space-y-2 border-b border-slate-800 px-4 py-3"
+          className="space-y-2 border-b border-forest-border px-4 py-3"
         >
           <div className="flex gap-1.5">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-forest-dim" />
               <input
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search phrase…"
                 autoFocus
-                className="w-full rounded-lg border border-slate-700 bg-slate-900 py-1.5 pl-8 pr-2.5 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-500"
+                className="w-full rounded-lg border border-forest-border bg-forest-surface py-1.5 pl-8 pr-2.5 text-xs text-forest-text placeholder:text-forest-dim outline-none focus:border-forest-accent"
               />
             </div>
             {searching ? (
               <button
                 type="button"
                 onClick={onCancel}
-                className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                className="rounded-lg border border-forest-border bg-forest-elevated px-3 py-1.5 text-xs font-medium text-forest-text hover:bg-forest-border"
               >
                 Stop
               </button>
             ) : (
               <button
                 type="submit"
-                className="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+                className="rounded-lg bg-forest-accent px-3 py-1.5 text-xs font-semibold text-forest-bg hover:bg-forest-accent-hover"
               >
                 Find
               </button>
@@ -106,17 +106,17 @@ export function InBookSearchDrawer({
 
           {searching && (
             <div className="space-y-1">
-              <div className="h-1 w-full overflow-hidden rounded-full bg-slate-800">
+              <div className="h-1 w-full overflow-hidden rounded-full bg-forest-elevated">
                 <div
-                  className="h-full rounded-full bg-sky-400 transition-[width] duration-150"
+                  className="h-full rounded-full bg-forest-accent-hover transition-[width] duration-150"
                   style={{
                     width: `${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`,
                   }}
                 />
               </div>
-              <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <div className="flex items-center justify-between text-[11px] text-forest-muted">
                 <span className="inline-flex items-center gap-1">
-                  <Loader2 className="h-3 w-3 animate-spin text-sky-400" />
+                  <Loader2 className="h-3 w-3 animate-spin text-forest-accent" />
                   Searching…
                 </span>
                 <span className="tabular-nums">
@@ -127,7 +127,7 @@ export function InBookSearchDrawer({
           )}
 
           {!searching && hasSearched && (
-            <p className="text-[11px] tabular-nums text-slate-400">
+            <p className="text-[11px] tabular-nums text-forest-muted">
               {results.length} match{results.length === 1 ? '' : 'es'} found
             </p>
           )}
@@ -135,13 +135,13 @@ export function InBookSearchDrawer({
 
         <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
           {!hasSearched && !searching && (
-            <p className="px-3 py-10 text-center text-xs text-slate-500">
+            <p className="px-3 py-10 text-center text-xs text-forest-dim">
               Enter a keyword or phrase to search this book offline.
             </p>
           )}
 
           {hasSearched && !searching && results.length === 0 && (
-            <p className="px-3 py-10 text-center text-xs text-slate-500">
+            <p className="px-3 py-10 text-center text-xs text-forest-dim">
               No matches found.
             </p>
           )}
@@ -151,12 +151,12 @@ export function InBookSearchDrawer({
               key={item.id}
               type="button"
               onClick={() => onSelect(item)}
-              className="w-full rounded-lg border border-slate-800/90 bg-slate-900/60 p-2.5 text-left text-xs transition-colors hover:border-sky-500/40 hover:bg-slate-900"
+              className="w-full rounded-lg border border-forest-border/90 bg-forest-surface/60 p-2.5 text-left text-xs transition-colors hover:border-forest-accent/40 hover:bg-forest-surface"
             >
-              <div className="mb-1 truncate text-[10px] font-semibold uppercase tracking-wide text-sky-400">
+              <div className="mb-1 truncate text-[10px] font-semibold uppercase tracking-wide text-forest-accent">
                 {item.label}
               </div>
-              <p className="leading-relaxed text-slate-300">
+              <p className="leading-relaxed text-forest-muted">
                 <span>{item.pre}</span>
                 <mark className="rounded bg-amber-400/30 px-0.5 text-amber-100">
                   {item.match}

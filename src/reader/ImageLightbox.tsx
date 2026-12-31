@@ -118,13 +118,13 @@ export function ImageLightbox({ visual, onClose }: ImageLightboxProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-slate-950/95 text-slate-100 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex flex-col bg-forest-bg/95 text-forest-text backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label={caption || 'Zoomed image viewer'}
     >
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/90 px-4 py-2.5 text-xs">
-        <div className="min-w-0 truncate text-slate-300">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-forest-border bg-forest-bg/90 px-4 py-2.5 text-xs">
+        <div className="min-w-0 truncate text-forest-muted">
           {caption || (visual.kind === 'svg' ? 'Diagram preview' : 'Image preview')}
         </div>
 
@@ -136,7 +136,7 @@ export function ImageLightbox({ visual, onClose }: ImageLightboxProps) {
             className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-medium transition-colors ${
               lightMatte
                 ? 'border-amber-400/40 bg-amber-400/15 text-amber-200'
-                : 'border-slate-700 bg-slate-900 text-slate-300 hover:bg-slate-800'
+                : 'border-forest-border bg-forest-surface text-forest-muted hover:bg-forest-elevated'
             }`}
           >
             <Sun className="h-3.5 w-3.5" />
@@ -154,11 +154,11 @@ export function ImageLightbox({ visual, onClose }: ImageLightboxProps) {
                 return next
               })
             }
-            className="rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+            className="rounded-md border border-forest-border bg-forest-surface p-1.5 text-forest-text hover:bg-forest-elevated disabled:opacity-40"
           >
             <ZoomOut className="h-3.5 w-3.5" />
           </button>
-          <span className="min-w-[3.25rem] text-center tabular-nums text-slate-300">
+          <span className="min-w-[3.25rem] text-center tabular-nums text-forest-muted">
             {Math.round(zoom * 100)}%
           </span>
           <button
@@ -168,7 +168,7 @@ export function ImageLightbox({ visual, onClose }: ImageLightboxProps) {
             onClick={() =>
               setZoom((z) => Math.min(MAX_ZOOM, Number((z + ZOOM_STEP).toFixed(2))))
             }
-            className="rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+            className="rounded-md border border-forest-border bg-forest-surface p-1.5 text-forest-text hover:bg-forest-elevated disabled:opacity-40"
           >
             <ZoomIn className="h-3.5 w-3.5" />
           </button>
@@ -176,7 +176,7 @@ export function ImageLightbox({ visual, onClose }: ImageLightboxProps) {
             type="button"
             aria-label="Reset zoom"
             onClick={resetView}
-            className="rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800"
+            className="rounded-md border border-forest-border bg-forest-surface p-1.5 text-forest-text hover:bg-forest-elevated"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
@@ -184,7 +184,7 @@ export function ImageLightbox({ visual, onClose }: ImageLightboxProps) {
             type="button"
             aria-label="Close lightbox"
             onClick={onClose}
-            className="ml-1 rounded-md border border-slate-700 bg-slate-900 p-1.5 text-slate-200 hover:bg-slate-800"
+            className="ml-1 rounded-md border border-forest-border bg-forest-surface p-1.5 text-forest-text hover:bg-forest-elevated"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -225,7 +225,7 @@ export function ImageLightbox({ visual, onClose }: ImageLightboxProps) {
       </div>
 
       {caption && (
-        <div className="shrink-0 border-t border-slate-800/80 bg-slate-950/90 px-4 py-2 text-center text-xs text-slate-400">
+        <div className="shrink-0 border-t border-forest-border/80 bg-forest-bg/90 px-4 py-2 text-center text-xs text-forest-muted">
           {caption}
         </div>
       )}

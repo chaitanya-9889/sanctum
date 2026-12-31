@@ -121,17 +121,17 @@ class ReaderErrorBoundary extends Component<
   render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <div className="flex h-full flex-col items-center justify-center bg-[#0b1120] p-6 text-center">
-          <div className="max-w-md rounded-xl border border-red-500/30 bg-slate-900 p-6">
+        <div className="flex h-full flex-col items-center justify-center bg-forest-bg p-6 text-center">
+          <div className="max-w-md rounded-xl border border-red-500/30 bg-forest-surface p-6">
             <AlertTriangle className="mx-auto h-8 w-8 text-red-400" />
-            <h2 className="mt-3 text-base font-semibold text-slate-100">
+            <h2 className="mt-3 text-base font-semibold text-forest-text">
               Reader encountered an error
             </h2>
-            <p className="mt-2 text-sm text-slate-400">{this.state.message}</p>
+            <p className="mt-2 text-sm text-forest-muted">{this.state.message}</p>
             <button
               type="button"
               onClick={this.props.onBack}
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-sky-500 px-4 py-2 text-sm font-medium text-slate-950 transition-colors hover:bg-sky-400"
+              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-forest-accent px-4 py-2 text-sm font-medium text-forest-bg transition-colors hover:bg-forest-accent-hover"
             >
               <ArrowLeft className="h-4 w-4" />
               Back to Library
@@ -146,8 +146,8 @@ class ReaderErrorBoundary extends Component<
 
 function ReaderChunkFallback({ label }: { label: string }) {
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-3 bg-[#0b1120] text-slate-300">
-      <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
+    <div className="flex h-full flex-col items-center justify-center gap-3 bg-forest-bg text-forest-muted">
+      <Loader2 className="h-6 w-6 animate-spin text-forest-accent" />
       <p className="text-sm">{label}</p>
     </div>
   )
@@ -800,7 +800,7 @@ export function ReaderShell({
 
   return (
     <div
-      className="relative flex h-full w-full flex-col bg-[#0b1120] text-slate-100"
+      className="relative flex h-full w-full flex-col bg-forest-bg text-forest-text"
       onKeyDownCapture={recordActivity}
       onPointerDownCapture={recordActivity}
       onWheelCapture={recordActivity}
@@ -816,7 +816,7 @@ export function ReaderShell({
 
       <header
         aria-hidden={!chromeVisible}
-        className={`absolute inset-x-0 top-0 z-20 flex h-[60px] items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/95 px-2.5 backdrop-blur transition-all duration-200 sm:px-4 ${
+        className={`absolute inset-x-0 top-0 z-20 flex h-[60px] items-center justify-between gap-2 border-b border-forest-border bg-forest-bg/95 px-2.5 backdrop-blur transition-all duration-200 sm:px-4 ${
           chromeVisible
             ? 'translate-y-0 opacity-100'
             : 'pointer-events-none -translate-y-full opacity-0'
@@ -827,16 +827,16 @@ export function ReaderShell({
             type="button"
             onClick={onBack}
             aria-label="Back to Library"
-            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-forest-border bg-forest-surface px-2.5 text-xs font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated"
           >
             <ArrowLeft className="h-4 w-4" />
             <span className="hidden sm:inline">Library</span>
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-sm font-semibold text-slate-100">
+            <h1 className="truncate text-sm font-semibold text-forest-text">
               {book.title}
             </h1>
-            <p className="hidden truncate text-[11px] text-slate-400 sm:block">
+            <p className="hidden truncate text-[11px] text-forest-muted sm:block">
               {book.author}
             </p>
           </div>
@@ -844,12 +844,12 @@ export function ReaderShell({
 
         <div className="flex shrink-0 items-center gap-1.5">
           <div
-            className="hidden items-center gap-2 pr-1 text-xs tabular-nums text-slate-300 lg:flex"
+            className="hidden items-center gap-2 pr-1 text-xs tabular-nums text-forest-muted lg:flex"
             title={progressLabel || `${percent}% complete`}
           >
             {bookEta && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-slate-800 bg-slate-900 px-2 py-0.5 text-[10px] text-slate-400">
-                <Clock className="h-2.5 w-2.5 text-sky-400" />
+              <span className="inline-flex items-center gap-1 rounded-full border border-forest-border bg-forest-surface px-2 py-0.5 text-[10px] text-forest-muted">
+                <Clock className="h-2.5 w-2.5 text-forest-accent" />
                 {bookEta.bookRemainingMinutes <= 0
                   ? 'Done'
                   : `~${formatEtaCompact(bookEta.bookRemainingMinutes)} left`}
@@ -868,7 +868,7 @@ export function ReaderShell({
               }}
               aria-label="Table of contents"
               title="Table of contents"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:opacity-40"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-forest-border bg-forest-surface px-2.5 text-xs font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:opacity-40"
             >
               <List className="h-4 w-4" />
             </button>
@@ -881,8 +881,8 @@ export function ReaderShell({
             aria-expanded={settingsOpen}
             className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
               settingsOpen
-                ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
-                : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800'
+                ? 'border-forest-accent/60 bg-forest-accent/15 text-forest-text'
+                : 'border-forest-border bg-forest-surface text-forest-text hover:border-forest-border hover:bg-forest-elevated'
             }`}
           >
             <SlidersHorizontal className="h-4 w-4" />
@@ -901,8 +901,8 @@ export function ReaderShell({
               aria-expanded={toolsOpen}
               className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
                 toolsOpen
-                  ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
-                  : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800'
+                  ? 'border-forest-accent/60 bg-forest-accent/15 text-forest-text'
+                  : 'border-forest-border bg-forest-surface text-forest-text hover:border-forest-border hover:bg-forest-elevated'
               }`}
             >
               <MoreVertical className="h-4 w-4" />
@@ -913,9 +913,9 @@ export function ReaderShell({
               <div
                 role="menu"
                 aria-label="Reader tools"
-                className="absolute right-0 top-full z-40 mt-2 w-60 rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-xs shadow-2xl"
+                className="absolute right-0 top-full z-40 mt-2 w-60 rounded-xl border border-forest-border bg-forest-surface p-1.5 text-xs shadow-2xl"
               >
-                <div className="mb-1 flex items-center justify-between border-b border-slate-800 px-3 py-2 text-[11px] text-slate-400 lg:hidden">
+                <div className="mb-1 flex items-center justify-between border-b border-forest-border px-3 py-2 text-[11px] text-forest-muted lg:hidden">
                   <span>{percent}% read</span>
                   {bookEta && (
                     <span>
@@ -930,9 +930,9 @@ export function ReaderShell({
                   type="button"
                   role="menuitem"
                   onClick={() => togglePanel('search')}
-                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-slate-200 hover:bg-slate-800"
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-forest-text hover:bg-forest-elevated"
                 >
-                  <Search className="h-4 w-4 text-sky-400" />
+                  <Search className="h-4 w-4 text-forest-accent" />
                   Search in book
                 </button>
 
@@ -944,9 +944,9 @@ export function ReaderShell({
                     setToolsOpen(false)
                     void handleBookmarkCurrentSpot()
                   }}
-                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-forest-text hover:bg-forest-elevated disabled:opacity-40"
                 >
-                  <Bookmark className="h-4 w-4 text-sky-400" />
+                  <Bookmark className="h-4 w-4 text-forest-accent" />
                   Bookmark spot
                 </button>
 
@@ -954,14 +954,14 @@ export function ReaderShell({
                   type="button"
                   role="menuitem"
                   onClick={() => togglePanel('annotations')}
-                  className="flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-lg px-3 text-left font-medium text-slate-200 hover:bg-slate-800"
+                  className="flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-lg px-3 text-left font-medium text-forest-text hover:bg-forest-elevated"
                 >
                   <span className="inline-flex items-center gap-2.5">
                     <Highlighter className="h-4 w-4 text-amber-300" />
                     Highlights &amp; Notes
                   </span>
                   {annotations.length > 0 && (
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] tabular-nums text-slate-300">
+                    <span className="rounded bg-forest-elevated px-1.5 py-0.5 text-[10px] tabular-nums text-forest-muted">
                       {annotations.length}
                     </span>
                   )}
@@ -975,11 +975,11 @@ export function ReaderShell({
                     setToolsOpen(false)
                     void handleToggleFinished()
                   }}
-                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-forest-text hover:bg-forest-elevated disabled:opacity-50"
                 >
                   <CheckCircle2
                     className={`h-4 w-4 ${
-                      isFinished ? 'text-emerald-400' : 'text-slate-400'
+                      isFinished ? 'text-emerald-400' : 'text-forest-muted'
                     }`}
                   />
                   {isFinished ? 'Mark as Reading' : 'Mark Finished'}
@@ -990,9 +990,9 @@ export function ReaderShell({
                     type="button"
                     role="menuitem"
                     onClick={() => togglePanel('similar')}
-                    className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-slate-200 hover:bg-slate-800"
+                    className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-forest-text hover:bg-forest-elevated"
                   >
-                    <Compass className="h-4 w-4 text-sky-400" />
+                    <Compass className="h-4 w-4 text-forest-accent" />
                     Similar in Library
                   </button>
                 )}
@@ -1009,9 +1009,9 @@ export function ReaderShell({
                         setToolsOpen(false)
                         setConverterOpen(true)
                       }}
-                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-slate-200 hover:bg-slate-800"
+                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-forest-text hover:bg-forest-elevated"
                     >
-                      <Sparkles className="h-4 w-4 text-sky-400" />
+                      <Sparkles className="h-4 w-4 text-forest-accent" />
                       Convert to EPUB
                     </button>
                   )}
@@ -1024,14 +1024,14 @@ export function ReaderShell({
                       setToolsOpen(false)
                       setEpubExportOpen(true)
                     }}
-                    className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-slate-200 hover:bg-slate-800"
+                    className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-forest-text hover:bg-forest-elevated"
                   >
-                    <FileOutput className="h-4 w-4 text-sky-400" />
+                    <FileOutput className="h-4 w-4 text-forest-accent" />
                     Export PDF
                   </button>
                 )}
 
-                <div className="my-1 border-t border-slate-800 pt-1">
+                <div className="my-1 border-t border-forest-border pt-1">
                   <button
                     type="button"
                     role="menuitem"
@@ -1039,10 +1039,10 @@ export function ReaderShell({
                       setToolsOpen(false)
                       setChromeVisible(false)
                     }}
-                    className="flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-lg px-3 text-left text-slate-300 hover:bg-slate-800"
+                    className="flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-lg px-3 text-left text-forest-muted hover:bg-forest-elevated"
                   >
                     <span>Hide Bars</span>
-                    <kbd className="rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[10px] text-slate-400">
+                    <kbd className="rounded border border-forest-border bg-forest-bg px-1.5 py-0.5 text-[10px] text-forest-muted">
                       H
                     </kbd>
                   </button>
@@ -1059,14 +1059,14 @@ export function ReaderShell({
             <ReaderChunkFallback label="Preparing reader…" />
           ) : permissionFolderName ? (
             <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-              <div className="max-w-md rounded-xl border border-sky-500/30 bg-slate-900 p-6">
-                <FolderKey className="mx-auto h-8 w-8 text-sky-400" />
-                <h2 className="mt-3 text-base font-semibold text-slate-100">
+              <div className="max-w-md rounded-xl border border-forest-accent/30 bg-forest-surface p-6">
+                <FolderKey className="mx-auto h-8 w-8 text-forest-accent" />
+                <h2 className="mt-3 text-base font-semibold text-forest-text">
                   Folder access required
                 </h2>
-                <p className="mt-2 text-sm text-slate-400">
+                <p className="mt-2 text-sm text-forest-muted">
                   This linked book is read directly from{' '}
-                  <strong className="font-medium text-slate-200">
+                  <strong className="font-medium text-forest-text">
                     {permissionFolderName}
                   </strong>{' '}
                   without copying it into browser storage. Grant read access to
@@ -1080,7 +1080,7 @@ export function ReaderShell({
                     type="button"
                     disabled={grantingAccess}
                     onClick={() => void handleGrantFolderAccess()}
-                    className="inline-flex items-center gap-2 rounded-lg bg-sky-500 px-4 py-2 text-sm font-medium text-slate-950 transition-colors hover:bg-sky-400 disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-lg bg-forest-accent px-4 py-2 text-sm font-medium text-forest-bg transition-colors hover:bg-forest-accent-hover disabled:opacity-60"
                   >
                     {grantingAccess ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -1092,7 +1092,7 @@ export function ReaderShell({
                   <button
                     type="button"
                     onClick={onBack}
-                    className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-800"
+                    className="inline-flex items-center gap-2 rounded-lg border border-forest-border bg-forest-surface px-4 py-2 text-sm font-medium text-forest-text transition-colors hover:bg-forest-elevated"
                   >
                     <ArrowLeft className="h-4 w-4" />
                     Library
@@ -1102,20 +1102,20 @@ export function ReaderShell({
             </div>
           ) : error || !blob ? (
             <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-              <div className="max-w-md rounded-xl border border-slate-800 bg-slate-900 p-6">
+              <div className="max-w-md rounded-xl border border-forest-border bg-forest-surface p-6">
                 {fileMissing ? (
                   <FolderX className="mx-auto h-8 w-8 text-amber-400" />
                 ) : (
                   <AlertTriangle className="mx-auto h-8 w-8 text-amber-400" />
                 )}
-                <h2 className="mt-3 text-base font-semibold text-slate-100">
+                <h2 className="mt-3 text-base font-semibold text-forest-text">
                   {fileMissing ? 'Linked file not found' : 'Unable to open book'}
                 </h2>
-                <p className="mt-2 text-sm text-slate-400">
+                <p className="mt-2 text-sm text-forest-muted">
                   {error ?? 'Missing book data.'}
                 </p>
                 {fileMissing && (
-                  <p className="mt-2 text-xs text-slate-500">
+                  <p className="mt-2 text-xs text-forest-dim">
                     Return to the library and click Rescan on the mounted folder
                     to update your library index.
                   </p>
@@ -1123,7 +1123,7 @@ export function ReaderShell({
                 <button
                   type="button"
                   onClick={onBack}
-                  className="mt-5 inline-flex items-center gap-2 rounded-lg bg-sky-500 px-4 py-2 text-sm font-medium text-slate-950 transition-colors hover:bg-sky-400"
+                  className="mt-5 inline-flex items-center gap-2 rounded-lg bg-forest-accent px-4 py-2 text-sm font-medium text-forest-bg transition-colors hover:bg-forest-accent-hover"
                 >
                   <ArrowLeft className="h-4 w-4" />
                   Back to Library
@@ -1194,17 +1194,17 @@ export function ReaderShell({
         {similarOpen && !loading && !error && !permissionFolderName && (
           <aside
             aria-label="Similar books in your library"
-            className="absolute right-3 top-3 z-40 w-80 max-w-[calc(100%-1.5rem)] rounded-xl border border-slate-700 bg-slate-900/95 p-3.5 shadow-2xl backdrop-blur"
+            className="absolute right-3 top-3 z-40 w-80 max-w-[calc(100%-1.5rem)] rounded-xl border border-forest-border bg-forest-surface/95 p-3.5 shadow-2xl backdrop-blur"
           >
             <div className="mb-2.5 flex items-center justify-between">
-              <h2 className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-100">
-                <Compass className="h-3.5 w-3.5 text-sky-400" />
+              <h2 className="inline-flex items-center gap-1.5 text-xs font-semibold text-forest-text">
+                <Compass className="h-3.5 w-3.5 text-forest-accent" />
                 Similar in Your Library
               </h2>
               <button
                 type="button"
                 onClick={() => setSimilarOpen(false)}
-                className="rounded px-1.5 py-0.5 text-[11px] text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                className="rounded px-1.5 py-0.5 text-[11px] text-forest-muted hover:bg-forest-elevated hover:text-forest-text"
               >
                 Close
               </button>
@@ -1213,18 +1213,18 @@ export function ReaderShell({
               {similarBooks.map((match) => (
                 <li
                   key={match.book.id}
-                  className="rounded-lg border border-slate-800 bg-slate-950/70 p-2.5 text-xs"
+                  className="rounded-lg border border-forest-border bg-forest-bg/70 p-2.5 text-xs"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="truncate font-medium text-slate-100">
+                      <p className="truncate font-medium text-forest-text">
                         {match.book.title}
                       </p>
-                      <p className="truncate text-[11px] text-slate-400">
+                      <p className="truncate text-[11px] text-forest-muted">
                         {match.book.author}
                       </p>
                     </div>
-                    <span className="shrink-0 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-sky-300">
+                    <span className="shrink-0 rounded bg-forest-accent/15 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-forest-accent-hover">
                       {Math.round(match.score * 100)}%
                     </span>
                   </div>
@@ -1233,7 +1233,7 @@ export function ReaderShell({
                       {match.sharedTerms.map((term) => (
                         <span
                           key={term}
-                          className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300"
+                          className="rounded bg-forest-elevated px-1.5 py-0.5 text-[10px] text-forest-muted"
                         >
                           {term}
                         </span>
@@ -1247,7 +1247,7 @@ export function ReaderShell({
                         setSimilarOpen(false)
                         onOpenBook(match.book)
                       }}
-                      className="mt-2 w-full rounded-md border border-sky-500/40 bg-sky-500/10 py-1 text-[11px] font-medium text-sky-200 transition-colors hover:bg-sky-500/20"
+                      className="mt-2 w-full rounded-md border border-forest-accent/40 bg-forest-accent/10 py-1 text-[11px] font-medium text-forest-text transition-colors hover:bg-forest-accent/20"
                     >
                       Open Book
                     </button>
@@ -1293,22 +1293,22 @@ export function ReaderShell({
           <div
             role="dialog"
             aria-label="Define word and save to flashcards"
-            className="fixed bottom-16 right-4 z-50 w-96 max-w-[calc(100%-2rem)] rounded-2xl border border-emerald-500/40 bg-slate-900/95 p-4 shadow-2xl backdrop-blur"
+            className="fixed bottom-16 right-4 z-50 w-96 max-w-[calc(100%-2rem)] rounded-2xl border border-emerald-500/40 bg-forest-surface/95 p-4 shadow-2xl backdrop-blur"
           >
             <div className="mb-2.5 flex items-start justify-between gap-2">
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-100">
+                  <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-forest-text">
                     <GraduationCap className="h-4 w-4 shrink-0 text-emerald-400" />
                     <span className="truncate">{defineDraft.word}</span>
                   </h2>
                   {defineDraft.ipa && (
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-sky-300">
+                    <span className="rounded bg-forest-elevated px-1.5 py-0.5 font-mono text-[10px] text-forest-accent-hover">
                       {defineDraft.ipa}
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-forest-muted">
                   {defineDraft.sourceBadge ? (
                     <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-medium text-emerald-200">
                       {defineDraft.sourceBadge}
@@ -1317,7 +1317,7 @@ export function ReaderShell({
                     <span>{defineDraft.sourceLabel}</span>
                   )}
                   {defineDraft.inflectionNote && (
-                    <span className="italic text-slate-300">
+                    <span className="italic text-forest-muted">
                       {defineDraft.inflectionNote}
                     </span>
                   )}
@@ -1330,14 +1330,14 @@ export function ReaderShell({
                   setDefineDraft(null)
                 }}
                 aria-label="Close definition popover"
-                className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                className="rounded p-1 text-forest-muted hover:bg-forest-elevated hover:text-forest-text"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
 
             {defineDraft.loading ? (
-              <div className="flex items-center gap-2 py-4 text-xs text-slate-400">
+              <div className="flex items-center gap-2 py-4 text-xs text-forest-muted">
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
                 <span>Looking up offline dictionary…</span>
               </div>
@@ -1345,7 +1345,7 @@ export function ReaderShell({
               <div className="space-y-2 text-xs">
                 {defineDraft.senses.length > 1 && (
                   <div className="space-y-1">
-                    <span className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                    <span className="text-[10px] font-medium uppercase tracking-wider text-forest-dim">
                       Senses (click to select)
                     </span>
                     <div className="flex max-h-28 flex-col gap-1 overflow-y-auto pr-1">
@@ -1370,11 +1370,11 @@ export function ReaderShell({
                             className={`rounded-lg border px-2 py-1 text-left text-[11px] leading-snug transition-colors ${
                               active
                                 ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-100'
-                                : 'border-slate-800 bg-slate-950/70 text-slate-300 hover:border-slate-700'
+                                : 'border-forest-border bg-forest-bg/70 text-forest-muted hover:border-forest-border'
                             }`}
                           >
                             {sense.partOfSpeech && (
-                              <span className="mr-1.5 font-mono text-[10px] text-sky-300">
+                              <span className="mr-1.5 font-mono text-[10px] text-forest-accent-hover">
                                 {sense.partOfSpeech}
                               </span>
                             )}
@@ -1394,7 +1394,7 @@ export function ReaderShell({
                     )
                   }
                   placeholder="Part of speech (n., v., adj.)"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-200 outline-none focus:border-emerald-500"
+                  className="w-full rounded-lg border border-forest-border bg-forest-bg px-2.5 py-1.5 text-forest-text outline-none focus:border-emerald-500"
                 />
                 <textarea
                   rows={3}
@@ -1405,10 +1405,10 @@ export function ReaderShell({
                     )
                   }
                   placeholder="Enter or refine definition…"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-100 outline-none focus:border-emerald-500"
+                  className="w-full rounded-lg border border-forest-border bg-forest-bg px-2.5 py-1.5 text-forest-text outline-none focus:border-emerald-500"
                 />
                 {defineDraft.contextSentence && (
-                  <p className="line-clamp-2 border-l-2 border-slate-700 pl-2 text-[11px] italic text-slate-400">
+                  <p className="line-clamp-2 border-l-2 border-forest-border pl-2 text-[11px] italic text-forest-muted">
                     “{defineDraft.contextSentence}”
                   </p>
                 )}
@@ -1419,7 +1419,7 @@ export function ReaderShell({
                       defineGenRef.current += 1
                       setDefineDraft(null)
                     }}
-                    className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-300 hover:bg-slate-800"
+                    className="rounded-lg border border-forest-border px-3 py-1.5 text-forest-muted hover:bg-forest-elevated"
                   >
                     Cancel
                   </button>
@@ -1427,7 +1427,7 @@ export function ReaderShell({
                     type="button"
                     disabled={!defineDraft.definition.trim() || savingVocab}
                     onClick={() => void handleSaveDefinedCard()}
-                    className="rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-40"
+                    className="rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-forest-bg hover:bg-emerald-400 disabled:opacity-40"
                   >
                     {savingVocab ? 'Saving…' : 'Save to Flashcards'}
                   </button>
@@ -1440,7 +1440,7 @@ export function ReaderShell({
         {toast && (
           <div
             role="status"
-            className="pointer-events-none fixed bottom-16 left-1/2 z-50 -translate-x-1/2 rounded-full border border-sky-500/40 bg-slate-900/95 px-4 py-1.5 text-xs font-medium text-sky-100 shadow-xl backdrop-blur"
+            className="pointer-events-none fixed bottom-16 left-1/2 z-50 -translate-x-1/2 rounded-full border border-forest-accent/40 bg-forest-surface/95 px-4 py-1.5 text-xs font-medium text-forest-text shadow-xl backdrop-blur"
           >
             {toast}
           </div>

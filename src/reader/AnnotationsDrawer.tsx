@@ -94,12 +94,12 @@ export function AnnotationsDrawer({
       <aside
         role="dialog"
         aria-label="Highlights, notes, and bookmarks"
-        className="flex h-full w-96 max-w-[92vw] flex-col border-l border-slate-800 bg-slate-950/95 shadow-2xl backdrop-blur"
+        className="flex h-full w-96 max-w-[92vw] flex-col border-l border-forest-border bg-forest-bg/95 shadow-2xl backdrop-blur"
       >
-        <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-          <h2 className="text-sm font-semibold text-slate-100">
+        <div className="flex items-center justify-between border-b border-forest-border px-4 py-3">
+          <h2 className="text-sm font-semibold text-forest-text">
             Annotations{' '}
-            <span className="ml-1 tabular-nums text-xs text-slate-500">
+            <span className="ml-1 tabular-nums text-xs text-forest-dim">
               ({annotations.length})
             </span>
           </h2>
@@ -107,23 +107,23 @@ export function AnnotationsDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close annotations"
-            className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-md p-1 text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-2.5 border-b border-slate-800 px-4 py-3">
+        <div className="space-y-2.5 border-b border-forest-border px-4 py-3">
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-sky-500 px-3 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-sky-400"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-forest-accent px-3 py-2 text-xs font-semibold text-forest-bg transition-colors hover:bg-forest-accent-hover"
           >
             <Download className="h-3.5 w-3.5" />
             Export Markdown (.md)
           </button>
 
-          <div className="grid grid-cols-4 gap-1 rounded-lg border border-slate-800 bg-slate-900 p-1 text-[11px]">
+          <div className="grid grid-cols-4 gap-1 rounded-lg border border-forest-border bg-forest-surface p-1 text-[11px]">
             {(
               [
                 ['all', 'All'],
@@ -138,8 +138,8 @@ export function AnnotationsDrawer({
                 onClick={() => setTab(id)}
                 className={`rounded-md py-1 font-medium transition-colors ${
                   tab === id
-                    ? 'bg-sky-500/20 text-sky-200'
-                    : 'text-slate-400 hover:text-slate-200'
+                    ? 'bg-forest-accent/20 text-forest-text'
+                    : 'text-forest-muted hover:text-forest-text'
                 }`}
               >
                 {label}
@@ -150,7 +150,7 @@ export function AnnotationsDrawer({
 
         <div className="flex-1 space-y-2.5 overflow-y-auto p-3">
           {filtered.length === 0 ? (
-            <p className="px-3 py-10 text-center text-xs text-slate-500">
+            <p className="px-3 py-10 text-center text-xs text-forest-dim">
               No {tab === 'all' ? 'annotations' : `${tab}s`} yet.
             </p>
           ) : (
@@ -167,15 +167,15 @@ export function AnnotationsDrawer({
                   key={item.id}
                   className={`rounded-xl border p-3 text-xs transition-colors ${
                     isFocused
-                      ? 'border-sky-500/50 bg-sky-950/20'
-                      : 'border-slate-800 bg-slate-900/70'
+                      ? 'border-forest-accent/50 bg-forest-surface/20'
+                      : 'border-forest-border bg-forest-surface/70'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => onJump(item)}
-                      className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[11px] font-medium text-sky-300 hover:text-sky-200"
+                      className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[11px] font-medium text-forest-accent-hover hover:text-forest-text"
                     >
                       <span
                         className="h-2 w-2 shrink-0 rounded-full"
@@ -190,7 +190,7 @@ export function AnnotationsDrawer({
                       type="button"
                       aria-label="Delete annotation"
                       onClick={() => void onDelete(item)}
-                      className="rounded p-1 text-slate-500 transition-colors hover:bg-red-500/15 hover:text-red-300"
+                      className="rounded p-1 text-forest-dim transition-colors hover:bg-red-500/15 hover:text-red-300"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -200,7 +200,7 @@ export function AnnotationsDrawer({
                     <button
                       type="button"
                       onClick={() => onJump(item)}
-                      className="mt-2 block w-full border-l-2 pl-2.5 text-left leading-relaxed text-slate-200"
+                      className="mt-2 block w-full border-l-2 pl-2.5 text-left leading-relaxed text-forest-text"
                       style={{ borderColor: dotColor }}
                     >
                       <span className="line-clamp-4">{item.quote}</span>
@@ -215,20 +215,20 @@ export function AnnotationsDrawer({
                         onChange={(e) => setNoteDraft(e.target.value)}
                         placeholder="Write a note…"
                         autoFocus
-                        className="w-full resize-y rounded-lg border border-sky-500/50 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-100 outline-none"
+                        className="w-full resize-y rounded-lg border border-forest-accent/50 bg-forest-bg px-2.5 py-1.5 text-xs text-forest-text outline-none"
                       />
                       <div className="flex justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="rounded px-2 py-1 text-slate-400 hover:bg-slate-800"
+                          className="rounded px-2 py-1 text-forest-muted hover:bg-forest-elevated"
                         >
                           Cancel
                         </button>
                         <button
                           type="button"
                           onClick={() => void saveEdit(item.id)}
-                          className="rounded bg-sky-500 px-2.5 py-1 font-medium text-slate-950 hover:bg-sky-400"
+                          className="rounded bg-forest-accent px-2.5 py-1 font-medium text-forest-bg hover:bg-forest-accent-hover"
                         >
                           Save
                         </button>
@@ -237,14 +237,14 @@ export function AnnotationsDrawer({
                   ) : (
                     <div className="mt-2">
                       {item.note && (
-                        <p className="rounded-lg bg-slate-950/70 px-2.5 py-1.5 text-[11px] leading-relaxed text-slate-300">
+                        <p className="rounded-lg bg-forest-bg/70 px-2.5 py-1.5 text-[11px] leading-relaxed text-forest-muted">
                           {item.note}
                         </p>
                       )}
                       <button
                         type="button"
                         onClick={() => startEditing(item)}
-                        className="mt-1 text-[11px] text-slate-400 hover:text-sky-300"
+                        className="mt-1 text-[11px] text-forest-muted hover:text-forest-accent-hover"
                       >
                         {item.note ? 'Edit note' : '+ Add note'}
                       </button>
