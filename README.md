@@ -2,6 +2,8 @@
 
 A 100% client-side, offline-first e-book library, reader, format converter, and study suite for **Data Science** and **Cybersecurity** reading — delivered as a pure browser website with zero backend server, zero web app manifest, and zero external CDN runtime dependencies.
 
+**Live Site:** [https://sanctum-vault.vercel.app](https://sanctum-vault.vercel.app)
+
 ## Feature Highlights
 
 ### Reading & Library
