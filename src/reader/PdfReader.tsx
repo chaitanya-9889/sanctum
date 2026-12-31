@@ -68,12 +68,14 @@ interface PdfReaderProps {
   blob: Blob
   pdfTheme: PdfTheme
   searchOpen: boolean
+  chromeVisible?: boolean
+  onToggleChrome?: () => void
   onPdfThemeChange: (nextTheme: PdfTheme) => void
   onAddPageNote: (page: number) => void
   onCloseSearch: () => void
   initialProgress?: ReadingProgress
   initialTarget?: PendingJumpTarget | null
-  onProgressChange: (fraction: number, label: string) => void
+  onProgressChange: (fraction: number, label: string, page?: number) => void
 }
 
 export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
@@ -83,6 +85,8 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
       blob,
       pdfTheme,
       searchOpen,
+      chromeVisible = true,
+      onToggleChrome,
       onPdfThemeChange,
       onAddPageNote,
       onCloseSearch,
@@ -407,7 +411,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
       if (totalPages <= 0 || loading) return
       const fraction = Math.min(1, Math.max(0, pageNumber / totalPages))
       const label = `Page ${pageNumber} / ${totalPages}`
-      onProgressChangeRef.current(fraction, label)
+      onProgressChangeRef.current(fraction, label, pageNumber)
       scheduleProgressSave({
         bookId: book.id,
         format: book.format,
@@ -463,7 +467,30 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
 
     return (
       <div className="relative flex h-full w-full flex-col overflow-hidden bg-[#0b1120]">
-        <div className="relative flex-1 overflow-auto p-4 sm:p-6">
+        <div
+          className="relative flex-1 overflow-auto px-4 pb-[108px] pt-[68px] sm:px-6 sm:pb-[68px] sm:pt-[68px]"
+          onClick={(ev) => {
+            if (!onToggleChrome) return
+            const target = ev.target as Element | null
+            if (
+              target?.closest(
+                'a, button, input, textarea, select, [role="button"], [role="dialog"]',
+              )
+            ) {
+              return
+            }
+            const sel = window.getSelection()
+            if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
+              return
+            }
+            const rect = ev.currentTarget.getBoundingClientRect()
+            const rx = (ev.clientX - rect.left) / Math.max(1, rect.width)
+            const ry = (ev.clientY - rect.top) / Math.max(1, rect.height)
+            if (rx >= 0.25 && rx <= 0.75 && ry >= 0.15 && ry <= 0.85) {
+              onToggleChrome()
+            }
+          }}
+        >
           {loading && (
             <div className="flex h-full flex-col items-center justify-center gap-3 text-slate-300">
               <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
@@ -518,7 +545,14 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
           )}
         </div>
 
-        <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/90 px-4 py-2 text-xs text-slate-300">
+        <footer
+          aria-hidden={!chromeVisible}
+          className={`absolute inset-x-0 bottom-0 z-10 flex min-h-[60px] flex-wrap items-center justify-between gap-2 border-t border-slate-800 bg-slate-950/95 px-3 py-1.5 text-xs text-slate-300 backdrop-blur transition-all duration-200 sm:h-[60px] sm:py-0 sm:px-4 ${
+            chromeVisible
+              ? 'translate-y-0 opacity-100'
+              : 'pointer-events-none translate-y-full opacity-0'
+          }`}
+        >
           <div className="flex items-center gap-1.5">
             <button
               type="button"

@@ -1,3 +1,4 @@
+import { normalizeAuthorName } from '../library/metadataNormalize'
 import {
   computeSha256,
   detectDrm,
@@ -162,11 +163,11 @@ function readContributor(contributor: FoliateContributor | undefined): string {
   if (Array.isArray(contributor)) {
     return contributor
       .map(formatSingle)
-      .map((s) => sanitizeText(s))
+      .map((s) => normalizeAuthorName(sanitizeText(s)))
       .filter(Boolean)
-      .join(', ')
+      .join('; ')
   }
-  return sanitizeText(formatSingle(contributor))
+  return normalizeAuthorName(sanitizeText(formatSingle(contributor)))
 }
 
 async function blobToDataUrl(blob: Blob): Promise<string | null> {
@@ -241,7 +242,8 @@ async function extractPdfMetadata(
     }
 
     const title = sanitizeText(rawTitle) || fallbackTitleFromFileName(fileName)
-    const author = sanitizeText(rawAuthor) || 'Unknown Author'
+    const author =
+      normalizeAuthorName(sanitizeText(rawAuthor)) || 'Unknown Author'
     const estimatedMinutes = estimateReadingMinutes(
       { format: 'pdf', fileSize: buffer.byteLength },
       pdf.numPages,
