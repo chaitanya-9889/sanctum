@@ -9,24 +9,27 @@ Sanctum is a 100% client-side, offline-first e-book library and reader website f
 | **Phase 1** | Foundation & Offline Reader | **Completed** | Zero-trust sanitizer & DRM detector, SHA-256 dedup, OPFS + IndexedDB `bookBlobs` fallback, zero-copy local folder mounting, bulk importer, `foliate-js` reader, `pdfjs-dist` local-worker reader, lazy code-splitting, Vitest unit tests, offline SW caching (`manifest: false`). |
 | **Phase 2** | Library Management, Typography & Study | **Completed (Sprint 2.2)** | `sanctum-db` v4 (`shelves`, `by-folderId`, `searchIndex`), filters/sorting, metadata & cover editor, 4 themes + typography + Visual-Safe Dark Mode, inline footnote popovers (`DOMPurify`), click-to-zoom image/SVG lightbox, CFI highlights/notes/bookmarks via `foliate-js` overlayer, PDF bookmarks/notes, Markdown (`.md`) export, in-book search, and `Ctrl+K` cross-library full-text search. |
 | **Phase 3** | Client-Side Offline Converter | **Completed (Sprint 3.2)** | Worker-safe EPUB 3 packager (`fflate`, `mimetype` first & uncompressed), statistical PDF layout reconstruction engine in a dedicated module Web Worker, self-hosted zero-CDN Tesseract WASM OCR (`/ocr/`, Workbox `CacheFirst`, OPFS `ocr-models/` language pack store), Markdown (`marked`), DOCX (`mammoth`), & TXT importers, lazy `ConverterModal`, and zero-trust EPUB → Print-Ready PDF exporter (`@page` CSS + `sandbox="allow-same-origin allow-modals"` iframe) via lazy `EpubToPdfModal`. |
-| **Phase 4** | Power Reader Workflows | Planned | Keyboard-first command palette, PDF text selection layer & outline navigation, split-pane reference notes, performance tuning for very large technical PDFs and EPUBs. |
+| **Phase 4** | Analytics, Crypto, OPDS & Study | **Completed (Sprint 4.2)** | `sanctum-db` v6 (`readingSessions`, `vocabulary`, `opdsCatalogs`), active-session WPM/streak/heatmap analytics (`src/analytics/`), personalized reader ETA, local TF-IDF + cosine similarity recommender with `sharedTerms`, non-extractable Web Crypto PBKDF2 (`600k`, `SHA-256`) + `AES-256-GCM` `.sanctum` encrypted backups (`src/security/encryptedBackup.ts`), OPDS 1.2/2.0 & Gutendex catalog browser (`src/opds/`), offline vocabulary builder + SM-2 spaced-repetition flashcards (`src/study/`), and portfolio `README.md`. |
 
 ## Module Boundaries
 
 | Path | Responsibility | Notes |
 | --- | --- | --- |
-| `src/types/` | Domain contracts | `BookRecord`, `BookMetadataPatch`, `ShelfRecord`, `ReaderPreferences`, `AnnotationRecord`, `SearchChunk`, `SearchIndexEntry`, `PendingJumpTarget`, `MountedFolderRecord`, `ReadingProgress`, `ImportResult`, `FolderScanResult`, and `fsa.ts`. |
-| `src/security/` | Zero-trust validation | `DOMPurify` helpers (`sanitizeText`, `sanitizeHtml`, `sanitizeSvg`), `sanitizeBookDocumentMarkup`, `detectDrm` via `fflate`, `computeSha256` via Web Crypto. |
-| `src/storage/` | Persistence & import | `sanctum-db` v4 schema (`idb`), `BinaryStorage` (OPFS `books/` + IDB `bookBlobs` fallback), persistence & estimate helper, bulk `bookImporter`, and zero-copy `folderMount`. |
+| `src/types/` | Domain contracts | `BookRecord`, `BookMetadataPatch`, `ShelfRecord`, `ReaderPreferences`, `AnnotationRecord`, `SearchChunk`, `SearchIndexEntry`, `PendingJumpTarget`, `MountedFolderRecord`, `ReadingProgress`, `ImportResult`, `FolderScanResult`, `analytics.ts`, `study.ts` (`VocabularyCardRecord`, `Sm2Rating`, `OpdsCatalogRecord`, `OpdsFeedPage`), and `fsa.ts`. |
+| `src/security/` | Zero-trust validation & encrypted backups | `DOMPurify` helpers (`sanitizeText`, `sanitizeHtml`, `sanitizeSvg`), `sanitizeBookDocumentMarkup`, `detectDrm` via `fflate`, `computeSha256`, `encryptedBackup.ts` (PBKDF2 600k + AES-256-GCM `.sanctum` archive incl. `vocabulary` & validated `opdsCatalogs`), and lazy `BackupModal.tsx`. |
+| `src/analytics/` | Reading telemetry, ETA & TF-IDF | `readingAnalytics.ts` (WPM clamping, streaks, 84-day heatmap, ETAs), `useReadingSession.ts` (active visibility/idle tracking), `tfidfRecommender.ts` (local TF-IDF + cosine similarity with `sharedTerms`), and lazy `AnalyticsModal.tsx`. |
+| `src/opds/` | Public catalog browser (OPDS 1.2/2.0 & Gutendex) | `opdsParser.ts` (URL allowlist `https://` + loopback `http://`, Atom XML / OPDS 2.0 JSON / Gutendex JSON parsers + `DOMPurify`), `opdsClient.ts` (credentials-omitted user-initiated fetch, 250 MB download cap, revocable `blob:` thumbnails), and lazy `OpdsCatalogModal.tsx`. |
+| `src/study/` | Offline vocabulary & SM-2 flashcards | `sm2.ts` (SuperMemo-2 scheduler, `1.3` ease floor, interval previews, deck stats), `offlineDictionary.ts` (200+ curated terms, morphological lemmatization, sanitized custom JSON dictionary store), and lazy `VocabularyModal.tsx`. |
+| `src/storage/` | Persistence & import | `sanctum-db` v6 schema (`idb`), `BinaryStorage` (OPFS `books/` + IDB `bookBlobs` fallback), persistence & estimate helper, bulk `bookImporter`, and zero-copy `folderMount`. |
 | `src/search/` | Full-text indexing & search | `searchEngine.ts` (pure multi-term matching, ranked snippets, safe React highlight ranges) and `textIndexer.ts` (bounded plain-text chunk extraction for EPUB/foliate and lazy `pdfjs-dist`). |
 | `src/converter/` | Local converter, OCR & print PDF export | Worker-safe `types.ts`, `epubPackager.ts` (`fflate`), and `pdfLayoutAnalyzer.ts`; dedicated module Web Worker `converter.worker.ts`; lazy `pdfToEpub.ts`, `docToEpub.ts` (`marked`/`mammoth`/TXT), `ocrModelStorage.ts` (OPFS `ocr-models/` + IDB fallback), `pdfOcr.ts` (self-hosted `/ocr/` Tesseract WASM), `epubToPdf.ts` (`@page` print HTML + sandboxed iframe), lazy `ConverterModal.tsx`, and lazy `EpubToPdfModal.tsx`. |
 | `src/reader/` | Format routing, study tools & rendering | Lazy `ReaderShell`, `EpubReader` (highlights/overlayer, footnote popovers, image/SVG lightbox, in-book search, Visual-Safe Dark Mode), `PdfReader` (comfort modes, page notes/bookmarks, in-book search), `foliatePdfStub.ts`, `readerStyles.ts`, `visualSafeDark.ts`, `ReaderSettingsDrawer.tsx`, `FootnotePopover.tsx`, `ImageLightbox.tsx`, `AnnotationsDrawer.tsx`, `InBookSearchDrawer.tsx`, and `markdownExport.ts`. |
 | `src/library/` | Library management & UI | `LibraryView`, `libraryFilters.ts`, `MetadataEditorModal.tsx`, and `GlobalSearchModal.tsx` (`Ctrl+K` cross-library search + indexing progress). |
 | `src/vendor/` | Vendored third-party code | `foliate-js/` tracked as plain files (excluded from ESLint) plus `foliate-js.d.ts` boundary declarations (`view.js` and `overlayer.js`). |
 
-## IndexedDB Schema (`sanctum-db`, version 4)
+## IndexedDB Schema (`sanctum-db`, version 6)
 
-Upgrade guards preserve all prior records cleanly (`oldVersion < 1`, `< 2`, `< 3`, `< 4`).
+Upgrade guards preserve all prior records cleanly (`oldVersion < 1`, `< 2`, `< 3`, `< 4`, `< 5`, `< 6`).
 
 | Object Store | Key Path | Indexes | Contents |
 | --- | --- | --- | --- |
@@ -38,11 +41,14 @@ Upgrade guards preserve all prior records cleanly (`oldVersion < 1`, `< 2`, `< 3
 | `mountedFolders` | `id` | — | `MountedFolderRecord`: id, name, `handle` (`FileSystemDirectoryHandle`), mountedAt, lastScannedAt, bookCount. |
 | `shelves` | `id` | — | `ShelfRecord`: id, name, createdAt. |
 | `searchIndex` | `bookId` | — | `SearchIndexEntry`: `bookId`, `updatedAt`, `chunkCount`, `chunks[]` (`{ index, label, href?, page?, text }`, capped at ~2 MB plain text per book). |
+| `readingSessions` | `id` | `by-bookId` (on `bookId`), `by-dayKey` (on `dayKey`) | `ReadingSessionRecord`: `id`, `bookId`, `startedAt`, `endedAt`, `durationMs`, `progressDelta`, `wordsEstimate`, optional `wpm`, `dayKey` (`YYYY-MM-DD`). |
+| `vocabulary` | `id` | `by-bookId` (on `bookId`), `by-nextReviewAt` (on `nextReviewAt`), `by-normalizedWord` (on `normalizedWord`) | `VocabularyCardRecord`: word, definition, optional partOfSpeech/context/book/cfi, and SM-2 state (`repetitions`, `intervalDays`, `easeFactor`, `lapses`, `nextReviewAt`). |
+| `opdsCatalogs` | `id` | — | `OpdsCatalogRecord`: custom user-added OPDS 1.2/2.0 or Gutendex catalogs (validated `https://` or loopback `http://`). |
 
 ## Code-Splitting, Bundle Hygiene & Testing
 
-- **Code-splitting:** `App.tsx` lazy-loads `ReaderShell`, `ConverterModal`, and `EpubToPdfModal`; `ReaderShell.tsx` lazy-loads `EpubReader`, `PdfReader`, `ConverterModal`, and `EpubToPdfModal` inside `<Suspense>`; `bookImporter.ts`, `textIndexer.ts`, `pdfToEpub.ts`, and `pdfOcr.ts` dynamically import `pdfjs-dist` only when processing PDFs; `pdfOcr.ts` dynamically imports `tesseract.js` only when OCR runs; `docToEpub.ts` dynamically imports `marked` and `mammoth` only when converting Markdown/DOCX files.
-- **Self-hosted offline OCR (`/ocr/`):** `vite.config.ts` serves and copies `worker.min.js` + the 3 `tesseract-core-*-lstm.wasm.js` files under `/ocr/` with CDN fallback defaults neutralized to `/ocr`. Workbox excludes `ocr/**` from initial precache (`globIgnores: ['ocr/**']`) and caches `/ocr/` assets lazily on first use (`CacheFirst`, `'sanctum-ocr-assets'`).
+- **Code-splitting:** `App.tsx` lazy-loads `ReaderShell`, `ConverterModal`, `EpubToPdfModal`, `AnalyticsModal`, `BackupModal`, `OpdsCatalogModal`, and `VocabularyModal`; `ReaderShell.tsx` lazy-loads `EpubReader`, `PdfReader`, `ConverterModal`, and `EpubToPdfModal` inside `<Suspense>` and dynamically imports `offlineDictionary.ts` / `sm2.ts` on word lookup; `bookImporter.ts`, `textIndexer.ts`, `pdfToEpub.ts`, and `pdfOcr.ts` dynamically import `pdfjs-dist` only when processing PDFs; `pdfOcr.ts` dynamically imports `tesseract.js` only when OCR runs; `docToEpub.ts` dynamically imports `marked` and `mammoth` only when converting Markdown/DOCX files.
+- **Self-hosted offline OCR (`/ocr/`):** `vite.config.ts` serves and copies `worker.min.js` + the 3 `tesseract-core-*-lstm.wasm.js` files under `/ocr/` with CDN fallback defaults neutralized to `/ocr`. Workbox excludes `ocr/**` and `_headers` from initial precache (`globIgnores: ['ocr/**', '_headers']`) and caches `/ocr/` assets lazily on first use (`CacheFirst`, `'sanctum-ocr-assets'`).
 - **PDF.js deduplication:** `vite.config.ts` and `vitest.config.ts` intercept `./pdf.js` imported from `src/vendor/foliate-js/view.js` and route it to `src/reader/foliatePdfStub.ts`.
 - **Automated testing:** Vitest (`vitest.config.ts`, `jsdom`, `VitePWA` excluded) runs `npm test` covering:
   - `src/security/sanitizer.test.ts`
@@ -56,6 +62,12 @@ Upgrade guards preserve all prior records cleanly (`oldVersion < 1`, `< 2`, `< 3
   - `src/converter/docToEpub.test.ts`
   - `src/converter/epubToPdf.test.ts`
   - `src/converter/pdfOcr.test.ts`
+  - `src/analytics/readingAnalytics.test.ts`
+  - `src/analytics/tfidfRecommender.test.ts`
+  - `src/security/encryptedBackup.test.ts`
+  - `src/opds/opdsParser.test.ts`
+  - `src/study/sm2.test.ts`
+  - `src/study/offlineDictionary.test.ts`
 
 ## Diagrams
 
@@ -121,6 +133,24 @@ flowchart LR
     Pack --> Output["Transfer ArrayBuffer -> Report + Save to Library / Download .epub"]
     EpubSrc["Library EPUB (OPFS or Folder Link)"] --> EpubPdf["epubToPdf.ts (DOMPurify + Inline Safe data: Images + Strip External URLs)"]
     EpubPdf --> PrintFrame["Hidden iframe sandbox='allow-same-origin allow-modals' (No Scripts) -> @page Vector PDF"]
+```
+
+### 4. Analytics, TF-IDF, Crypto Backup, OPDS & SM-2 Study Pipeline
+
+```mermaid
+flowchart LR
+    Reader["ReaderShell (useReadingSession + Define Popover)"] --> Sessions["sanctum-db v6 readingSessions & vocabulary"]
+    Sessions --> Stats["readingAnalytics.ts (Clamped WPM, Streaks, Heatmap, ETA)"]
+    Stats --> Insights["Lazy AnalyticsModal (Pure CSS/Tailwind Charts)"]
+    Sessions --> Sm2["sm2.ts + offlineDictionary.ts -> Lazy VocabularyModal"]
+    Books["books + shelves + searchIndex"] --> Tfidf["tfidfRecommender.ts (Sublinear TF-IDF + Cosine Similarity)"]
+    Tfidf --> Recs["Similar in Library (Match % + sharedTerms)"]
+    Opds["User-Initiated OPDS / Gutendex (credentials: omit, blob: thumbs)"] --> OpdsParse["opdsParser.ts (URL Allowlist + DOMPurify)"]
+    OpdsParse --> Import["importBookFiles (SHA-256 + DRM Check + OPFS)"]
+    Vault["sanctum-db v6 + Managed OPFS/IDB (skip ocr-model-)"] --> Gzip["fflate.gzipSync"]
+    Gzip --> Crypto["Web Crypto PBKDF2 (SHA-256, 600k, non-extractable) + AES-256-GCM"]
+    Crypto --> Archive[".sanctum Encrypted Archive (BackupModal Export/Restore)"]
+    Archive --> Verify["Authenticate GCM -> Zero-Trust sanitizeText + URL Allowlist -> Merge or Replace"]
 ```
 
 ## Security Notes

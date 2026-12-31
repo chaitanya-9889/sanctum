@@ -1,7 +1,10 @@
 import type { StorageBackend } from '../types/book'
 import {
+  clearBookFallbackBlobs,
   deleteFallbackBlob,
   getFallbackBlob,
+  listBookFallbackBlobIds,
+  OCR_MODEL_BLOB_PREFIX,
   putFallbackBlob,
 } from './db'
 
@@ -74,6 +77,8 @@ export interface BinaryStorage {
   save(bookId: string, blob: Blob): Promise<StorageBackend>
   read(bookId: string): Promise<Blob | null>
   delete(bookId: string): Promise<void>
+  listBookIds(): Promise<string[]>
+  clearAllBooks(): Promise<void>
 }
 
 export const binaryStorage: BinaryStorage = {
@@ -147,5 +152,47 @@ export const binaryStorage: BinaryStorage = {
       }
     }
     await deleteFallbackBlob(bookId)
+  },
+
+  async listBookIds(): Promise<string[]> {
+    const ids = new Set<string>()
+    const dir = await resolveOpfsBooksDir()
+    if (dir) {
+      try {
+        for await (const [name] of dir.entries()) {
+          if (name.endsWith('.bin') && !name.startsWith(OCR_MODEL_BLOB_PREFIX)) {
+            ids.add(name.slice(0, -4))
+          }
+        }
+      } catch {
+        // Ignore OPFS iteration errors; fall back to IDB key listing.
+      }
+    }
+    for (const id of await listBookFallbackBlobIds()) {
+      if (!id.startsWith(OCR_MODEL_BLOB_PREFIX)) {
+        ids.add(id)
+      }
+    }
+    return Array.from(ids)
+  },
+
+  async clearAllBooks(): Promise<void> {
+    const dir = await resolveOpfsBooksDir()
+    if (dir) {
+      try {
+        const toRemove: string[] = []
+        for await (const [name] of dir.entries()) {
+          if (name.endsWith('.bin') && !name.startsWith(OCR_MODEL_BLOB_PREFIX)) {
+            toRemove.push(name)
+          }
+        }
+        for (const name of toRemove) {
+          await dir.removeEntry(name).catch(() => undefined)
+        }
+      } catch {
+        // Ignore OPFS cleanup errors; clear fallback blobs below.
+      }
+    }
+    await clearBookFallbackBlobs()
   },
 }
