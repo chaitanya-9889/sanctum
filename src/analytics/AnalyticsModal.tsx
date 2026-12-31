@@ -25,9 +25,9 @@ export interface AnalyticsModalProps {
 function getHeatmapCellClass(durationMs: number): string {
   if (durationMs <= 0) return 'bg-forest-elevated/70 border-forest-border'
   const minutes = durationMs / 60_000
-  if (minutes < 10) return 'bg-[#1c2d25] border-[#294335]'
-  if (minutes < 25) return 'bg-[#2c4a38] border-[#3d644c]'
-  if (minutes < 45) return 'bg-[#54865d] border-[#6ea273]'
+  if (minutes < 10) return 'bg-forest-accent/20 border-forest-accent/30'
+  if (minutes < 25) return 'bg-forest-accent/45 border-forest-accent/55'
+  if (minutes < 45) return 'bg-forest-accent/70 border-forest-accent/80'
   return 'bg-forest-accent border-forest-accent-hover'
 }
 

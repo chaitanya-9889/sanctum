@@ -1,20 +1,21 @@
 @import "tailwindcss";
 
-@theme {
-  --color-forest-bg: #0f1714;
-  --color-forest-surface: #18231e;
-  --color-forest-elevated: #1f2d27;
-  --color-forest-border: #283830;
-  --color-forest-track: #24342c;
-  --color-forest-text: #e8f0ea;
-  --color-forest-muted: #9db0a4;
-  --color-forest-dim: #7d9285;
-  --color-forest-accent: #8bbf8c;
-  --color-forest-accent-hover: #9dcf9e;
-  --color-forest-firefly: #e8d58e;
+@theme inline {
+  --color-forest-bg: var(--sanctum-bg);
+  --color-forest-surface: var(--sanctum-surface);
+  --color-forest-elevated: var(--sanctum-surface-elevated);
+  --color-forest-border: var(--sanctum-border);
+  --color-forest-track: var(--sanctum-track);
+  --color-forest-text: var(--sanctum-text);
+  --color-forest-muted: var(--sanctum-text-muted);
+  --color-forest-dim: var(--sanctum-text-dim);
+  --color-forest-accent: var(--sanctum-accent);
+  --color-forest-accent-hover: var(--sanctum-accent-strong);
+  --color-forest-firefly: var(--sanctum-glow);
 }
 
-:root {
+:root,
+:root[data-theme='forest'] {
   color-scheme: dark;
 
   --sanctum-bg: #0f1714;
@@ -22,12 +23,15 @@
   --sanctum-surface-elevated: #1f2d27;
   --sanctum-border: #283830;
   --sanctum-border-subtle: #24342c;
+  --sanctum-track: #24342c;
   --sanctum-text: #e8f0ea;
   --sanctum-text-muted: #9db0a4;
   --sanctum-text-dim: #7d9285;
   --sanctum-accent: #8bbf8c;
   --sanctum-accent-strong: #9dcf9e;
+  --sanctum-on-accent: #0f1714;
   --sanctum-accent-soft: rgba(139, 191, 140, 0.14);
+  --sanctum-glow: #e8d58e;
   --sanctum-firefly: #e8d58e;
   --sanctum-danger: #e58585;
   --sanctum-success: #8bbf8c;
@@ -46,6 +50,52 @@
     'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
     'Liberation Mono', monospace;
+}
+
+:root[data-theme='ember'] {
+  color-scheme: dark;
+
+  --sanctum-bg: #17130f;
+  --sanctum-surface: #221c16;
+  --sanctum-surface-elevated: #2b241c;
+  --sanctum-border: #382f25;
+  --sanctum-border-subtle: #352b21;
+  --sanctum-track: #352b21;
+  --sanctum-text: #f3eadb;
+  --sanctum-text-muted: #b8ac9a;
+  --sanctum-text-dim: #968975;
+  --sanctum-accent: #e0a458;
+  --sanctum-accent-strong: #ebb46d;
+  --sanctum-on-accent: #17130f;
+  --sanctum-accent-soft: rgba(224, 164, 88, 0.14);
+  --sanctum-glow: #f2c97d;
+  --sanctum-firefly: #f2c97d;
+  --sanctum-danger: #e58585;
+  --sanctum-success: #9bc48e;
+  --sanctum-warning: #e0a458;
+}
+
+:root[data-theme='plum'] {
+  color-scheme: dark;
+
+  --sanctum-bg: #16111c;
+  --sanctum-surface: #221b2b;
+  --sanctum-surface-elevated: #2c2337;
+  --sanctum-border: #392e47;
+  --sanctum-border-subtle: #332940;
+  --sanctum-track: #332940;
+  --sanctum-text: #eee8f4;
+  --sanctum-text-muted: #ada2ba;
+  --sanctum-text-dim: #8c809a;
+  --sanctum-accent: #e58fa3;
+  --sanctum-accent-strong: #eea3b4;
+  --sanctum-on-accent: #16111c;
+  --sanctum-accent-soft: rgba(229, 143, 163, 0.14);
+  --sanctum-glow: #f3e8c8;
+  --sanctum-firefly: #f3e8c8;
+  --sanctum-danger: #ee8c9a;
+  --sanctum-success: #9ac4a7;
+  --sanctum-warning: #e5c488;
 }
 
 :root[data-reader-theme='sepia'] {
@@ -76,6 +126,7 @@ body,
   padding: 0;
   background-color: var(--sanctum-bg);
   color: var(--sanctum-text);
+  scrollbar-color: var(--sanctum-border) var(--sanctum-bg);
 }
 
 body {
@@ -116,6 +167,28 @@ foliate-view::part(foot) {
   }
 }
 
+@keyframes sanctum-star-twinkle {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.15);
+  }
+}
+
+@keyframes sanctum-lamp-breathe {
+  0%,
+  100% {
+    opacity: 0.24;
+  }
+  50% {
+    opacity: 0.36;
+  }
+}
+
 .sanctum-firefly {
   position: absolute;
   border-radius: 9999px;
@@ -126,9 +199,31 @@ foliate-view::part(foot) {
   animation-iteration-count: infinite;
 }
 
+.sanctum-star {
+  position: absolute;
+  border-radius: 9999px;
+  background-color: #f3e8c8;
+  box-shadow: 0 0 6px 1px rgba(243, 232, 200, 0.45);
+  animation-name: sanctum-star-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.sanctum-lamp-glow {
+  animation: sanctum-lamp-breathe 6.5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sanctum-firefly {
     display: none;
     animation: none;
+  }
+  .sanctum-star {
+    animation: none;
+    opacity: 0.55;
+  }
+  .sanctum-lamp-glow {
+    animation: none;
+    opacity: 0.28;
   }
 }
