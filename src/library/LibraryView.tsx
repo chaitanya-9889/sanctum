@@ -3,6 +3,8 @@ import {
   BarChart3,
   BookOpen,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Clock,
   Database,
   FileOutput,
@@ -12,14 +14,17 @@ import {
   GraduationCap,
   HardDrive,
   ImagePlus,
+  Layers,
   Loader2,
   Lock,
+  MoreVertical,
   Pencil,
   Plus,
   RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Unlink,
@@ -28,12 +33,15 @@ import {
 } from 'lucide-react'
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type ChangeEvent,
   type DragEvent,
 } from 'react'
+import { sanitizeText } from '../security/sanitizer'
+import { getSetting, setSetting } from '../storage/db'
 import {
   SUPPORTED_EXTENSIONS,
   type BookFormat,
@@ -54,14 +62,18 @@ import {
   filterAndSortBooks,
   formatReadingTime,
   getEffectiveReadingMinutes,
+  groupBooksBySeries,
   STATUS_LABELS,
   type LibraryFilterState,
   type LibrarySortOption,
   type ReadingTimeFilter,
   type StatusFilter,
 } from './libraryFilters'
+import { ManageSeriesModal } from './ManageSeriesModal'
 import { MetadataEditorModal } from './MetadataEditorModal'
-import { sanitizeText } from '../security/sanitizer'
+import { normalizeAuthorName, splitTitleSubtitle } from './metadataNormalize'
+
+const GROUP_BY_SERIES_KEY = 'libraryGroupBySeries'
 
 interface LibraryViewProps {
   books: BookRecord[]
@@ -91,6 +103,10 @@ interface LibraryViewProps {
     bookId: string,
     patch: BookMetadataPatch,
   ) => Promise<void>
+  onBatchUpdateBookMetadata: (
+    updates: Array<{ bookId: string; patch: BookMetadataPatch }>,
+  ) => Promise<void>
+  onTrySampleBook: () => Promise<void>
   onOpenGlobalSearch: () => void
   onOpenConverter: (pdfBook?: BookRecord) => void
   onOpenAnalytics: () => void
@@ -101,15 +117,6 @@ interface LibraryViewProps {
   onExportEpubToPdf: (epubBook: BookRecord) => void
   onOpenBook: (book: BookRecord) => void
   onDeleteBook: (book: BookRecord) => Promise<void>
-}
-
-const FORMAT_BADGE_STYLES: Record<BookFormat, string> = {
-  epub: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-  pdf: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-  mobi: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-  azw3: 'bg-teal-500/15 text-teal-300 border-teal-500/30',
-  fb2: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
-  cbz: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
 }
 
 const COVER_GRADIENTS: Record<BookFormat, string> = {
@@ -133,8 +140,10 @@ const STATUS_TABS: Array<{ id: StatusFilter; label: string }> = [
   { id: 'reading', label: 'Reading' },
   { id: 'want_to_read', label: 'Want to Read' },
   { id: 'finished', label: 'Finished' },
-  { id: 'paused', label: 'Paused / DNF' },
+  { id: 'paused', label: 'Paused' },
 ]
+
+const TOAST_AUTO_DISMISS_MS = 4500
 
 function formatMegabytes(bytes: number): string {
   const mb = bytes / (1024 * 1024)
@@ -148,7 +157,7 @@ function isFolderScanResult(
   return 'folder' in result && 'removedCount' in result
 }
 
-function ImportNotification({
+function ImportToast({
   result,
   onDismiss,
 }: {
@@ -176,15 +185,15 @@ function ImportNotification({
   return (
     <div
       role="status"
-      className={`rounded-xl border px-4 py-3 text-sm shadow-lg ${
+      className={`fixed bottom-4 left-1/2 z-50 w-[min(92vw,30rem)] -translate-x-1/2 rounded-xl border px-4 py-3 text-sm shadow-2xl backdrop-blur ${
         hasIssues
-          ? 'border-amber-500/30 bg-amber-950/30 text-amber-100'
-          : 'border-emerald-500/30 bg-emerald-950/30 text-emerald-100'
+          ? 'border-amber-500/40 bg-slate-950/95 text-amber-100'
+          : 'border-emerald-500/40 bg-slate-950/95 text-emerald-100'
       }`}
     >
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {hasIssues ? (
               <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" />
             ) : (
@@ -192,47 +201,31 @@ function ImportNotification({
             )}
             <span className="font-medium">{primaryMessage}</span>
             {result.duplicates.length > 0 && (
-              <span className="rounded bg-slate-800/80 px-2 py-0.5 text-xs text-slate-300">
+              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[11px] text-slate-300">
                 {result.duplicates.length} duplicate
-                {result.duplicates.length === 1 ? '' : 's'} skipped
+                {result.duplicates.length === 1 ? '' : 's'}
               </span>
             )}
             {result.drmSkipped.length > 0 && (
-              <span className="rounded bg-amber-500/20 px-2 py-0.5 text-xs text-amber-200">
+              <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] text-amber-200">
                 {result.drmSkipped.length} DRM skipped
               </span>
             )}
-            {result.unsupported.length > 0 && (
-              <span className="rounded bg-slate-800/80 px-2 py-0.5 text-xs text-slate-300">
-                {result.unsupported.length} unsupported
-              </span>
-            )}
             {result.errors.length > 0 && (
-              <span className="rounded bg-red-500/20 px-2 py-0.5 text-xs text-red-200">
+              <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-[11px] text-red-200">
                 {result.errors.length} failed
               </span>
             )}
           </div>
 
-          {totalSkipped > 0 && (
-            <ul className="space-y-0.5 pl-7 text-xs text-slate-300/90">
+          {totalSkipped > 0 && hasIssues && (
+            <p className="truncate pl-6 text-xs text-slate-300/90">
               {result.items
                 .filter((item) => item.status !== 'imported')
-                .slice(0, 6)
-                .map((item, index) => (
-                  <li key={`${item.status}-${item.fileName}-${index}`}>
-                    <span className="font-medium text-slate-200">
-                      {item.fileName}:
-                    </span>{' '}
-                    {item.message}
-                  </li>
-                ))}
-              {totalSkipped > 6 && (
-                <li className="text-slate-400">
-                  +{totalSkipped - 6} more skipped items
-                </li>
-              )}
-            </ul>
+                .slice(0, 2)
+                .map((item) => `${item.fileName}: ${item.message}`)
+                .join(' · ')}
+            </p>
           )}
         </div>
 
@@ -240,7 +233,7 @@ function ImportNotification({
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss notification"
-          className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-800/80 hover:text-slate-100"
+          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100 -my-1.5 -mr-2"
         >
           <X className="h-4 w-4" />
         </button>
@@ -274,6 +267,8 @@ export function LibraryView({
   onCreateShelf,
   onDeleteShelf,
   onUpdateBookMetadata,
+  onBatchUpdateBookMetadata,
+  onTrySampleBook,
   onOpenGlobalSearch,
   onOpenConverter,
   onOpenAnalytics,
@@ -286,17 +281,121 @@ export function LibraryView({
   onDeleteBook,
 }: LibraryViewProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const moreMenuRef = useRef<HTMLDivElement | null>(null)
+  const storagePopoverRef = useRef<HTMLDivElement | null>(null)
   const dragDepthRef = useRef(0)
+
   const [isDragging, setIsDragging] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
+  const [storageOpen, setStorageOpen] = useState(false)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const [openCardMenuId, setOpenCardMenuId] = useState<string | null>(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [confirmUnmountId, setConfirmUnmountId] = useState<string | null>(null)
   const [editingBook, setEditingBook] = useState<BookRecord | null>(null)
+  const [manageSeriesState, setManageSeriesState] = useState<{
+    seriesName?: string
+    bookId?: string
+  } | null>(null)
+  const [groupBySeries, setGroupBySeries] = useState(false)
+  const [collapsedSeries, setCollapsedSeries] = useState<Set<string>>(
+    () => new Set(),
+  )
   const [showShelfCreator, setShowShelfCreator] = useState(false)
   const [shelfDraft, setShelfDraft] = useState('')
   const [filters, setFilters] = useState<LibraryFilterState>(
     DEFAULT_LIBRARY_FILTER_STATE,
   )
+
+  useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      const saved = await getSetting<boolean>(GROUP_BY_SERIES_KEY).catch(
+        () => false,
+      )
+      if (!cancelled && typeof saved === 'boolean') {
+        setGroupBySeries(saved)
+      }
+    }
+    void load()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const toggleGroupBySeries = () => {
+    setGroupBySeries((prev) => {
+      const next = !prev
+      void setSetting(GROUP_BY_SERIES_KEY, next).catch(() => undefined)
+      return next
+    })
+  }
+
+  // Auto-dismiss import result toast after ~4.5s
+  useEffect(() => {
+    if (!lastImportResult) return
+    const timer = window.setTimeout(() => {
+      onDismissImportResult()
+    }, TOAST_AUTO_DISMISS_MS)
+    return () => window.clearTimeout(timer)
+  }, [lastImportResult, onDismissImportResult])
+
+  // Auto-dismiss cover refresh toast after ~4.5s
+  useEffect(() => {
+    if (!coverRefreshMessage) return
+    const timer = window.setTimeout(() => {
+      onDismissCoverRefreshMessage()
+    }, TOAST_AUTO_DISMISS_MS)
+    return () => window.clearTimeout(timer)
+  }, [coverRefreshMessage, onDismissCoverRefreshMessage])
+
+  // Close menus/popovers on Escape or outside pointer click
+  useEffect(() => {
+    if (!moreOpen && !storageOpen && !openCardMenuId) return
+
+    const onKeydown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMoreOpen(false)
+        setStorageOpen(false)
+        setOpenCardMenuId(null)
+        setConfirmDeleteId(null)
+      }
+    }
+
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as Node | null
+      if (!target) return
+      if (
+        moreOpen &&
+        moreMenuRef.current &&
+        !moreMenuRef.current.contains(target)
+      ) {
+        setMoreOpen(false)
+      }
+      if (
+        storageOpen &&
+        storagePopoverRef.current &&
+        !storagePopoverRef.current.contains(target)
+      ) {
+        setStorageOpen(false)
+      }
+      if (openCardMenuId) {
+        const el = target instanceof Element ? target : target.parentElement
+        if (!el?.closest('[data-card-menu-root]')) {
+          setOpenCardMenuId(null)
+          setConfirmDeleteId(null)
+        }
+      }
+    }
+
+    window.addEventListener('keydown', onKeydown)
+    document.addEventListener('mousedown', onPointerDown)
+    return () => {
+      window.removeEventListener('keydown', onKeydown)
+      document.removeEventListener('mousedown', onPointerDown)
+    }
+  }, [moreOpen, openCardMenuId, storageOpen])
 
   const shelfNameMap = useMemo(
     () => new Map(shelves.map((shelf) => [shelf.id, shelf.name])),
@@ -305,20 +404,31 @@ export function LibraryView({
   const statusCounts = useMemo(() => computeStatusCounts(books), [books])
   const allTags = useMemo(() => collectAllTags(books), [books])
   const missingEpubCoverCount = useMemo(
-    () => books.filter((book) => book.format === 'epub' && !book.coverDataUrl).length,
+    () =>
+      books.filter((book) => book.format === 'epub' && !book.coverDataUrl)
+        .length,
     [books],
   )
   const visibleBooks = useMemo(
     () => filterAndSortBooks(books, progressMap, filters),
     [books, filters, progressMap],
   )
+  const groupedBooks = useMemo(
+    () => (groupBySeries ? groupBooksBySeries(visibleBooks) : null),
+    [groupBySeries, visibleBooks],
+  )
+
+  const activeFilterCount =
+    (filters.shelfId !== null ? 1 : 0) +
+    (filters.tag !== null ? 1 : 0) +
+    (filters.readingTime !== 'any' ? 1 : 0) +
+    (filters.sort !== DEFAULT_LIBRARY_FILTER_STATE.sort ? 1 : 0) +
+    (groupBySeries ? 1 : 0)
 
   const hasActiveFilters =
     filters.status !== 'all' ||
-    filters.shelfId !== null ||
-    filters.tag !== null ||
     filters.query.trim() !== '' ||
-    filters.readingTime !== 'any'
+    activeFilterCount > 0
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const files = event.target.files
@@ -376,6 +486,7 @@ export function LibraryView({
     } finally {
       setDeletingId(null)
       setConfirmDeleteId(null)
+      setOpenCardMenuId(null)
     }
   }
 
@@ -407,7 +518,8 @@ export function LibraryView({
     }))
   }
 
-  const backendLabel = storageStatus?.backend === 'opfs' ? 'OPFS' : 'IDB'
+  const engineLabel =
+    storageStatus?.backend === 'opfs' ? 'OPFS' : 'IndexedDB'
   const anyBusy = importing || folderBusyId !== null
 
   return (
@@ -428,55 +540,104 @@ export function LibraryView({
         aria-label="Import book files"
       />
 
-      <header className="sticky top-0 z-10 border-b border-slate-800/80 bg-slate-950/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
+      <header className="sticky top-0 z-20 border-b border-slate-800/80 bg-slate-950/95 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
             <img
               src="/favicon.svg"
               alt=""
               className="h-9 w-9 shrink-0 rounded-lg"
             />
-            <div>
-              <h1 className="text-lg font-semibold leading-tight tracking-tight text-slate-50">
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-semibold leading-tight tracking-tight text-slate-50 sm:text-lg">
                 Sanctum
               </h1>
-              <p className="text-xs text-slate-400">
-                Offline Data Science &amp; Cybersecurity Library
+              <p className="truncate text-[11px] text-slate-400 sm:text-xs">
+                Your offline library
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             {storageStatus && (
-              <div
-                className="inline-flex items-center gap-2 rounded-full border border-slate-800 bg-slate-900/90 px-3 py-1.5 text-xs text-slate-300"
-                title={`Storage backend: ${storageStatus.backend.toUpperCase()} | Persisted: ${storageStatus.persisted ? 'Yes' : 'No'} | Quota: ${formatMegabytes(storageStatus.quota)}`}
-              >
-                {storageStatus.backend === 'opfs' ? (
-                  <HardDrive className="h-3.5 w-3.5 text-sky-400" />
-                ) : (
-                  <Database className="h-3.5 w-3.5 text-amber-400" />
-                )}
-                <span className="font-medium text-slate-200">
-                  {backendLabel}
-                </span>
-                <span className="text-slate-600">•</span>
-                <span className="inline-flex items-center gap-1">
+              <div ref={storagePopoverRef} className="relative hidden lg:block">
+                <button
+                  type="button"
+                  onClick={() => setStorageOpen((open) => !open)}
+                  aria-expanded={storageOpen}
+                  aria-haspopup="dialog"
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-full border border-slate-800 bg-slate-900/90 px-3 text-xs font-medium text-slate-200 transition-colors hover:border-slate-700 hover:bg-slate-800"
+                >
                   <ShieldCheck
                     className={`h-3.5 w-3.5 ${
                       storageStatus.persisted
                         ? 'text-emerald-400'
-                        : 'text-slate-500'
+                        : 'text-sky-400'
                     }`}
                   />
-                  <span>
-                    {storageStatus.persisted ? 'Persisted' : 'Standard'}
-                  </span>
-                </span>
-                <span className="text-slate-600">•</span>
-                <span className="tabular-nums text-slate-400">
-                  {formatMegabytes(storageStatus.usage)}
-                </span>
+                  <span>Saved on this device</span>
+                </button>
+
+                {storageOpen && (
+                  <div
+                    role="dialog"
+                    aria-label="Storage details"
+                    className="absolute right-0 top-full z-40 mt-2 w-64 rounded-xl border border-slate-700 bg-slate-900 p-3.5 text-xs shadow-2xl"
+                  >
+                    <div className="flex items-center justify-between gap-2 pb-2">
+                      <span className="font-semibold text-slate-100">
+                        Local Vault Storage
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setStorageOpen(false)}
+                        aria-label="Close storage details"
+                        className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <dl className="space-y-1.5 border-t border-slate-800 pt-2 text-[11px]">
+                      <div className="flex items-center justify-between">
+                        <dt className="inline-flex items-center gap-1.5 text-slate-400">
+                          {storageStatus.backend === 'opfs' ? (
+                            <HardDrive className="h-3.5 w-3.5 text-sky-400" />
+                          ) : (
+                            <Database className="h-3.5 w-3.5 text-amber-400" />
+                          )}
+                          Engine
+                        </dt>
+                        <dd className="font-medium text-slate-100">
+                          {engineLabel}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <dt className="text-slate-400">Persistence</dt>
+                        <dd
+                          className={
+                            storageStatus.persisted
+                              ? 'font-medium text-emerald-300'
+                              : 'font-medium text-slate-200'
+                          }
+                        >
+                          {storageStatus.persisted ? 'Persisted' : 'Standard'}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <dt className="text-slate-400">Used</dt>
+                        <dd className="tabular-nums text-slate-100">
+                          {formatMegabytes(storageStatus.usage)}
+                        </dd>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <dt className="text-slate-400">Quota</dt>
+                        <dd className="tabular-nums text-slate-300">
+                          {formatMegabytes(storageStatus.quota)}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                )}
               </div>
             )}
 
@@ -484,108 +645,173 @@ export function LibraryView({
               type="button"
               onClick={onOpenGlobalSearch}
               title="Search across library metadata, highlights, notes, and indexed text (Ctrl+K)"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-sky-500/50 hover:bg-slate-800"
+              aria-label="Search library"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-sky-500/50 hover:bg-slate-800 sm:px-3"
             >
               <Search className="h-4 w-4 text-sky-400" />
-              <span className="hidden sm:inline">Search Library</span>
-              <kbd className="hidden rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[10px] font-normal text-slate-400 md:inline">
+              <span className="hidden md:inline">Search</span>
+              <kbd className="hidden rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[10px] font-normal text-slate-400 xl:inline">
                 Ctrl+K
               </kbd>
             </button>
 
             <button
               type="button"
-              onClick={onOpenAnalytics}
-              title="View local reading analytics, WPM, streak, and heatmap"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-sky-500/50 hover:bg-slate-800"
-            >
-              <BarChart3 className="h-4 w-4 text-sky-400" />
-              <span className="hidden sm:inline">Insights</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenOpdsCatalogs}
-              title="Browse public-domain OPDS 1.2 / 2.0 & Gutendex catalogs"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-sky-500/50 hover:bg-slate-800"
-            >
-              <Globe className="h-4 w-4 text-sky-400" />
-              <span className="hidden sm:inline">Catalogs (OPDS)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenVocabulary}
-              title="Review SM-2 vocabulary flashcards and manage offline dictionary"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-emerald-500/50 hover:bg-slate-800"
-            >
-              <GraduationCap className="h-4 w-4 text-emerald-400" />
-              <span className="hidden sm:inline">Study</span>
-              {vocabDueCount > 0 && (
-                <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-emerald-300">
-                  {vocabDueCount}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={onOpenBackup}
-              title="Export or restore encrypted .sanctum backup (PBKDF2 + AES-256-GCM)"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-emerald-500/50 hover:bg-slate-800"
-            >
-              <Lock className="h-4 w-4 text-emerald-400" />
-              <span className="hidden sm:inline">Backup / Sync</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onOpenConverter()}
-              title="Convert PDF, Markdown, DOCX, or TXT files into reflowable EPUB 3 locally"
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-sky-500/50 hover:bg-slate-800"
-            >
-              <Sparkles className="h-4 w-4 text-sky-400" />
-              <span className="hidden sm:inline">Convert</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={!folderSupported || anyBusy}
-              onClick={() => void onMountFolder()}
-              title={
-                folderSupported
-                  ? 'Mount a local folder in read-only mode without copying books into browser storage'
-                  : 'Local folder mounting requires a Chromium desktop browser with File System Access API support'
-              }
-              aria-label={
-                folderSupported
-                  ? 'Mount Folder'
-                  : 'Mount Folder (unsupported — requires Chromium desktop browser)'
-              }
-              className="inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <FolderPlus className="h-4 w-4 text-sky-400" />
-              Mount Folder
-            </button>
-
-            <button
-              type="button"
               disabled={anyBusy}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-2 rounded-lg bg-sky-500 px-3.5 py-2 text-sm font-medium text-slate-950 transition-colors hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-sky-500 px-3 text-sm font-medium text-slate-950 transition-colors hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60 sm:px-3.5"
             >
               {importing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
                 <Upload className="h-4 w-4" />
               )}
-              Import Books
+              <span className="sm:hidden">Import</span>
+              <span className="hidden sm:inline">Import Books</span>
             </button>
+
+            <div ref={moreMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setStorageOpen(false)
+                  setMoreOpen((open) => !open)
+                }}
+                aria-haspopup="menu"
+                aria-expanded={moreOpen}
+                aria-label="More tools"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-sm font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 sm:px-3"
+              >
+                <MoreVertical className="h-4 w-4 text-slate-300" />
+                <span className="hidden sm:inline">More</span>
+                {vocabDueCount > 0 && (
+                  <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-emerald-300">
+                    {vocabDueCount}
+                  </span>
+                )}
+              </button>
+
+              {moreOpen && (
+                <div
+                  role="menu"
+                  aria-label="Library tools"
+                  className="absolute right-0 top-full z-40 mt-2 w-64 rounded-xl border border-slate-700 bg-slate-900 p-1.5 shadow-2xl"
+                >
+                  {storageStatus && (
+                    <div className="mb-1 border-b border-slate-800 px-3 py-2 text-[11px] lg:hidden">
+                      <p className="inline-flex items-center gap-1.5 font-medium text-slate-100">
+                        <ShieldCheck
+                          className={`h-3.5 w-3.5 ${
+                            storageStatus.persisted
+                              ? 'text-emerald-400'
+                              : 'text-sky-400'
+                          }`}
+                        />
+                        Saved on this device
+                      </p>
+                      <p className="mt-0.5 text-slate-400">
+                        {engineLabel} ·{' '}
+                        {storageStatus.persisted ? 'Persisted' : 'Standard'} ·{' '}
+                        {formatMegabytes(storageStatus.usage)} used
+                      </p>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreOpen(false)
+                      onOpenAnalytics()
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-200 transition-colors hover:bg-slate-800"
+                  >
+                    <BarChart3 className="h-4 w-4 shrink-0 text-sky-400" />
+                    <span>Insights</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreOpen(false)
+                      onOpenOpdsCatalogs()
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-200 transition-colors hover:bg-slate-800"
+                  >
+                    <Globe className="h-4 w-4 shrink-0 text-sky-400" />
+                    <span>Catalogs (OPDS)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreOpen(false)
+                      onOpenVocabulary()
+                    }}
+                    className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-slate-200 transition-colors hover:bg-slate-800"
+                  >
+                    <span className="inline-flex items-center gap-3">
+                      <GraduationCap className="h-4 w-4 shrink-0 text-emerald-400" />
+                      <span>Study</span>
+                    </span>
+                    {vocabDueCount > 0 && (
+                      <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-300">
+                        {vocabDueCount} due
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreOpen(false)
+                      onOpenBackup()
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-200 transition-colors hover:bg-slate-800"
+                  >
+                    <Lock className="h-4 w-4 shrink-0 text-emerald-400" />
+                    <span>Backup / Sync</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMoreOpen(false)
+                      onOpenConverter()
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-200 transition-colors hover:bg-slate-800"
+                  >
+                    <Sparkles className="h-4 w-4 shrink-0 text-sky-400" />
+                    <span>Convert</span>
+                  </button>
+
+                  {folderSupported && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      disabled={anyBusy}
+                      onClick={() => {
+                        setMoreOpen(false)
+                        void onMountFolder()
+                      }}
+                      className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-slate-200 transition-colors hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      <FolderPlus className="h-4 w-4 shrink-0 text-sky-400" />
+                      <span>Mount Folder</span>
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5 px-4 py-6 sm:px-6">
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-3 py-4 sm:gap-5 sm:px-6 sm:py-5">
         {anyBusy && importProgress && (
           <div
             role="status"
@@ -620,34 +846,7 @@ export function LibraryView({
               type="button"
               onClick={onDismissFolderError}
               aria-label="Dismiss folder error"
-              className="rounded-md p-1 text-red-300/80 transition-colors hover:bg-red-900/50 hover:text-red-100"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-
-        {lastImportResult && (
-          <ImportNotification
-            result={lastImportResult}
-            onDismiss={onDismissImportResult}
-          />
-        )}
-
-        {coverRefreshMessage && (
-          <div
-            role="status"
-            className="flex items-center justify-between gap-3 rounded-xl border border-sky-500/30 bg-sky-950/30 px-4 py-2.5 text-sm text-sky-100"
-          >
-            <div className="flex items-center gap-2">
-              <ImagePlus className="h-4 w-4 shrink-0 text-sky-400" />
-              <span>{coverRefreshMessage}</span>
-            </div>
-            <button
-              type="button"
-              onClick={onDismissCoverRefreshMessage}
-              aria-label="Dismiss cover scan notification"
-              className="rounded-md p-1 text-sky-300/80 transition-colors hover:bg-sky-900/50 hover:text-sky-100"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-red-300/80 transition-colors hover:bg-red-900/50 hover:text-red-100 -my-2 -mr-2"
             >
               <X className="h-4 w-4" />
             </button>
@@ -664,7 +863,7 @@ export function LibraryView({
                 <Folder className="h-3.5 w-3.5 text-sky-400" />
                 Mounted Folders
               </h2>
-              <span className="text-[11px] text-slate-500">
+              <span className="hidden text-[11px] text-slate-500 sm:inline">
                 Zero-copy read-only links — files remain on disk
               </span>
             </div>
@@ -677,7 +876,7 @@ export function LibraryView({
                 return (
                   <div
                     key={folder.id}
-                    className="flex flex-wrap items-center gap-2.5 rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-2 text-xs"
+                    className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-800 bg-slate-950/80 px-3 py-1.5 text-xs"
                   >
                     <div className="flex items-center gap-2">
                       <Folder className="h-4 w-4 text-sky-400" />
@@ -690,18 +889,18 @@ export function LibraryView({
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 border-l border-slate-800 pl-2.5">
+                    <div className="flex items-center gap-1 border-l border-slate-800 pl-2">
                       <button
                         type="button"
                         disabled={anyBusy}
                         onClick={() => void onRescanFolder(folder.id)}
                         title="Rescan folder for new or removed books (also re-authorizes read access)"
-                        className="inline-flex items-center gap-1 rounded px-2 py-1 text-slate-300 transition-colors hover:bg-slate-800 hover:text-sky-300 disabled:opacity-40"
+                        className="inline-flex min-h-[44px] items-center gap-1 rounded px-2.5 text-slate-300 transition-colors hover:bg-slate-800 hover:text-sky-300 disabled:opacity-40"
                       >
                         {isBusy ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
-                          <RefreshCw className="h-3 w-3" />
+                          <RefreshCw className="h-3.5 w-3.5" />
                         )}
                         Rescan
                       </button>
@@ -711,7 +910,7 @@ export function LibraryView({
                           <button
                             type="button"
                             onClick={() => setConfirmUnmountId(null)}
-                            className="rounded px-2 py-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200"
+                            className="inline-flex min-h-[44px] items-center rounded px-2.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200"
                           >
                             Cancel
                           </button>
@@ -720,9 +919,9 @@ export function LibraryView({
                             disabled={anyBusy}
                             onClick={() => void handleUnmountClick(folder)}
                             title="Removes library entries only — your files on disk are never modified"
-                            className="inline-flex items-center gap-1 rounded bg-red-500/20 px-2 py-1 font-medium text-red-300 transition-colors hover:bg-red-500/30 disabled:opacity-40"
+                            className="inline-flex min-h-[44px] items-center gap-1 rounded bg-red-500/20 px-2.5 font-medium text-red-300 transition-colors hover:bg-red-500/30 disabled:opacity-40"
                           >
-                            <Unlink className="h-3 w-3" />
+                            <Unlink className="h-3.5 w-3.5" />
                             Confirm
                           </button>
                         </div>
@@ -732,9 +931,9 @@ export function LibraryView({
                           disabled={anyBusy}
                           onClick={() => void handleUnmountClick(folder)}
                           title="Unmount folder (removes links from Sanctum only; keeps files on disk)"
-                          className="inline-flex items-center gap-1 rounded px-2 py-1 text-slate-500 transition-colors hover:bg-red-500/15 hover:text-red-300 disabled:opacity-40"
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded px-2.5 text-slate-400 transition-colors hover:bg-red-500/15 hover:text-red-300 disabled:opacity-40"
                         >
-                          <Unlink className="h-3 w-3" />
+                          <Unlink className="h-3.5 w-3.5" />
                           Unmount
                         </button>
                       )}
@@ -747,24 +946,40 @@ export function LibraryView({
         )}
 
         {books.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center py-16">
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="group flex w-full max-w-xl flex-col items-center rounded-2xl border border-dashed border-slate-700 bg-slate-900/40 px-8 py-14 text-center transition-colors hover:border-sky-500/60 hover:bg-slate-900/70"
-            >
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-700/80 bg-slate-800/80 text-sky-400 transition-transform group-hover:scale-105">
+          <div className="flex flex-1 items-center justify-center py-12">
+            <div className="flex w-full max-w-xl flex-col items-center rounded-2xl border border-dashed border-slate-700 bg-slate-900/40 px-6 py-12 text-center sm:px-8">
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-700/80 bg-slate-800/80 text-sky-400">
                 <BookOpen className="h-7 w-7" />
               </div>
               <h2 className="mt-5 text-lg font-semibold text-slate-100">
                 Your local vault is empty
               </h2>
               <p className="mt-2 max-w-md text-sm text-slate-400">
-                Drop e-books anywhere on this page, import files, or mount a
-                local folder directly. Files are checked for DRM, deduplicated
-                with SHA-256, and never leave your browser.
+                Drop e-books anywhere on this page or import files. Books are
+                checked for DRM, deduplicated with SHA-256, and never leave this
+                device.
               </p>
-              <div className="mt-5 flex flex-wrap justify-center gap-1.5">
+              <div className="mt-6 flex flex-col items-center gap-2.5 sm:flex-row">
+                <button
+                  type="button"
+                  disabled={anyBusy}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-sky-500 px-5 text-sm font-semibold text-slate-950 transition-colors hover:bg-sky-400 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Upload className="h-4 w-4" />
+                  Import Books
+                </button>
+                <button
+                  type="button"
+                  disabled={anyBusy}
+                  onClick={() => void onTrySampleBook()}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-slate-700 bg-slate-950/70 px-4 text-sm font-medium text-sky-300 transition-colors hover:border-sky-500/50 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  Try a sample book
+                </button>
+              </div>
+              <div className="mt-6 flex flex-wrap justify-center gap-1.5">
                 {SUPPORTED_EXTENSIONS.map((ext) => (
                   <span
                     key={ext}
@@ -774,41 +989,14 @@ export function LibraryView({
                   </span>
                 ))}
               </div>
-            </button>
+            </div>
           </div>
         ) : (
           <section aria-label="Library books" className="space-y-4">
-            <div className="space-y-3 rounded-xl border border-slate-800/80 bg-slate-900/45 p-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap gap-1.5" role="tablist">
-                  {STATUS_TABS.map((tab) => {
-                    const active = filters.status === tab.id
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() =>
-                          setFilters((prev) => ({ ...prev, status: tab.id }))
-                        }
-                        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                          active
-                            ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
-                            : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
-                        }`}
-                      >
-                        <span>{tab.label}</span>
-                        <span className="tabular-nums text-[10px] opacity-75">
-                          {statusCounts[tab.id]}
-                        </span>
-                      </button>
-                    )
-                  })}
-                </div>
-
-                <div className="relative w-full sm:w-64">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2">
+                <div className="relative flex-1">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                   <input
                     type="search"
                     value={filters.query}
@@ -817,191 +1005,256 @@ export function LibraryView({
                     }
                     placeholder="Filter title, author, series, tag…"
                     aria-label="Filter library"
-                    className="w-full rounded-lg border border-slate-700/90 bg-slate-950 py-1.5 pl-8 pr-3 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-500"
+                    className="min-h-[44px] w-full rounded-xl border border-slate-800 bg-slate-900/80 py-2 pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-500"
                   />
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen((open) => !open)}
+                  aria-expanded={filtersOpen}
+                  aria-controls="library-collapsible-filters"
+                  className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors ${
+                    filtersOpen || activeFilterCount > 0
+                      ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
+                      : 'border-slate-800 bg-slate-900/80 text-slate-200 hover:border-slate-700'
+                  }`}
+                >
+                  <SlidersHorizontal className="h-4 w-4 text-sky-400" />
+                  <span>Filters</span>
+                  {activeFilterCount > 0 && (
+                    <span className="rounded-full bg-sky-500 px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-slate-950">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center gap-1">
+              <div
+                className="flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
+                role="tablist"
+                aria-label="Reading status"
+              >
+                {STATUS_TABS.map((tab) => {
+                  const active = filters.status === tab.id
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() =>
+                        setFilters((prev) => ({ ...prev, status: tab.id }))
+                      }
+                      className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors ${
+                        active
+                          ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
+                          : 'border-slate-800 bg-slate-950/60 text-slate-400 hover:border-slate-700 hover:text-slate-200'
+                      }`}
+                    >
+                      <span>{tab.label}</span>
+                      <span className="tabular-nums text-[11px] opacity-75">
+                        {statusCounts[tab.id]}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {filtersOpen && (
+                <div
+                  id="library-collapsible-filters"
+                  className="space-y-3 rounded-xl border border-slate-800/90 bg-slate-900/60 p-3.5"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <select
+                        aria-label="Filter by shelf"
+                        value={filters.shelfId ?? ''}
+                        onChange={(e) =>
+                          setFilters((prev) => ({
+                            ...prev,
+                            shelfId: e.target.value || null,
+                          }))
+                        }
+                        className="min-h-[44px] rounded-lg border border-slate-700/90 bg-slate-950 px-3 text-xs text-slate-200 outline-none focus:border-sky-500"
+                      >
+                        <option value="">All Shelves</option>
+                        {shelves.map((shelf) => (
+                          <option key={shelf.id} value={shelf.id}>
+                            {shelf.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      {filters.shelfId && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteActiveShelf()}
+                          title="Delete selected shelf (books remain in library)"
+                          aria-label="Delete selected shelf"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-700/90 bg-slate-950 text-slate-400 transition-colors hover:border-red-500/40 hover:text-red-300"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+
+                      {showShelfCreator ? (
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            value={shelfDraft}
+                            onChange={(e) => setShelfDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault()
+                                void handleQuickCreateShelf()
+                              } else if (e.key === 'Escape') {
+                                setShowShelfCreator(false)
+                              }
+                            }}
+                            placeholder="Shelf name…"
+                            autoFocus
+                            className="min-h-[44px] w-32 rounded-lg border border-sky-500/60 bg-slate-950 px-2.5 text-xs text-slate-100 outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleQuickCreateShelf()}
+                            className="min-h-[44px] rounded-lg bg-sky-500 px-3 text-xs font-medium text-slate-950 hover:bg-sky-400"
+                          >
+                            Add
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setShowShelfCreator(false)}
+                            aria-label="Cancel new shelf"
+                            className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setShowShelfCreator(true)}
+                          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-700/90 bg-slate-950 px-3 text-xs text-slate-300 transition-colors hover:border-sky-500/50 hover:text-sky-300"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                          New Shelf
+                        </button>
+                      )}
+                    </div>
+
                     <select
-                      aria-label="Filter by shelf"
-                      value={filters.shelfId ?? ''}
+                      aria-label="Filter by reading length"
+                      value={filters.readingTime}
                       onChange={(e) =>
                         setFilters((prev) => ({
                           ...prev,
-                          shelfId: e.target.value || null,
+                          readingTime: e.target.value as ReadingTimeFilter,
                         }))
                       }
-                      className="rounded-lg border border-slate-700/90 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500"
+                      className="min-h-[44px] rounded-lg border border-slate-700/90 bg-slate-950 px-3 text-xs text-slate-200 outline-none focus:border-sky-500"
                     >
-                      <option value="">All Shelves</option>
-                      {shelves.map((shelf) => (
-                        <option key={shelf.id} value={shelf.id}>
-                          {shelf.name}
-                        </option>
-                      ))}
+                      <option value="any">Any length</option>
+                      <option value="quick">Quick (&lt; 2h)</option>
+                      <option value="medium">Medium (2–6h)</option>
+                      <option value="long">Long (6h+)</option>
                     </select>
 
-                    {filters.shelfId && (
+                    <select
+                      aria-label="Sort books"
+                      value={filters.sort}
+                      onChange={(e) =>
+                        setFilters((prev) => ({
+                          ...prev,
+                          sort: e.target.value as LibrarySortOption,
+                        }))
+                      }
+                      className="min-h-[44px] rounded-lg border border-slate-700/90 bg-slate-950 px-3 text-xs text-slate-200 outline-none focus:border-sky-500"
+                    >
+                      <option value="recently_opened">Recently Opened</option>
+                      <option value="recently_added">Recently Added</option>
+                      <option value="title_asc">Title (A–Z)</option>
+                      <option value="author_asc">Author (A–Z)</option>
+                      <option value="progress_desc">Progress</option>
+                      <option value="reading_time_asc">Reading Time</option>
+                      <option value="series_order">Series Order</option>
+                    </select>
+
+                    <button
+                      type="button"
+                      aria-pressed={groupBySeries}
+                      onClick={toggleGroupBySeries}
+                      className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition-colors ${
+                        groupBySeries
+                          ? 'border-sky-500/50 bg-sky-500/15 text-sky-200'
+                          : 'border-slate-700/90 bg-slate-950 text-slate-300 hover:border-slate-600'
+                      }`}
+                    >
+                      <Layers className="h-3.5 w-3.5 text-sky-400" />
+                      <span>Group by Series</span>
+                    </button>
+
+                    {missingEpubCoverCount > 0 && (
                       <button
                         type="button"
-                        onClick={() => void handleDeleteActiveShelf()}
-                        title="Delete selected shelf (books remain in library)"
-                        aria-label="Delete selected shelf"
-                        className="rounded-lg border border-slate-700/90 bg-slate-950 p-1.5 text-slate-400 transition-colors hover:border-red-500/40 hover:text-red-300"
+                        disabled={refreshingCovers || anyBusy}
+                        onClick={() => void onRefreshMissingCovers()}
+                        title={`Scan ${missingEpubCoverCount} EPUB book${missingEpubCoverCount === 1 ? '' : 's'} missing covers`}
+                        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-700/90 bg-slate-950 px-3 text-xs text-slate-300 transition-colors hover:border-sky-500/50 hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        {refreshingCovers ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />
+                        ) : (
+                          <ImagePlus className="h-3.5 w-3.5 text-sky-400" />
+                        )}
+                        <span>Find Missing Covers</span>
                       </button>
                     )}
 
-                    {showShelfCreator ? (
-                      <div className="flex items-center gap-1">
-                        <input
-                          type="text"
-                          value={shelfDraft}
-                          onChange={(e) => setShelfDraft(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault()
-                              void handleQuickCreateShelf()
-                            } else if (e.key === 'Escape') {
-                              setShowShelfCreator(false)
-                            }
-                          }}
-                          placeholder="Shelf name…"
-                          autoFocus
-                          className="w-28 rounded-lg border border-sky-500/60 bg-slate-950 px-2 py-1 text-xs text-slate-100 outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => void handleQuickCreateShelf()}
-                          className="rounded-lg bg-sky-500 px-2 py-1 text-xs font-medium text-slate-950 hover:bg-sky-400"
-                        >
-                          Add
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowShelfCreator(false)}
-                          aria-label="Cancel new shelf"
-                          className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ) : (
+                    {hasActiveFilters && (
                       <button
                         type="button"
-                        onClick={() => setShowShelfCreator(true)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-700/90 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-300 transition-colors hover:border-sky-500/50 hover:text-sky-300"
+                        onClick={() =>
+                          setFilters(DEFAULT_LIBRARY_FILTER_STATE)
+                        }
+                        className="min-h-[44px] rounded-lg px-3 text-xs font-medium text-sky-400 hover:bg-slate-800 hover:text-sky-300"
                       >
-                        <Plus className="h-3 w-3" />
-                        New Shelf
+                        Clear filters
                       </button>
                     )}
                   </div>
 
-                  <select
-                    aria-label="Filter by reading time"
-                    value={filters.readingTime}
-                    onChange={(e) =>
-                      setFilters((prev) => ({
-                        ...prev,
-                        readingTime: e.target.value as ReadingTimeFilter,
-                      }))
-                    }
-                    className="rounded-lg border border-slate-700/90 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500"
-                  >
-                    <option value="any">Any length</option>
-                    <option value="quick">Quick (&lt; 2h)</option>
-                    <option value="medium">Medium (2–6h)</option>
-                    <option value="long">Long (6h+)</option>
-                  </select>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {missingEpubCoverCount > 0 && (
-                    <button
-                      type="button"
-                      disabled={refreshingCovers || anyBusy}
-                      onClick={() => void onRefreshMissingCovers()}
-                      title={`Scan ${missingEpubCoverCount} EPUB book${missingEpubCoverCount === 1 ? '' : 's'} missing covers`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/90 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-300 transition-colors hover:border-sky-500/50 hover:text-sky-300 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {refreshingCovers ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />
-                      ) : (
-                        <ImagePlus className="h-3.5 w-3.5 text-sky-400" />
-                      )}
-                      <span>Find Missing Covers</span>
-                    </button>
+                  {allTags.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-800/70 pt-2.5">
+                      <span className="mr-1 text-[11px] uppercase tracking-wider text-slate-500">
+                        Tags:
+                      </span>
+                      {allTags.map((tag) => {
+                        const active = filters.tag === tag
+                        return (
+                          <button
+                            key={tag}
+                            type="button"
+                            onClick={() =>
+                              setFilters((prev) => ({
+                                ...prev,
+                                tag: prev.tag === tag ? null : tag,
+                              }))
+                            }
+                            className={`min-h-[36px] rounded-full border px-3 text-xs transition-colors ${
+                              active
+                                ? 'border-sky-500/50 bg-sky-500/20 text-sky-200'
+                                : 'border-slate-700/80 bg-slate-950/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+                            }`}
+                          >
+                            #{tag}
+                          </button>
+                        )
+                      })}
+                    </div>
                   )}
-
-                  {hasActiveFilters && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setFilters((prev) => ({
-                          ...DEFAULT_LIBRARY_FILTER_STATE,
-                          sort: prev.sort,
-                        }))
-                      }
-                      className="text-xs text-sky-400 hover:text-sky-300"
-                    >
-                      Clear filters
-                    </button>
-                  )}
-
-                  <select
-                    aria-label="Sort books"
-                    value={filters.sort}
-                    onChange={(e) =>
-                      setFilters((prev) => ({
-                        ...prev,
-                        sort: e.target.value as LibrarySortOption,
-                      }))
-                    }
-                    className="rounded-lg border border-slate-700/90 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 outline-none focus:border-sky-500"
-                  >
-                    <option value="recently_opened">Recently Opened</option>
-                    <option value="recently_added">Recently Added</option>
-                    <option value="title_asc">Title (A–Z)</option>
-                    <option value="author_asc">Author (A–Z)</option>
-                    <option value="progress_desc">Progress</option>
-                    <option value="reading_time_asc">Reading Time</option>
-                    <option value="series_order">Series Order</option>
-                  </select>
-                </div>
-              </div>
-
-              {allTags.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-800/70 pt-2.5">
-                  <span className="mr-1 text-[11px] uppercase tracking-wider text-slate-500">
-                    Tags:
-                  </span>
-                  {allTags.map((tag) => {
-                    const active = filters.tag === tag
-                    return (
-                      <button
-                        key={tag}
-                        type="button"
-                        onClick={() =>
-                          setFilters((prev) => ({
-                            ...prev,
-                            tag: prev.tag === tag ? null : tag,
-                          }))
-                        }
-                        className={`rounded-full border px-2.5 py-0.5 text-[11px] transition-colors ${
-                          active
-                            ? 'border-sky-500/50 bg-sky-500/20 text-sky-200'
-                            : 'border-slate-700/80 bg-slate-950/60 text-slate-400 hover:border-slate-600 hover:text-slate-200'
-                        }`}
-                      >
-                        #{tag}
-                      </button>
-                    )
-                  })}
                 </div>
               )}
             </div>
@@ -1013,28 +1266,29 @@ export function LibraryView({
                 </p>
                 <button
                   type="button"
-                  onClick={() =>
-                    setFilters((prev) => ({
-                      ...DEFAULT_LIBRARY_FILTER_STATE,
-                      sort: prev.sort,
-                    }))
-                  }
-                  className="mt-3 text-xs font-medium text-sky-400 hover:text-sky-300"
+                  onClick={() => setFilters(DEFAULT_LIBRARY_FILTER_STATE)}
+                  className="mt-3 min-h-[44px] rounded-lg px-4 text-xs font-medium text-sky-400 hover:bg-slate-800 hover:text-sky-300"
                 >
                   Reset filters
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
-                {visibleBooks.map((book) => {
+              (() => {
+                const renderBookCard = (book: BookRecord) => {
                   const progress = progressMap.get(book.id)
                   const percent = Math.round(
                     Math.min(1, Math.max(0, progress?.fraction ?? 0)) * 100,
                   )
                   const isLinked = book.storageType === 'folder'
+                  const isMenuOpen = openCardMenuId === book.id
                   const isConfirming = confirmDeleteId === book.id
                   const isDeleting = deletingId === book.id
                   const readMinutes = getEffectiveReadingMinutes(book)
+                  const { title: mainTitle, subtitle } = splitTitleSubtitle(
+                    book.title,
+                  )
+                  const displayAuthor =
+                    normalizeAuthorName(book.author) || 'Unknown Author'
                   const bookShelfNames = (book.shelves ?? [])
                     .map((id) => shelfNameMap.get(id))
                     .filter((name): name is string => Boolean(name))
@@ -1042,21 +1296,22 @@ export function LibraryView({
                   return (
                     <article
                       key={book.id}
-                      className="group relative flex flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900/70 transition-all hover:border-slate-700 hover:bg-slate-900"
+                      className="group relative flex flex-col rounded-xl border border-slate-800 bg-slate-900/70 transition-all hover:border-slate-700 hover:bg-slate-900"
                     >
                       <button
                         type="button"
                         onClick={() => {
+                          setOpenCardMenuId(null)
                           setConfirmDeleteId(null)
                           onOpenBook(book)
                         }}
-                        className="flex flex-1 flex-col text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+                        className="flex flex-1 flex-col overflow-hidden rounded-t-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
                       >
                         <div className="relative aspect-[2/3] w-full overflow-hidden bg-slate-950">
                           {book.coverDataUrl ? (
                             <img
                               src={book.coverDataUrl}
-                              alt={`${book.title} cover`}
+                              alt={`${mainTitle} cover`}
                               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                               loading="lazy"
                             />
@@ -1064,26 +1319,17 @@ export function LibraryView({
                             <div
                               className={`flex h-full w-full flex-col justify-between bg-gradient-to-br p-4 ${COVER_GRADIENTS[book.format]}`}
                             >
-                              <span className="font-mono text-[10px] uppercase tracking-widest text-slate-400">
-                                {book.format}
-                              </span>
                               <div className="space-y-1.5">
                                 <p className="line-clamp-4 text-sm font-semibold leading-snug text-slate-100">
-                                  {book.title}
+                                  {mainTitle}
                                 </p>
                                 <p className="line-clamp-2 text-xs text-slate-400">
-                                  {book.author}
+                                  {displayAuthor}
                                 </p>
                               </div>
                               <div className="h-px w-8 bg-sky-400/50" />
                             </div>
                           )}
-
-                          <span
-                            className={`absolute left-2 top-2 rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide backdrop-blur ${FORMAT_BADGE_STYLES[book.format]}`}
-                          >
-                            {book.format}
-                          </span>
 
                           {isLinked && (
                             <span
@@ -1105,48 +1351,48 @@ export function LibraryView({
                           )}
                         </div>
 
-                        <div className="flex flex-1 flex-col justify-between gap-2 p-3">
-                          <div className="space-y-1.5">
+                        <div className="flex flex-1 flex-col justify-between gap-2 p-2.5 sm:p-3">
+                          <div className="space-y-1">
                             <div>
-                              <h3 className="line-clamp-2 text-sm font-medium leading-snug text-slate-100 group-hover:text-sky-300">
-                                {book.title}
+                              <h3
+                                className="line-clamp-2 text-sm font-medium leading-snug text-slate-100 group-hover:text-sky-300"
+                                title={book.title}
+                              >
+                                {mainTitle}
                               </h3>
+                              {subtitle && (
+                                <p className="mt-0.5 hidden text-[11px] text-slate-500 sm:line-clamp-1">
+                                  {subtitle}
+                                </p>
+                              )}
                               <p className="mt-0.5 line-clamp-1 text-xs text-slate-400">
-                                {book.author}
+                                {displayAuthor}
                               </p>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-1">
-                              <span
-                                className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${STATUS_BADGE_STYLES[book.status]}`}
-                              >
-                                {STATUS_LABELS[book.status]}
+                            <p className="inline-flex flex-wrap items-center gap-1 text-[11px] text-slate-400">
+                              <span className="font-mono text-[10px] font-semibold uppercase tracking-wide text-slate-300">
+                                {book.format}
                               </span>
                               {readMinutes !== undefined && (
-                                <span className="inline-flex items-center gap-0.5 text-[10px] tabular-nums text-slate-400">
-                                  <Clock className="h-2.5 w-2.5" />
-                                  {formatReadingTime(readMinutes)}
-                                </span>
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="inline-flex items-center gap-0.5 tabular-nums">
+                                    <Clock className="h-2.5 w-2.5" />
+                                    {formatReadingTime(readMinutes)}
+                                  </span>
+                                </>
                               )}
-                            </div>
+                            </p>
 
-                            {(bookShelfNames.length > 0 ||
-                              (book.tags?.length ?? 0) > 0) && (
-                              <div className="flex flex-wrap gap-1">
+                            {bookShelfNames.length > 0 && (
+                              <div className="flex flex-wrap gap-1 pt-0.5">
                                 {bookShelfNames.slice(0, 2).map((name) => (
                                   <span
                                     key={name}
                                     className="max-w-full truncate rounded bg-sky-500/10 px-1.5 py-0.5 text-[10px] text-sky-300"
                                   >
                                     {name}
-                                  </span>
-                                ))}
-                                {(book.tags ?? []).slice(0, 2).map((tag) => (
-                                  <span
-                                    key={tag}
-                                    className="max-w-full truncate rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400"
-                                  >
-                                    #{tag}
                                   </span>
                                 ))}
                               </div>
@@ -1168,128 +1414,290 @@ export function LibraryView({
                         </div>
                       </button>
 
-                      <div className="flex items-center justify-between gap-1 border-t border-slate-800/80 px-2 py-1.5">
-                        {isConfirming ? (
-                          <div className="flex w-full items-center justify-between gap-1">
+                      <div
+                        data-card-menu-root
+                        className="relative flex items-center justify-between gap-1 border-t border-slate-800/80 pl-2.5 pr-1"
+                      >
+                        <span
+                          className={`truncate rounded border px-2 py-0.5 text-[10px] font-medium ${STATUS_BADGE_STYLES[book.status]}`}
+                        >
+                          {STATUS_LABELS[book.status]}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmDeleteId(null)
+                            setOpenCardMenuId((prev) =>
+                              prev === book.id ? null : book.id,
+                            )
+                          }}
+                          aria-label={`Actions for ${mainTitle}`}
+                          aria-haspopup="menu"
+                          aria-expanded={isMenuOpen}
+                          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </button>
+
+                        {isMenuOpen && (
+                          <div
+                            role="menu"
+                            aria-label={`Actions for ${mainTitle}`}
+                            className="absolute bottom-full right-1 z-30 mb-1.5 w-56 rounded-xl border border-slate-700 bg-slate-900 p-1.5 shadow-2xl"
+                          >
                             <button
                               type="button"
-                              onClick={() => setConfirmDeleteId(null)}
-                              className="rounded px-2 py-1 text-[11px] text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-200"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenCardMenuId(null)
+                                setEditingBook(book)
+                              }}
+                              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-slate-200 hover:bg-slate-800"
                             >
-                              Cancel
+                              <Pencil className="h-4 w-4 text-sky-400" />
+                              Edit metadata
                             </button>
+
                             <button
                               type="button"
-                              disabled={isDeleting}
-                              onClick={() => void handleDeleteClick(book)}
-                              title={
-                                isLinked
-                                  ? 'Removes library entry only — keeps file on disk'
-                                  : 'Deletes stored copy and reading progress'
-                              }
-                              className="inline-flex items-center gap-1 rounded bg-red-500/20 px-2 py-1 text-[11px] font-medium text-red-300 transition-colors hover:bg-red-500/30 disabled:opacity-50"
-                            >
-                              {isDeleting ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
-                              ) : isLinked ? (
-                                <Unlink className="h-3 w-3" />
-                              ) : (
-                                <Trash2 className="h-3 w-3" />
-                              )}
-                              {isLinked ? 'Remove link' : 'Confirm'}
-                            </button>
-                          </div>
-                        ) : (
-                          <>
-                            <select
-                              aria-label={`Change status for ${book.title}`}
-                              value={book.status}
-                              onChange={(e) =>
-                                void onUpdateBookMetadata(book.id, {
-                                  status: e.target.value as BookStatus,
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenCardMenuId(null)
+                                setManageSeriesState({
+                                  seriesName: book.seriesName ?? '',
+                                  bookId: book.id,
                                 })
-                              }
-                              className="max-w-[92px] truncate rounded border border-slate-800 bg-slate-950 px-1.5 py-0.5 text-[10px] text-slate-300 outline-none focus:border-sky-500"
+                              }}
+                              className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-slate-200 hover:bg-slate-800"
                             >
+                              <Layers className="h-4 w-4 text-sky-400" />
+                              Set Series &amp; Order…
+                            </button>
+
+                            {book.format === 'pdf' && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenCardMenuId(null)
+                                  onOpenConverter(book)
+                                }}
+                                className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-slate-200 hover:bg-slate-800"
+                              >
+                                <Sparkles className="h-4 w-4 text-sky-400" />
+                                Convert to EPUB
+                              </button>
+                            )}
+
+                            {book.format === 'epub' && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenCardMenuId(null)
+                                  onExportEpubToPdf(book)
+                                }}
+                                className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-slate-200 hover:bg-slate-800"
+                              >
+                                <FileOutput className="h-4 w-4 text-sky-400" />
+                                Export as PDF
+                              </button>
+                            )}
+
+                            <div className="my-1 border-t border-slate-800 pt-1">
+                              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                                Change status
+                              </p>
                               {(
                                 Object.entries(STATUS_LABELS) as Array<
                                   [BookStatus, string]
                                 >
-                              ).map(([value, label]) => (
-                                <option key={value} value={value}>
-                                  {label}
-                                </option>
-                              ))}
-                            </select>
-
-                            <div className="flex items-center gap-0.5">
-                              {book.format === 'pdf' && (
-                                <button
-                                  type="button"
-                                  onClick={() => onOpenConverter(book)}
-                                  aria-label={`Convert ${book.title} to EPUB`}
-                                  title="Convert PDF to reflowable EPUB 3"
-                                  className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-sky-300"
-                                >
-                                  <Sparkles className="h-3.5 w-3.5" />
-                                </button>
-                              )}
-
-                              {book.format === 'epub' && (
-                                <button
-                                  type="button"
-                                  onClick={() => onExportEpubToPdf(book)}
-                                  aria-label={`Export ${book.title} as PDF`}
-                                  title="Export print-ready PDF"
-                                  className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-sky-300"
-                                >
-                                  <FileOutput className="h-3.5 w-3.5" />
-                                </button>
-                              )}
-
-                              <button
-                                type="button"
-                                onClick={() => setEditingBook(book)}
-                                aria-label={`Edit metadata for ${book.title}`}
-                                title="Edit metadata & cover"
-                                className="rounded p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-sky-300"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </button>
-
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteClick(book)}
-                                aria-label={
-                                  isLinked
-                                    ? `Remove ${book.title} from library (keeps file on disk)`
-                                    : `Delete ${book.title}`
-                                }
-                                title={
-                                  isLinked
-                                    ? 'Unlink from library (keeps file on disk)'
-                                    : 'Delete book copy and progress'
-                                }
-                                className="rounded p-1 text-slate-500 transition-colors hover:bg-red-500/15 hover:text-red-300"
-                              >
-                                {isLinked ? (
-                                  <Unlink className="h-3.5 w-3.5" />
-                                ) : (
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                )}
-                              </button>
+                              ).map(([value, label]) => {
+                                const selected = book.status === value
+                                return (
+                                  <button
+                                    key={value}
+                                    type="button"
+                                    role="menuitemradio"
+                                    aria-checked={selected}
+                                    onClick={() => {
+                                      setOpenCardMenuId(null)
+                                      void onUpdateBookMetadata(book.id, {
+                                        status: value,
+                                      })
+                                    }}
+                                    className={`flex min-h-[44px] w-full items-center justify-between rounded-lg px-3 text-left text-xs transition-colors ${
+                                      selected
+                                        ? 'bg-sky-500/15 font-medium text-sky-200'
+                                        : 'text-slate-300 hover:bg-slate-800'
+                                    }`}
+                                  >
+                                    <span>{label}</span>
+                                    {selected && (
+                                      <CheckCircle2 className="h-3.5 w-3.5 text-sky-400" />
+                                    )}
+                                  </button>
+                                )
+                              })}
                             </div>
-                          </>
+
+                            <div className="mt-1 border-t border-slate-800 pt-1">
+                              {isConfirming ? (
+                                <div className="flex items-center gap-1 px-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    className="min-h-[44px] flex-1 rounded-lg px-2 text-xs text-slate-300 hover:bg-slate-800"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isDeleting}
+                                    onClick={() => void handleDeleteClick(book)}
+                                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-lg bg-red-500/20 px-2 text-xs font-medium text-red-300 hover:bg-red-500/30 disabled:opacity-50"
+                                  >
+                                    {isDeleting && (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    )}
+                                    {isLinked ? 'Unlink' : 'Confirm'}
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => setConfirmDeleteId(book.id)}
+                                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-red-300 hover:bg-red-500/15"
+                                >
+                                  {isLinked ? (
+                                    <Unlink className="h-4 w-4" />
+                                  ) : (
+                                    <Trash2 className="h-4 w-4" />
+                                  )}
+                                  {isLinked
+                                    ? 'Remove link (keeps file)'
+                                    : 'Delete book'}
+                                </button>
+                              )}
+                            </div>
+                          </div>
                         )}
                       </div>
                     </article>
                   )
-                })}
-              </div>
+                }
+
+                if (groupedBooks && groupedBooks.groups.length > 0) {
+                  return (
+                    <div className="space-y-6">
+                      {groupedBooks.groups.map((group) => {
+                        const isCollapsed = collapsedSeries.has(group.key)
+                        return (
+                          <div key={group.key} className="space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCollapsedSeries((prev) => {
+                                    const next = new Set(prev)
+                                    if (next.has(group.key)) {
+                                      next.delete(group.key)
+                                    } else {
+                                      next.add(group.key)
+                                    }
+                                    return next
+                                  })
+                                }
+                                aria-expanded={!isCollapsed}
+                                className="inline-flex min-h-[44px] items-center gap-2 text-left text-sm font-semibold text-slate-100 hover:text-sky-300"
+                              >
+                                {isCollapsed ? (
+                                  <ChevronRight className="h-4 w-4 text-slate-400" />
+                                ) : (
+                                  <ChevronDown className="h-4 w-4 text-sky-400" />
+                                )}
+                                <span>{group.name}</span>
+                                <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px] font-medium tabular-nums text-slate-400">
+                                  {group.books.length}
+                                </span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setManageSeriesState({
+                                    seriesName: group.name,
+                                  })
+                                }
+                                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3 text-xs font-medium text-sky-300 hover:border-sky-500/40 hover:bg-slate-800"
+                              >
+                                <Layers className="h-3.5 w-3.5" />
+                                Manage Series
+                              </button>
+                            </div>
+
+                            {!isCollapsed && (
+                              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                                {group.books.map(renderBookCard)}
+                              </div>
+                            )}
+                          </div>
+                        )
+                      })}
+
+                      {groupedBooks.standalone.length > 0 && (
+                        <div className="space-y-3">
+                          <h3 className="border-b border-slate-800/80 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                            Standalone Books ({groupedBooks.standalone.length})
+                          </h3>
+                          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                            {groupedBooks.standalone.map(renderBookCard)}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )
+                }
+
+                return (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                    {visibleBooks.map(renderBookCard)}
+                  </div>
+                )
+              })()
             )}
           </section>
         )}
       </main>
+
+      {lastImportResult && (
+        <ImportToast
+          result={lastImportResult}
+          onDismiss={onDismissImportResult}
+        />
+      )}
+
+      {!lastImportResult && coverRefreshMessage && (
+        <div
+          role="status"
+          className="fixed bottom-4 left-1/2 z-50 flex w-[min(92vw,28rem)] -translate-x-1/2 items-center justify-between gap-3 rounded-xl border border-sky-500/40 bg-slate-950/95 px-4 py-2.5 text-sm text-sky-100 shadow-2xl backdrop-blur"
+        >
+          <div className="flex items-center gap-2">
+            <ImagePlus className="h-4 w-4 shrink-0 text-sky-400" />
+            <span>{coverRefreshMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onDismissCoverRefreshMessage}
+            aria-label="Dismiss cover scan notification"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-sky-300/80 transition-colors hover:bg-slate-800 hover:text-sky-100 -my-1.5 -mr-2"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
 
       {editingBook && (
         <MetadataEditorModal
@@ -1300,6 +1708,16 @@ export function LibraryView({
           onSave={onUpdateBookMetadata}
           onOpenBook={onOpenBook}
           onClose={() => setEditingBook(null)}
+        />
+      )}
+
+      {manageSeriesState && (
+        <ManageSeriesModal
+          books={books}
+          initialSeriesName={manageSeriesState.seriesName}
+          initialBookId={manageSeriesState.bookId}
+          onSaveBatch={onBatchUpdateBookMetadata}
+          onClose={() => setManageSeriesState(null)}
         />
       )}
 

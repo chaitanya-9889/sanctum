@@ -6,6 +6,7 @@ import {
   DEFAULT_LIBRARY_FILTER_STATE,
   filterAndSortBooks,
   formatReadingTime,
+  groupBooksBySeries,
 } from './libraryFilters'
 
 function makeBook(overrides: Partial<BookRecord> & { id: string }): BookRecord {
@@ -226,5 +227,26 @@ describe('libraryFilters', () => {
     expect(formatReadingTime(45)).toBe('~45m')
     expect(formatReadingTime(120)).toBe('~2h')
     expect(formatReadingTime(260)).toBe('~4h 20m')
+  })
+
+  it('groups books by normalized seriesName ordered numerically by seriesIndex', () => {
+    const groupedInput: BookRecord[] = [
+      makeBook({ id: 's3', title: 'Book Ten', seriesName: 'security core', seriesIndex: 10 }),
+      makeBook({ id: 's2', title: 'Book Two', seriesName: 'Security Core', seriesIndex: 2 }),
+      makeBook({ id: 's0', title: 'Unnumbered', seriesName: '  Security   Core ' }),
+      makeBook({ id: 's1', title: 'Book One', seriesName: 'Security Core', seriesIndex: 1 }),
+      makeBook({ id: 'solo', title: 'Standalone Title' }),
+    ]
+
+    const result = groupBooksBySeries(groupedInput)
+    expect(result.groups).toHaveLength(1)
+    expect(result.groups[0].key).toBe('security core')
+    expect(result.groups[0].books.map((b) => b.id)).toEqual([
+      's1',
+      's2',
+      's3',
+      's0',
+    ])
+    expect(result.standalone.map((b) => b.id)).toEqual(['solo'])
   })
 })

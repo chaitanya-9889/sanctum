@@ -44,7 +44,7 @@ export function InBookSearchDrawer({
   }
 
   return (
-    <div className="absolute inset-0 z-30 flex justify-end">
+    <div className="absolute inset-x-0 bottom-[60px] top-[60px] z-30 flex justify-end">
       <button
         type="button"
         aria-label="Close in-book search"

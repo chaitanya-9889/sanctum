@@ -1,5 +1,6 @@
 import { estimateReadingMinutes } from '../storage/bookImporter'
 import type { BookRecord, BookStatus, ReadingProgress } from '../types/book'
+import { normalizeAuthorName } from './metadataNormalize'
 
 export type StatusFilter = 'all' | BookStatus
 export type ReadingTimeFilter = 'any' | 'quick' | 'medium' | 'long'
@@ -97,6 +98,7 @@ function matchesQuery(book: BookRecord, query: string): boolean {
   const fields: string[] = [
     book.title,
     book.author,
+    normalizeAuthorName(book.author),
     book.seriesName ?? '',
     ...(book.tags ?? []),
   ]
@@ -145,7 +147,9 @@ export function filterAndSortBooks(
       case 'title_asc':
         return a.title.localeCompare(b.title)
       case 'author_asc': {
-        const diff = a.author.localeCompare(b.author)
+        const diff = normalizeAuthorName(a.author).localeCompare(
+          normalizeAuthorName(b.author),
+        )
         return diff !== 0 ? diff : a.title.localeCompare(b.title)
       }
       case 'progress_desc': {
@@ -178,4 +182,61 @@ export function filterAndSortBooks(
   })
 
   return sorted
+}
+
+export interface SeriesGroup {
+  key: string
+  name: string
+  books: BookRecord[]
+}
+
+export interface GroupedLibraryBooks {
+  groups: SeriesGroup[]
+  standalone: BookRecord[]
+}
+
+/**
+ * Groups books by normalized series name (case-insensitive, trimmed),
+ * ordering each series numerically by seriesIndex (missing indices last)
+ * and returning standalone books separately.
+ */
+export function groupBooksBySeries(books: BookRecord[]): GroupedLibraryBooks {
+  const map = new Map<string, { name: string; books: BookRecord[] }>()
+  const standalone: BookRecord[] = []
+
+  for (const book of books) {
+    const rawSeries = book.seriesName?.replace(/\s+/g, ' ').trim() ?? ''
+    if (!rawSeries) {
+      standalone.push(book)
+      continue
+    }
+    const key = rawSeries.toLowerCase()
+    const existing = map.get(key)
+    if (existing) {
+      existing.books.push(book)
+    } else {
+      map.set(key, { name: rawSeries, books: [book] })
+    }
+  }
+
+  const groups: SeriesGroup[] = Array.from(map.entries())
+    .map(([key, value]) => ({
+      key,
+      name: value.name,
+      books: [...value.books].sort((a, b) => {
+        const ia =
+          typeof a.seriesIndex === 'number' && Number.isFinite(a.seriesIndex)
+            ? a.seriesIndex
+            : Number.POSITIVE_INFINITY
+        const ib =
+          typeof b.seriesIndex === 'number' && Number.isFinite(b.seriesIndex)
+            ? b.seriesIndex
+            : Number.POSITIVE_INFINITY
+        if (ia !== ib) return ia - ib
+        return a.title.localeCompare(b.title)
+      }),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+
+  return { groups, standalone }
 }

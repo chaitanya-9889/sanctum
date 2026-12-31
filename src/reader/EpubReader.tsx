@@ -79,6 +79,7 @@ export interface EpubReaderHandle {
   goToTarget: (target: { cfi?: string; href?: string }) => Promise<void>
   syncAnnotationRemoved: (cfi: string) => void
   syncAnnotationAdded: (annotation: AnnotationRecord) => void
+  toggleToc: () => void
 }
 
 interface EpubReaderProps {
@@ -87,6 +88,8 @@ interface EpubReaderProps {
   preferences: ReaderPreferences
   annotations: AnnotationRecord[]
   searchOpen: boolean
+  chromeVisible?: boolean
+  onToggleChrome?: () => void
   initialProgress?: ReadingProgress
   initialTarget?: PendingJumpTarget | null
   onProgressChange: (fraction: number, label: string) => void
@@ -112,6 +115,7 @@ interface AttachedDocEntry {
   keydownHandler: (event: KeyboardEvent) => void
   mouseupHandler: () => void
   selectionHandler: () => void
+  centerClickHandler: (event: MouseEvent) => void
   imageCleanups: Array<() => void>
   cleanupVisuals: () => void
 }
@@ -332,6 +336,8 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
       preferences,
       annotations,
       searchOpen,
+      chromeVisible = true,
+      onToggleChrome,
       initialProgress,
       initialTarget,
       onProgressChange,
@@ -350,6 +356,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
     const selectionTimerRef = useRef<number | null>(null)
     const onProgressChangeRef = useRef(onProgressChange)
     const onOpenAnnotationRef = useRef(onOpenAnnotation)
+    const onToggleChromeRef = useRef(onToggleChrome)
     const annotationsRef = useRef<AnnotationRecord[]>(annotations)
     const initialCfiRef = useRef(initialTarget?.cfi ?? initialProgress?.cfi)
     const initialHrefRef = useRef(initialTarget?.href)
@@ -383,6 +390,10 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
     useEffect(() => {
       onOpenAnnotationRef.current = onOpenAnnotation
     }, [onOpenAnnotation])
+
+    useEffect(() => {
+      onToggleChromeRef.current = onToggleChrome
+    }, [onToggleChrome])
 
     useEffect(() => {
       annotationsRef.current = annotations
@@ -420,6 +431,9 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
         }
         void viewRef.current?.addAnnotation(payload).catch(() => undefined)
       },
+      toggleToc() {
+        setTocOpen((open) => !open)
+      },
     }))
 
     const pruneDetachedDocs = useCallback(() => {
@@ -429,6 +443,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           entry.doc.removeEventListener('keydown', entry.keydownHandler)
           entry.doc.removeEventListener('mouseup', entry.mouseupHandler)
           entry.doc.removeEventListener('selectionchange', entry.selectionHandler)
+          entry.doc.removeEventListener('click', entry.centerClickHandler)
           for (const cleanup of entry.imageCleanups) cleanup()
           entry.cleanupVisuals()
         } else {
@@ -806,9 +821,42 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           imageCleanups.push(() => svg.removeEventListener('click', onClick))
         }
 
+        const centerClickHandler = (ev: MouseEvent) => {
+          if (ev.defaultPrevented || !onToggleChromeRef.current) return
+          const target = ev.target as Element | null
+          if (
+            target?.closest(
+              'a, button, input, textarea, select, img, svg, [role="button"]',
+            )
+          ) {
+            return
+          }
+          const sel = doc.defaultView?.getSelection()
+          if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
+            return
+          }
+          const frameEl = doc.defaultView?.frameElement
+          const frameRect = frameEl?.getBoundingClientRect()
+          const viewportX = frameRect
+            ? (frameRect.left + ev.clientX) / Math.max(1, window.innerWidth)
+            : ev.clientX / Math.max(1, doc.defaultView?.innerWidth || 1)
+          const viewportY = frameRect
+            ? (frameRect.top + ev.clientY) / Math.max(1, window.innerHeight)
+            : ev.clientY / Math.max(1, doc.defaultView?.innerHeight || 1)
+          if (
+            viewportX >= 0.25 &&
+            viewportX <= 0.75 &&
+            viewportY >= 0.15 &&
+            viewportY <= 0.85
+          ) {
+            onToggleChromeRef.current()
+          }
+        }
+
         doc.addEventListener('keydown', handleKeydown)
         doc.addEventListener('mouseup', mouseupHandler)
         doc.addEventListener('selectionchange', selectionHandler)
+        doc.addEventListener('click', centerClickHandler)
 
         docEntriesRef.current.push({
           doc,
@@ -816,6 +864,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           keydownHandler: handleKeydown,
           mouseupHandler,
           selectionHandler,
+          centerClickHandler,
           imageCleanups,
           cleanupVisuals,
         })
@@ -948,6 +997,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           entry.doc.removeEventListener('keydown', entry.keydownHandler)
           entry.doc.removeEventListener('mouseup', entry.mouseupHandler)
           entry.doc.removeEventListener('selectionchange', entry.selectionHandler)
+          entry.doc.removeEventListener('click', entry.centerClickHandler)
           for (const cleanup of entry.imageCleanups) cleanup()
           entry.cleanupVisuals()
         }
@@ -1082,7 +1132,10 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
         className="relative flex h-full w-full flex-col overflow-hidden transition-colors duration-200"
         style={{ backgroundColor: palette.pageBg }}
       >
-        <div className="relative flex-1 overflow-hidden">
+        <div
+          className="relative flex-1 overflow-hidden pb-[68px] pt-[68px]"
+          style={{ backgroundColor: palette.pageBg }}
+        >
           <div
             ref={containerRef}
             className="h-full w-full"
@@ -1166,7 +1219,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           )}
 
           {tocOpen && (
-            <div className="absolute inset-0 z-20 flex">
+            <div className="absolute inset-x-0 bottom-[60px] top-[60px] z-20 flex">
               <div
                 className="flex h-full w-80 max-w-[85vw] flex-col border-r border-slate-800 bg-slate-950/95 shadow-2xl backdrop-blur"
                 role="dialog"
@@ -1242,14 +1295,21 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           <ImageLightbox visual={lightbox} onClose={() => setLightbox(null)} />
         )}
 
-        <footer className="flex items-center justify-between border-t border-slate-800 bg-slate-950/90 px-4 py-2 text-xs text-slate-300">
+        <footer
+          aria-hidden={!chromeVisible}
+          className={`absolute inset-x-0 bottom-0 z-10 flex h-[60px] items-center justify-between border-t border-slate-800 bg-slate-950/95 px-3 text-xs text-slate-300 backdrop-blur transition-all duration-200 sm:px-4 ${
+            chromeVisible
+              ? 'translate-y-0 opacity-100'
+              : 'pointer-events-none translate-y-full opacity-0'
+          }`}
+        >
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setTocOpen((open) => !open)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800"
             >
-              <List className="h-3.5 w-3.5" />
+              <List className="h-4 w-4" />
               Contents
             </button>
             <span className="hidden text-slate-400 sm:inline">
@@ -1263,12 +1323,12 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
               onClick={goPrev}
               disabled={loading || Boolean(error)}
               aria-label="Previous page"
-              className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-3 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              Prev
+              <ChevronLeft className="h-4 w-4" />
+              <span className="hidden sm:inline">Prev</span>
             </button>
-            <span className="min-w-[3.5rem] text-center tabular-nums text-slate-400">
+            <span className="min-w-[3rem] text-center tabular-nums text-slate-400">
               {Math.round(fraction * 100)}%
             </span>
             <button
@@ -1276,10 +1336,10 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
               onClick={goNext}
               disabled={loading || Boolean(error)}
               aria-label="Next page"
-              className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1.5 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-3 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
             >
-              Next
-              <ChevronRight className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Next</span>
+              <ChevronRight className="h-4 w-4" />
             </button>
           </div>
         </footer>

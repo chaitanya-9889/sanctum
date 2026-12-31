@@ -3,6 +3,11 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { GlobalSearchModal } from './library/GlobalSearchModal'
 import { LibraryView } from './library/LibraryView'
 import {
+  getBookMetadataBackfillPatch,
+  shouldAutoPromoteToReading,
+} from './library/metadataNormalize'
+import { createSampleBookFile } from './library/sampleBook'
+import {
   importBookFiles,
   refreshMissingEpubCovers,
 } from './storage/bookImporter'
@@ -126,9 +131,32 @@ export default function App() {
     setVocabDueCount(cards.filter((card) => card.nextReviewAt <= now).length)
   }, [])
 
+  const backfillBooks = useCallback(
+    async (
+      loadedBooks: BookRecord[],
+      loadedProgress: Map<string, ReadingProgress>,
+    ): Promise<BookRecord[]> => {
+      const updatedBooks = await Promise.all(
+        loadedBooks.map(async (book) => {
+          const patch = getBookMetadataBackfillPatch(
+            book,
+            loadedProgress.get(book.id),
+          )
+          if (!patch) return book
+          const saved = await updateBookMetadata(book.id, patch).catch(
+            () => undefined,
+          )
+          return saved ?? { ...book, ...patch }
+        }),
+      )
+      return updatedBooks
+    },
+    [],
+  )
+
   const refreshLibrary = useCallback(async () => {
     const [
-      nextBooks,
+      rawBooks,
       nextShelves,
       nextFolders,
       nextProgress,
@@ -142,6 +170,7 @@ export default function App() {
       getStorageEstimate(),
       listVocabularyCards().catch(() => []),
     ])
+    const nextBooks = await backfillBooks(rawBooks, nextProgress)
     setBooks(nextBooks)
     setShelves(nextShelves)
     setMountedFolders(nextFolders)
@@ -149,7 +178,7 @@ export default function App() {
     setStorageStatus(nextStorage)
     const now = Date.now()
     setVocabDueCount(nextVocab.filter((card) => card.nextReviewAt <= now).length)
-  }, [])
+  }, [backfillBooks])
 
   useEffect(() => {
     let cancelled = false
@@ -158,7 +187,7 @@ export default function App() {
       try {
         const [
           initialStorage,
-          initialBooks,
+          rawBooks,
           initialShelves,
           initialFolders,
           initialProgress,
@@ -171,6 +200,7 @@ export default function App() {
           getAllProgress(),
           listVocabularyCards().catch(() => []),
         ])
+        const initialBooks = await backfillBooks(rawBooks, initialProgress)
         if (cancelled) return
         setStorageStatus(initialStorage)
         setBooks(initialBooks)
@@ -194,7 +224,7 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [backfillBooks])
 
   useEffect(() => {
     const onKeydown = (event: KeyboardEvent) => {
@@ -357,6 +387,50 @@ export default function App() {
     [],
   )
 
+  const handleBatchUpdateBookMetadata = useCallback(
+    async (updates: Array<{ bookId: string; patch: BookMetadataPatch }>) => {
+      const updatedMap = new Map<string, BookRecord>()
+      for (const item of updates) {
+        const saved = await updateBookMetadata(item.bookId, item.patch)
+        if (saved) updatedMap.set(saved.id, saved)
+      }
+      if (updatedMap.size > 0) {
+        setBooks((prev) =>
+          prev.map((book) => updatedMap.get(book.id) ?? book),
+        )
+        setSelectedBook((prev) =>
+          prev ? (updatedMap.get(prev.id) ?? prev) : prev,
+        )
+      }
+    },
+    [],
+  )
+
+  const handleTrySampleBook = useCallback(async () => {
+    if (importing) return
+    setImporting(true)
+    setFolderError(null)
+    setLastImportResult(null)
+    setImportProgress({
+      current: 1,
+      total: 1,
+      fileName: 'Generating sample book…',
+    })
+    try {
+      const sampleFile = createSampleBookFile()
+      const result = await importBookFiles([sampleFile])
+      setLastImportResult(result)
+      await refreshLibrary()
+      if (result.imported[0]) {
+        setPendingTarget(null)
+        setSelectedBook(result.imported[0])
+      }
+    } finally {
+      setImporting(false)
+      setImportProgress(null)
+    }
+  }, [importing, refreshLibrary])
+
   const handleRefreshMissingCovers = useCallback(async () => {
     if (refreshingCovers || importing) return
     setRefreshingCovers(true)
@@ -442,6 +516,26 @@ export default function App() {
     void refreshLibrary()
   }, [refreshLibrary])
 
+  const handleBookProgressUpdate = useCallback(
+    async (bookId: string, progress: { fraction: number; page?: number }) => {
+      const target = books.find((item) => item.id === bookId)
+      if (!target) return
+      if (!shouldAutoPromoteToReading(target.status, target.format, progress)) {
+        return
+      }
+      const updated = await updateBookMetadata(bookId, {
+        status: 'reading',
+      }).catch(() => undefined)
+      if (updated) {
+        setBooks((prev) =>
+          prev.map((item) => (item.id === bookId ? updated : item)),
+        )
+        setSelectedBook((prev) => (prev?.id === bookId ? updated : prev))
+      }
+    },
+    [books],
+  )
+
   if (initializing) {
     return (
       <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[#0b1120] text-slate-300">
@@ -471,6 +565,9 @@ export default function App() {
             setBooks((prev) =>
               prev.map((item) => (item.id === updated.id ? updated : item)),
             )
+          }}
+          onProgressUpdated={(fraction, page) => {
+            void handleBookProgressUpdate(selectedBook.id, { fraction, page })
           }}
           onImportConverted={handleImportConverted}
           onOpenBook={handleOpenBook}
@@ -507,6 +604,8 @@ export default function App() {
         onCreateShelf={handleCreateShelf}
         onDeleteShelf={handleDeleteShelf}
         onUpdateBookMetadata={handleUpdateBookMetadata}
+        onBatchUpdateBookMetadata={handleBatchUpdateBookMetadata}
+        onTrySampleBook={handleTrySampleBook}
         onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
         onOpenConverter={handleOpenConverter}
         onOpenAnalytics={() => setAnalyticsOpen(true)}

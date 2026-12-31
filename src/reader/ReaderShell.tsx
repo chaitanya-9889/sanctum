@@ -10,7 +10,9 @@ import {
   FolderX,
   GraduationCap,
   Highlighter,
+  List,
   Loader2,
+  MoreVertical,
   Search,
   SlidersHorizontal,
   Sparkles,
@@ -157,6 +159,7 @@ interface ReaderShellProps {
   libraryShelves?: ShelfRecord[]
   initialTarget?: PendingJumpTarget | null
   onBookUpdated: (book: BookRecord) => void
+  onProgressUpdated?: (fraction: number, page?: number) => void
   onImportConverted?: (file: File) => Promise<BookRecord | undefined>
   onOpenBook?: (book: BookRecord) => void
   onBack: () => void
@@ -168,6 +171,7 @@ export function ReaderShell({
   libraryShelves = [],
   initialTarget,
   onBookUpdated,
+  onProgressUpdated,
   onImportConverted,
   onOpenBook,
   onBack,
@@ -183,6 +187,8 @@ export function ReaderShell({
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [annotationsOpen, setAnnotationsOpen] = useState(false)
   const [similarOpen, setSimilarOpen] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
+  const [chromeVisible, setChromeVisible] = useState(true)
   const [converterOpen, setConverterOpen] = useState(false)
   const [epubExportOpen, setEpubExportOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(Boolean(initialTarget?.query))
@@ -227,8 +233,61 @@ export function ReaderShell({
   const libraryBooksRef = useRef(libraryBooks)
   const epubRef = useRef<EpubReaderHandle | null>(null)
   const pdfRef = useRef<PdfReaderHandle | null>(null)
+  const toolsMenuRef = useRef<HTMLDivElement | null>(null)
   const toastTimerRef = useRef<number | null>(null)
   const defineGenRef = useRef(0)
+
+  const handleToggleChrome = useCallback(() => {
+    setChromeVisible((visible) => !visible)
+  }, [])
+
+  // Keyboard shortcut: H toggles reader chrome; Escape closes Tools menu or restores chrome
+  useEffect(() => {
+    const onKeydown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null
+      const tag = target?.tagName.toLowerCase()
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return
+      }
+      if (event.key.toLowerCase() === 'h' && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        if (!converterOpen && !epubExportOpen && !defineDraft) {
+          event.preventDefault()
+          setChromeVisible((visible) => !visible)
+        }
+      } else if (event.key === 'Escape') {
+        if (toolsOpen) {
+          setToolsOpen(false)
+        } else if (!searchOpen && !annotationsOpen && !settingsOpen && !similarOpen && !defineDraft) {
+          setChromeVisible(true)
+        }
+      }
+    }
+    window.addEventListener('keydown', onKeydown)
+    return () => window.removeEventListener('keydown', onKeydown)
+  }, [
+    annotationsOpen,
+    converterOpen,
+    defineDraft,
+    epubExportOpen,
+    searchOpen,
+    settingsOpen,
+    similarOpen,
+    toolsOpen,
+  ])
+
+  useEffect(() => {
+    if (!toolsOpen) return
+    const onPointerDown = (event: MouseEvent) => {
+      if (
+        toolsMenuRef.current &&
+        !toolsMenuRef.current.contains(event.target as Node)
+      ) {
+        setToolsOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    return () => document.removeEventListener('mousedown', onPointerDown)
+  }, [toolsOpen])
 
   useEffect(() => {
     bookRef.current = book
@@ -565,6 +624,8 @@ export function ReaderShell({
 
   const handleOpenAnnotation = useCallback((annotationId: string) => {
     setFocusedAnnotationId(annotationId)
+    setChromeVisible(true)
+    setToolsOpen(false)
     setSettingsOpen(false)
     setSearchOpen(false)
     setAnnotationsOpen(true)
@@ -690,12 +751,13 @@ export function ReaderShell({
   )
 
   const handleProgressChange = useCallback(
-    (fraction: number, label: string) => {
+    (fraction: number, label: string, page?: number) => {
       setProgressFraction(fraction)
       setProgressLabel(label)
       recordActivity()
+      onProgressUpdated?.(fraction, page)
     },
-    [recordActivity],
+    [onProgressUpdated, recordActivity],
   )
 
   const bookEta = useMemo(
@@ -724,6 +786,8 @@ export function ReaderShell({
   const togglePanel = (
     panel: 'search' | 'annotations' | 'settings' | 'similar',
   ) => {
+    setChromeVisible(true)
+    setToolsOpen(false)
     setSearchOpen((prev) => (panel === 'search' ? !prev : false))
     setAnnotationsOpen((prev) => (panel === 'annotations' ? !prev : false))
     setSettingsOpen((prev) => (panel === 'settings' ? !prev : false))
@@ -736,139 +800,77 @@ export function ReaderShell({
 
   return (
     <div
-      className="flex h-full w-full flex-col bg-[#0b1120] text-slate-100"
+      className="relative flex h-full w-full flex-col bg-[#0b1120] text-slate-100"
       onKeyDownCapture={recordActivity}
       onPointerDownCapture={recordActivity}
       onWheelCapture={recordActivity}
     >
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-800 bg-slate-950 px-3 py-2.5 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+      {/* Desktop top hover strip restores hidden reader bars */}
+      {!chromeVisible && (
+        <div
+          aria-hidden="true"
+          onMouseEnter={() => setChromeVisible(true)}
+          className="absolute inset-x-0 top-0 z-30 hidden h-3 sm:block"
+        />
+      )}
+
+      <header
+        aria-hidden={!chromeVisible}
+        className={`absolute inset-x-0 top-0 z-20 flex h-[60px] items-center justify-between gap-2 border-b border-slate-800 bg-slate-950/95 px-2.5 backdrop-blur transition-all duration-200 sm:px-4 ${
+          chromeVisible
+            ? 'translate-y-0 opacity-100'
+            : 'pointer-events-none -translate-y-full opacity-0'
+        }`}
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800"
+            aria-label="Back to Library"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
+            <ArrowLeft className="h-4 w-4" />
             <span className="hidden sm:inline">Library</span>
           </button>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h1 className="truncate text-sm font-semibold text-slate-100">
               {book.title}
             </h1>
-            <p className="truncate text-xs text-slate-400">{book.author}</p>
+            <p className="hidden truncate text-[11px] text-slate-400 sm:block">
+              {book.author}
+            </p>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <button
-            type="button"
-            onClick={() => togglePanel('search')}
-            aria-label="Search in book"
-            aria-expanded={searchOpen}
-            title="Search in book"
-            className={`inline-flex items-center rounded-lg border p-1.5 text-xs font-medium transition-colors ${
-              searchOpen
-                ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
-                : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800'
-            }`}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <div
+            className="hidden items-center gap-2 pr-1 text-xs tabular-nums text-slate-300 lg:flex"
+            title={progressLabel || `${percent}% complete`}
           >
-            <Search className="h-3.5 w-3.5" />
-          </button>
-
-          <button
-            type="button"
-            disabled={loading || Boolean(error)}
-            onClick={() => void handleBookmarkCurrentSpot()}
-            aria-label="Bookmark current location"
-            title="Bookmark current location"
-            className="inline-flex items-center rounded-lg border border-slate-700 bg-slate-900 p-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:opacity-40"
-          >
-            <Bookmark className="h-3.5 w-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => togglePanel('annotations')}
-            aria-label="Highlights and notes"
-            aria-expanded={annotationsOpen}
-            title="Highlights, notes & bookmarks"
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
-              annotationsOpen
-                ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
-                : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800'
-            }`}
-          >
-            <Highlighter className="h-3.5 w-3.5" />
-            {annotations.length > 0 && (
-              <span className="tabular-nums text-[10px]">
-                {annotations.length}
+            {bookEta && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-slate-800 bg-slate-900 px-2 py-0.5 text-[10px] text-slate-400">
+                <Clock className="h-2.5 w-2.5 text-sky-400" />
+                {bookEta.bookRemainingMinutes <= 0
+                  ? 'Done'
+                  : `~${formatEtaCompact(bookEta.bookRemainingMinutes)} left`}
               </span>
             )}
-          </button>
+            <span className="min-w-[2.25rem] text-right">{percent}%</span>
+          </div>
 
-          {book.format === 'pdf' &&
-            !loading &&
-            !error &&
-            blob &&
-            onImportConverted && (
-              <button
-                type="button"
-                onClick={() => setConverterOpen(true)}
-                aria-label="Convert PDF to EPUB"
-                title="Convert this PDF to reflowable EPUB 3"
-                className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-sky-500/50 hover:bg-slate-800 hover:text-sky-200"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-sky-400" />
-                <span className="hidden xl:inline">Convert to EPUB</span>
-              </button>
-            )}
-
-          {book.format === 'epub' && !loading && !error && blob && (
+          {book.format !== 'pdf' && (
             <button
               type="button"
-              onClick={() => setEpubExportOpen(true)}
-              aria-label="Export EPUB as PDF"
-              title="Export print-ready PDF"
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-sky-500/50 hover:bg-slate-800 hover:text-sky-200"
+              disabled={loading || Boolean(error)}
+              onClick={() => {
+                setChromeVisible(true)
+                epubRef.current?.toggleToc()
+              }}
+              aria-label="Table of contents"
+              title="Table of contents"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-slate-700 bg-slate-900 px-2.5 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:opacity-40"
             >
-              <FileOutput className="h-3.5 w-3.5 text-sky-400" />
-              <span className="hidden xl:inline">Export PDF</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            disabled={updatingStatus}
-            onClick={() => void handleToggleFinished()}
-            title={
-              isFinished ? 'Mark as currently reading' : 'Mark book as finished'
-            }
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors disabled:opacity-50 ${
-              isFinished
-                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600 hover:bg-slate-800'
-            }`}
-          >
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            <span className="hidden lg:inline">
-              {isFinished ? 'Finished' : 'Mark Finished'}
-            </span>
-          </button>
-
-          {similarBooks.length > 0 && (
-            <button
-              type="button"
-              onClick={() => togglePanel('similar')}
-              aria-label="Similar books in library"
-              aria-expanded={similarOpen}
-              title="Similar books in your library"
-              className={`inline-flex items-center rounded-lg border p-1.5 text-xs font-medium transition-colors ${
-                similarOpen
-                  ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
-                  : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800'
-              }`}
-            >
-              <Compass className="h-3.5 w-3.5 text-sky-400" />
+              <List className="h-4 w-4" />
             </button>
           )}
 
@@ -877,36 +879,176 @@ export function ReaderShell({
             onClick={() => togglePanel('settings')}
             aria-label="Reader display settings"
             aria-expanded={settingsOpen}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors ${
+            className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
               settingsOpen
                 ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
                 : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800'
             }`}
           >
-            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <SlidersHorizontal className="h-4 w-4" />
             <span className="hidden sm:inline">Aa</span>
           </button>
 
-          <div
-            className="hidden items-center gap-2 text-xs tabular-nums text-slate-300 md:flex"
-            title={progressLabel || `${percent}% complete`}
-          >
-            {bookEta && (
-              <span className="hidden items-center gap-1 rounded-full border border-slate-800 bg-slate-900 px-2 py-0.5 text-[10px] text-slate-400 xl:inline-flex">
-                <Clock className="h-2.5 w-2.5 text-sky-400" />
-                {bookEta.bookRemainingMinutes <= 0
-                  ? 'Done'
-                  : `~${formatEtaCompact(bookEta.bookRemainingMinutes)} left`}
-                {bookEta.isPersonalized ? ` · ${bookEta.effectiveWpm} WPM` : ''}
-              </span>
-            )}
-            <div className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-slate-800 xl:block">
+          <div ref={toolsMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setChromeVisible(true)
+                setToolsOpen((open) => !open)
+              }}
+              aria-label="Reader tools"
+              aria-haspopup="menu"
+              aria-expanded={toolsOpen}
+              className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors ${
+                toolsOpen
+                  ? 'border-sky-500/60 bg-sky-500/15 text-sky-200'
+                  : 'border-slate-700 bg-slate-900 text-slate-200 hover:border-slate-600 hover:bg-slate-800'
+              }`}
+            >
+              <MoreVertical className="h-4 w-4" />
+              <span className="hidden sm:inline">Tools</span>
+            </button>
+
+            {toolsOpen && (
               <div
-                className="h-full rounded-full bg-sky-400 transition-[width] duration-200"
-                style={{ width: `${percent}%` }}
-              />
-            </div>
-            <span className="min-w-[2.25rem] text-right">{percent}%</span>
+                role="menu"
+                aria-label="Reader tools"
+                className="absolute right-0 top-full z-40 mt-2 w-60 rounded-xl border border-slate-700 bg-slate-900 p-1.5 text-xs shadow-2xl"
+              >
+                <div className="mb-1 flex items-center justify-between border-b border-slate-800 px-3 py-2 text-[11px] text-slate-400 lg:hidden">
+                  <span>{percent}% read</span>
+                  {bookEta && (
+                    <span>
+                      {bookEta.bookRemainingMinutes <= 0
+                        ? 'Done'
+                        : `~${formatEtaCompact(bookEta.bookRemainingMinutes)} left`}
+                    </span>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => togglePanel('search')}
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-slate-200 hover:bg-slate-800"
+                >
+                  <Search className="h-4 w-4 text-sky-400" />
+                  Search in book
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={loading || Boolean(error)}
+                  onClick={() => {
+                    setToolsOpen(false)
+                    void handleBookmarkCurrentSpot()
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+                >
+                  <Bookmark className="h-4 w-4 text-sky-400" />
+                  Bookmark spot
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => togglePanel('annotations')}
+                  className="flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-lg px-3 text-left font-medium text-slate-200 hover:bg-slate-800"
+                >
+                  <span className="inline-flex items-center gap-2.5">
+                    <Highlighter className="h-4 w-4 text-amber-300" />
+                    Highlights &amp; Notes
+                  </span>
+                  {annotations.length > 0 && (
+                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] tabular-nums text-slate-300">
+                      {annotations.length}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  disabled={updatingStatus}
+                  onClick={() => {
+                    setToolsOpen(false)
+                    void handleToggleFinished()
+                  }}
+                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+                >
+                  <CheckCircle2
+                    className={`h-4 w-4 ${
+                      isFinished ? 'text-emerald-400' : 'text-slate-400'
+                    }`}
+                  />
+                  {isFinished ? 'Mark as Reading' : 'Mark Finished'}
+                </button>
+
+                {similarBooks.length > 0 && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => togglePanel('similar')}
+                    className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-slate-200 hover:bg-slate-800"
+                  >
+                    <Compass className="h-4 w-4 text-sky-400" />
+                    Similar in Library
+                  </button>
+                )}
+
+                {book.format === 'pdf' &&
+                  !loading &&
+                  !error &&
+                  blob &&
+                  onImportConverted && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setToolsOpen(false)
+                        setConverterOpen(true)
+                      }}
+                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-slate-200 hover:bg-slate-800"
+                    >
+                      <Sparkles className="h-4 w-4 text-sky-400" />
+                      Convert to EPUB
+                    </button>
+                  )}
+
+                {book.format === 'epub' && !loading && !error && blob && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setToolsOpen(false)
+                      setEpubExportOpen(true)
+                    }}
+                    className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-slate-200 hover:bg-slate-800"
+                  >
+                    <FileOutput className="h-4 w-4 text-sky-400" />
+                    Export PDF
+                  </button>
+                )}
+
+                <div className="my-1 border-t border-slate-800 pt-1">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setToolsOpen(false)
+                      setChromeVisible(false)
+                    }}
+                    className="flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-lg px-3 text-left text-slate-300 hover:bg-slate-800"
+                  >
+                    <span>Hide Bars</span>
+                    <kbd className="rounded border border-slate-700 bg-slate-950 px-1.5 py-0.5 text-[10px] text-slate-400">
+                      H
+                    </kbd>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </header>
@@ -997,6 +1139,8 @@ export function ReaderShell({
                   blob={blob}
                   pdfTheme={preferences.pdfTheme}
                   searchOpen={searchOpen}
+                  chromeVisible={chromeVisible}
+                  onToggleChrome={handleToggleChrome}
                   onPdfThemeChange={(nextPdfTheme) =>
                     handlePreferencesChange({
                       ...preferences,
@@ -1017,6 +1161,8 @@ export function ReaderShell({
                   preferences={preferences}
                   annotations={annotations}
                   searchOpen={searchOpen}
+                  chromeVisible={chromeVisible}
+                  onToggleChrome={handleToggleChrome}
                   initialProgress={initialProgress}
                   initialTarget={initialTarget}
                   onProgressChange={handleProgressChange}
