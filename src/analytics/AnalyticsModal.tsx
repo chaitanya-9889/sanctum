@@ -23,12 +23,12 @@ export interface AnalyticsModalProps {
 }
 
 function getHeatmapCellClass(durationMs: number): string {
-  if (durationMs <= 0) return 'bg-slate-800/70 border-slate-800'
+  if (durationMs <= 0) return 'bg-forest-elevated/70 border-forest-border'
   const minutes = durationMs / 60_000
-  if (minutes < 10) return 'bg-sky-950 border-sky-900'
-  if (minutes < 25) return 'bg-sky-800/80 border-sky-700/80'
-  if (minutes < 45) return 'bg-sky-600/85 border-sky-500/80'
-  return 'bg-sky-400 border-sky-300'
+  if (minutes < 10) return 'bg-[#1c2d25] border-[#294335]'
+  if (minutes < 25) return 'bg-[#2c4a38] border-[#3d644c]'
+  if (minutes < 45) return 'bg-[#54865d] border-[#6ea273]'
+  return 'bg-forest-accent border-forest-accent-hover'
 }
 
 export function AnalyticsModal({
@@ -95,7 +95,7 @@ export function AnalyticsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-forest-bg/80 p-4 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="analytics-modal-title"
@@ -103,20 +103,20 @@ export function AnalyticsModal({
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-4">
+      <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-forest-border bg-forest-surface shadow-2xl">
+        <div className="flex items-center justify-between border-b border-forest-border px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-sky-500/30 bg-sky-500/15 text-sky-300">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-forest-accent/30 bg-forest-accent/15 text-forest-accent-hover">
               <BarChart3 className="h-4 w-4" />
             </div>
             <div>
               <h2
                 id="analytics-modal-title"
-                className="text-sm font-semibold text-slate-100"
+                className="text-sm font-semibold text-forest-text"
               >
                 Reading Insights
               </h2>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-forest-muted">
                 100% local analytics computed from your reading sessions
               </p>
             </div>
@@ -125,7 +125,7 @@ export function AnalyticsModal({
             type="button"
             onClick={onClose}
             aria-label="Close reading insights"
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+            className="rounded-lg p-1.5 text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text"
           >
             <X className="h-4 w-4" />
           </button>
@@ -133,8 +133,8 @@ export function AnalyticsModal({
 
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {loading ? (
-            <div className="flex flex-col items-center justify-center gap-2 py-14 text-sm text-slate-400">
-              <Loader2 className="h-5 w-5 animate-spin text-sky-400" />
+            <div className="flex flex-col items-center justify-center gap-2 py-14 text-sm text-forest-muted">
+              <Loader2 className="h-5 w-5 animate-spin text-forest-accent" />
               <span>Computing local insights…</span>
             </div>
           ) : error ? (
@@ -144,72 +144,72 @@ export function AnalyticsModal({
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-                    <Gauge className="h-3.5 w-3.5 text-sky-400" />
+                <div className="rounded-xl border border-forest-border bg-forest-bg/70 p-3.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-forest-muted">
+                    <Gauge className="h-3.5 w-3.5 text-forest-accent" />
                     Avg Reading Speed
                   </div>
-                  <p className="mt-1.5 text-xl font-semibold tabular-nums text-slate-100">
-                    {stats.averageWpm} <span className="text-xs font-normal text-slate-400">WPM</span>
+                  <p className="mt-1.5 text-xl font-semibold tabular-nums text-forest-text">
+                    {stats.averageWpm} <span className="text-xs font-normal text-forest-muted">WPM</span>
                   </p>
-                  <p className="mt-0.5 text-[10px] text-slate-500">
+                  <p className="mt-0.5 text-[10px] text-forest-dim">
                     {stats.isWpmPersonalized
                       ? 'Rolling session avg'
                       : 'Default baseline'}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+                <div className="rounded-xl border border-forest-border bg-forest-bg/70 p-3.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-forest-muted">
                     <Flame className="h-3.5 w-3.5 text-amber-400" />
                     Streak
                   </div>
-                  <p className="mt-1.5 text-xl font-semibold tabular-nums text-slate-100">
+                  <p className="mt-1.5 text-xl font-semibold tabular-nums text-forest-text">
                     {stats.currentStreakDays}{' '}
-                    <span className="text-xs font-normal text-slate-400">
+                    <span className="text-xs font-normal text-forest-muted">
                       {stats.currentStreakDays === 1 ? 'day' : 'days'}
                     </span>
                   </p>
-                  <p className="mt-0.5 text-[10px] text-slate-500">
+                  <p className="mt-0.5 text-[10px] text-forest-dim">
                     Best: {stats.longestStreakDays}{' '}
                     {stats.longestStreakDays === 1 ? 'day' : 'days'}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+                <div className="rounded-xl border border-forest-border bg-forest-bg/70 p-3.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-forest-muted">
                     <Clock className="h-3.5 w-3.5 text-emerald-400" />
                     Total Time Read
                   </div>
-                  <p className="mt-1.5 text-xl font-semibold tabular-nums text-slate-100">
+                  <p className="mt-1.5 text-xl font-semibold tabular-nums text-forest-text">
                     {formatDurationCompact(stats.totalDurationMs)}
                   </p>
-                  <p className="mt-0.5 text-[10px] text-slate-500">
+                  <p className="mt-0.5 text-[10px] text-forest-dim">
                     {stats.totalSessions}{' '}
                     {stats.totalSessions === 1 ? 'session' : 'sessions'}
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-                    <BookCheck className="h-3.5 w-3.5 text-indigo-400" />
+                <div className="rounded-xl border border-forest-border bg-forest-bg/70 p-3.5">
+                  <div className="flex items-center gap-1.5 text-[11px] font-medium text-forest-muted">
+                    <BookCheck className="h-3.5 w-3.5 text-forest-accent" />
                     Books Finished
                   </div>
-                  <p className="mt-1.5 text-xl font-semibold tabular-nums text-slate-100">
+                  <p className="mt-1.5 text-xl font-semibold tabular-nums text-forest-text">
                     {stats.booksFinishedCount}
                   </p>
-                  <p className="mt-0.5 text-[10px] text-slate-500">
+                  <p className="mt-0.5 text-[10px] text-forest-dim">
                     of {books.length} in library
                   </p>
                 </div>
               </div>
 
-              <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
+              <section className="rounded-xl border border-forest-border bg-forest-bg/60 p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-forest-muted">
                     12-Week Activity Heatmap
                   </h3>
-                  <div className="flex items-center gap-1 text-[10px] text-slate-500">
+                  <div className="flex items-center gap-1 text-[10px] text-forest-dim">
                     <span>Less</span>
                     {[0, 5, 15, 35, 60].map((mins) => (
                       <span
@@ -247,8 +247,8 @@ export function AnalyticsModal({
               </section>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                  <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <section className="rounded-xl border border-forest-border bg-forest-bg/60 p-4">
+                  <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-forest-muted">
                     Last 14 Days
                   </h3>
                   <div className="flex h-32 items-end gap-1.5">
@@ -267,12 +267,12 @@ export function AnalyticsModal({
                           <div
                             className={`w-full rounded-t transition-all ${
                               day.durationMs > 0
-                                ? 'bg-sky-500/85 hover:bg-sky-400'
-                                : 'bg-slate-800/70'
+                                ? 'bg-forest-accent/85 hover:bg-forest-accent-hover'
+                                : 'bg-forest-elevated/70'
                             }`}
                             style={{ height: `${pct}%` }}
                           />
-                          <span className="text-[9px] tabular-nums text-slate-500">
+                          <span className="text-[9px] tabular-nums text-forest-dim">
                             {day.dayKey.slice(-2)}
                           </span>
                         </div>
@@ -281,12 +281,12 @@ export function AnalyticsModal({
                   </div>
                 </section>
 
-                <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                  <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <section className="rounded-xl border border-forest-border bg-forest-bg/60 p-4">
+                  <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-forest-muted">
                     Most Read Books
                   </h3>
                   {stats.topBooks.length === 0 ? (
-                    <p className="py-8 text-center text-xs text-slate-500">
+                    <p className="py-8 text-center text-xs text-forest-dim">
                       Read for at least 10 seconds to record your first session.
                     </p>
                   ) : (
@@ -307,22 +307,22 @@ export function AnalyticsModal({
                                     onClose()
                                     onOpenBook(target)
                                   }}
-                                  className="truncate text-left font-medium text-slate-200 hover:text-sky-300"
+                                  className="truncate text-left font-medium text-forest-text hover:text-forest-accent-hover"
                                 >
                                   {item.title}
                                 </button>
                               ) : (
-                                <span className="truncate font-medium text-slate-300">
+                                <span className="truncate font-medium text-forest-muted">
                                   {item.title}
                                 </span>
                               )}
-                              <span className="shrink-0 tabular-nums text-slate-400">
+                              <span className="shrink-0 tabular-nums text-forest-muted">
                                 {formatDurationCompact(item.durationMs)}
                               </span>
                             </div>
-                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                            <div className="h-1.5 w-full overflow-hidden rounded-full bg-forest-elevated">
                               <div
-                                className="h-full rounded-full bg-sky-500/80"
+                                className="h-full rounded-full bg-forest-accent/80"
                                 style={{ width: `${widthPct}%` }}
                               />
                             </div>

@@ -78,7 +78,7 @@ function SafeEntryCover({
       <img
         src={thumbUrl}
         alt=""
-        className="h-24 w-16 shrink-0 rounded-md border border-slate-700/80 object-cover"
+        className="h-24 w-16 shrink-0 rounded-md border border-forest-border/80 object-cover"
       />
     )
   }
@@ -86,10 +86,10 @@ function SafeEntryCover({
   return (
     <div
       aria-hidden="true"
-      className="flex h-24 w-16 shrink-0 flex-col items-center justify-center rounded-md border border-slate-700/70 bg-gradient-to-br from-slate-800 via-sky-950/70 to-slate-900 p-1 text-center"
+      className="flex h-24 w-16 shrink-0 flex-col items-center justify-center rounded-md border border-forest-border/70 bg-gradient-to-br from-forest-elevated via-[#1a2e25]/70 to-forest-bg p-1 text-center"
     >
-      <span className="text-lg font-bold text-sky-300">{initial}</span>
-      <span className="mt-1 font-mono text-[9px] uppercase text-slate-400">
+      <span className="text-lg font-bold text-forest-accent-hover">{initial}</span>
+      <span className="mt-1 font-mono text-[9px] uppercase text-forest-muted">
         {entry.acquisitionLinks[0]?.formatLabel ?? 'BOOK'}
       </span>
     </div>
@@ -455,20 +455,20 @@ export function OpdsCatalogModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-forest-bg/80 p-3 backdrop-blur-sm sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label="OPDS Public Catalog Browser"
     >
-      <div className="flex h-[min(90vh,780px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-slate-700/80 bg-slate-900 shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-800 bg-slate-950/80 px-5 py-3.5">
+      <div className="flex h-[min(90vh,780px)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-forest-border/80 bg-forest-surface shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-forest-border bg-forest-bg/80 px-5 py-3.5">
           <div className="flex items-center gap-2.5">
-            <Globe className="h-5 w-5 text-sky-400" />
+            <Globe className="h-5 w-5 text-forest-accent" />
             <div>
-              <h2 className="text-sm font-semibold text-slate-100">
+              <h2 className="text-sm font-semibold text-forest-text">
                 Catalogs (OPDS 1.2 / 2.0)
               </h2>
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[11px] text-forest-muted">
                 User-initiated downloads only — passed through SHA-256, DRM check &amp; DOMPurify
               </p>
             </div>
@@ -485,16 +485,16 @@ export function OpdsCatalogModal({
             <button
               type="button"
               onClick={() => localFeedInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition-colors hover:border-sky-500/50 hover:bg-slate-800"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-forest-border bg-forest-surface px-2.5 py-1.5 text-xs font-medium text-forest-text transition-colors hover:border-forest-accent/50 hover:bg-forest-elevated"
             >
-              <Upload className="h-3.5 w-3.5 text-sky-400" />
+              <Upload className="h-3.5 w-3.5 text-forest-accent" />
               <span className="hidden sm:inline">Load Local Feed</span>
             </button>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close catalogs modal"
-              className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+              className="rounded-lg p-1.5 text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text"
             >
               <X className="h-4 w-4" />
             </button>
@@ -502,15 +502,15 @@ export function OpdsCatalogModal({
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-          <aside className="flex shrink-0 flex-col gap-2 border-b border-slate-800 bg-slate-950/50 p-3 md:w-64 md:border-b-0 md:border-r">
+          <aside className="flex shrink-0 flex-col gap-2 border-b border-forest-border bg-forest-bg/50 p-3 md:w-64 md:border-b-0 md:border-r">
             <div className="flex items-center justify-between px-1">
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-forest-dim">
                 Catalog Sources
               </span>
               <button
                 type="button"
                 onClick={() => setShowAddForm((open) => !open)}
-                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-sky-400 hover:bg-sky-500/10"
+                className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-forest-accent hover:bg-forest-accent/10"
               >
                 <Plus className="h-3 w-3" />
                 Add Custom
@@ -520,27 +520,27 @@ export function OpdsCatalogModal({
             {showAddForm && (
               <form
                 onSubmit={(e) => void handleAddCatalog(e)}
-                className="space-y-2 rounded-xl border border-slate-700 bg-slate-900 p-2.5 text-xs"
+                className="space-y-2 rounded-xl border border-forest-border bg-forest-surface p-2.5 text-xs"
               >
                 <input
                   type="text"
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
                   placeholder="Catalog name"
-                  className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-slate-100 outline-none focus:border-sky-500"
+                  className="w-full rounded-md border border-forest-border bg-forest-bg px-2 py-1 text-forest-text outline-none focus:border-forest-accent"
                 />
                 <input
                   type="url"
                   value={newUrl}
                   onChange={(e) => setNewUrl(e.target.value)}
                   placeholder="https://… or http://localhost:8080/opds"
-                  className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-slate-100 outline-none focus:border-sky-500"
+                  className="w-full rounded-md border border-forest-border bg-forest-bg px-2 py-1 text-forest-text outline-none focus:border-forest-accent"
                 />
                 <select
                   aria-label="Catalog format"
                   value={newKind}
                   onChange={(e) => setNewKind(e.target.value as OpdsCatalogKind)}
-                  className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-slate-200 outline-none focus:border-sky-500"
+                  className="w-full rounded-md border border-forest-border bg-forest-bg px-2 py-1 text-forest-text outline-none focus:border-forest-accent"
                 >
                   <option value="opds">OPDS 1.2 XML / 2.0 JSON</option>
                   <option value="gutendex">Gutendex JSON API</option>
@@ -550,7 +550,7 @@ export function OpdsCatalogModal({
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
                   placeholder="Optional note (e.g. Calibre server)"
-                  className="w-full rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-slate-100 outline-none focus:border-sky-500"
+                  className="w-full rounded-md border border-forest-border bg-forest-bg px-2 py-1 text-forest-text outline-none focus:border-forest-accent"
                 />
                 {addError && (
                   <p className="text-[11px] text-red-300">{addError}</p>
@@ -562,13 +562,13 @@ export function OpdsCatalogModal({
                       setShowAddForm(false)
                       setAddError(null)
                     }}
-                    className="rounded px-2 py-1 text-slate-400 hover:bg-slate-800"
+                    className="rounded px-2 py-1 text-forest-muted hover:bg-forest-elevated"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="rounded bg-sky-500 px-2.5 py-1 font-medium text-slate-950 hover:bg-sky-400"
+                    className="rounded bg-forest-accent px-2.5 py-1 font-medium text-forest-bg hover:bg-forest-accent-hover"
                   >
                     Save
                   </button>
@@ -584,8 +584,8 @@ export function OpdsCatalogModal({
                     key={cat.id}
                     className={`flex shrink-0 items-center justify-between gap-1 rounded-lg border px-2.5 py-2 text-left text-xs transition-colors md:shrink ${
                       active
-                        ? 'border-sky-500/50 bg-sky-500/15 text-sky-100'
-                        : 'border-slate-800 bg-slate-900/70 text-slate-300 hover:border-slate-700 hover:bg-slate-800/70'
+                        ? 'border-forest-accent/50 bg-forest-accent/15 text-forest-text'
+                        : 'border-forest-border bg-forest-surface/70 text-forest-muted hover:border-forest-border hover:bg-forest-elevated/70'
                     }`}
                   >
                     <button
@@ -595,7 +595,7 @@ export function OpdsCatalogModal({
                     >
                       <p className="truncate font-medium">{cat.name}</p>
                       {cat.description && (
-                        <p className="hidden truncate text-[10px] text-slate-400 md:block">
+                        <p className="hidden truncate text-[10px] text-forest-muted md:block">
                           {cat.description}
                         </p>
                       )}
@@ -606,7 +606,7 @@ export function OpdsCatalogModal({
                         onClick={() => void handleDeleteCustomCatalog(cat.id)}
                         aria-label={`Remove ${cat.name}`}
                         title="Remove custom catalog"
-                        className="rounded p-1 text-slate-500 hover:bg-red-500/15 hover:text-red-300"
+                        className="rounded p-1 text-forest-dim hover:bg-red-500/15 hover:text-red-300"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -618,13 +618,13 @@ export function OpdsCatalogModal({
           </aside>
 
           <section className="flex min-h-0 flex-1 flex-col">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900/60 px-4 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-forest-border bg-forest-surface/60 px-4 py-2.5">
               <div className="flex items-center gap-1.5 text-xs">
                 <button
                   type="button"
                   onClick={handleHome}
                   title="Catalog home"
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-slate-300 hover:border-slate-600 hover:text-slate-100"
+                  className="inline-flex items-center gap-1 rounded-md border border-forest-border bg-forest-bg px-2 py-1 text-forest-muted hover:border-forest-border hover:text-forest-text"
                 >
                   <Home className="h-3.5 w-3.5" />
                   <span className="hidden sm:inline">Home</span>
@@ -634,11 +634,11 @@ export function OpdsCatalogModal({
                   disabled={history.length <= 1}
                   onClick={handleBack}
                   title="Back"
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-slate-300 hover:border-slate-600 hover:text-slate-100 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-md border border-forest-border bg-forest-bg px-2 py-1 text-forest-muted hover:border-forest-border hover:text-forest-text disabled:opacity-40"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                 </button>
-                <span className="max-w-[200px] truncate px-1 font-medium text-slate-200 sm:max-w-[280px]">
+                <span className="max-w-[200px] truncate px-1 font-medium text-forest-text sm:max-w-[280px]">
                   {feed?.title ?? activeCatalog.name}
                 </span>
               </div>
@@ -648,7 +648,7 @@ export function OpdsCatalogModal({
                 className="flex w-full items-center gap-1.5 sm:w-auto"
               >
                 <div className="relative flex-1 sm:w-56">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-forest-dim" />
                   <input
                     type="search"
                     value={searchQuery}
@@ -658,14 +658,14 @@ export function OpdsCatalogModal({
                         ? 'Search catalog (Enter)…'
                         : 'Filter visible entries…'
                     }
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 py-1.5 pl-8 pr-2.5 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-sky-500"
+                    className="w-full rounded-lg border border-forest-border bg-forest-bg py-1.5 pl-8 pr-2.5 text-xs text-forest-text placeholder:text-forest-dim outline-none focus:border-forest-accent"
                   />
                 </div>
                 {canServerSearch && (
                   <button
                     type="submit"
                     disabled={loading || !searchQuery.trim()}
-                    className="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-medium text-slate-950 hover:bg-sky-400 disabled:opacity-40"
+                    className="rounded-lg bg-forest-accent px-3 py-1.5 text-xs font-medium text-forest-bg hover:bg-forest-accent-hover disabled:opacity-40"
                   >
                     Search
                   </button>
@@ -675,8 +675,8 @@ export function OpdsCatalogModal({
 
             <div className="flex-1 overflow-y-auto p-4">
               {loading ? (
-                <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-slate-400">
-                  <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
+                <div className="flex h-full flex-col items-center justify-center gap-2 text-sm text-forest-muted">
+                  <Loader2 className="h-6 w-6 animate-spin text-forest-accent" />
                   <span>Loading catalog feed…</span>
                 </div>
               ) : error ? (
@@ -693,7 +693,7 @@ export function OpdsCatalogModal({
                         {error.message}
                       </p>
                       {error.isCorsOrNetwork && (
-                        <p className="text-xs leading-relaxed text-slate-300">
+                        <p className="text-xs leading-relaxed text-forest-muted">
                           Try <strong>Project Gutenberg (Gutendex)</strong> for
                           direct browser access, download this feed file and use{' '}
                           <strong>Load Local Feed (.xml / .json)</strong>, or
@@ -705,7 +705,7 @@ export function OpdsCatalogModal({
                           href={error.url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-slate-800"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-forest-border bg-forest-surface px-3 py-1.5 text-xs font-medium text-forest-text hover:bg-forest-elevated"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                           Open Catalog URL
@@ -713,7 +713,7 @@ export function OpdsCatalogModal({
                         <button
                           type="button"
                           onClick={() => localFeedInputRef.current?.click()}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-500/20"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-forest-accent/40 bg-forest-accent/10 px-3 py-1.5 text-xs font-medium text-forest-text hover:bg-forest-accent/20"
                         >
                           <FolderOpen className="h-3.5 w-3.5" />
                           Load Local Feed
@@ -735,7 +735,7 @@ export function OpdsCatalogModal({
                               pushHistory: true,
                             })
                           }
-                          className="rounded-full border border-slate-700 bg-slate-950/70 px-3 py-1 text-xs font-medium text-sky-200 transition-colors hover:border-sky-500/60 hover:bg-sky-500/10"
+                          className="rounded-full border border-forest-border bg-forest-bg/70 px-3 py-1 text-xs font-medium text-forest-text transition-colors hover:border-forest-accent/60 hover:bg-forest-accent/10"
                         >
                           {nav.title}
                         </button>
@@ -744,7 +744,7 @@ export function OpdsCatalogModal({
                   )}
 
                   {filteredEntries.length === 0 ? (
-                    <p className="py-10 text-center text-sm text-slate-400">
+                    <p className="py-10 text-center text-sm text-forest-muted">
                       {feed.entries.length === 0 && feed.navigation.length > 0
                         ? 'Choose a collection above to browse books.'
                         : 'No matching books found in this feed page.'}
@@ -757,7 +757,7 @@ export function OpdsCatalogModal({
                         return (
                           <li
                             key={entry.id}
-                            className="flex gap-3 rounded-xl border border-slate-800 bg-slate-950/60 p-3"
+                            className="flex gap-3 rounded-xl border border-forest-border bg-forest-bg/60 p-3"
                           >
                             <SafeEntryCover
                               entry={entry}
@@ -765,14 +765,14 @@ export function OpdsCatalogModal({
                             />
                             <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
                               <div>
-                                <h3 className="line-clamp-2 text-xs font-semibold leading-snug text-slate-100">
+                                <h3 className="line-clamp-2 text-xs font-semibold leading-snug text-forest-text">
                                   {entry.title}
                                 </h3>
-                                <p className="mt-0.5 truncate text-[11px] text-slate-400">
+                                <p className="mt-0.5 truncate text-[11px] text-forest-muted">
                                   {entry.authors.join(', ')}
                                 </p>
                                 {entry.summary && (
-                                  <p className="mt-1 line-clamp-2 text-[11px] text-slate-500">
+                                  <p className="mt-1 line-clamp-2 text-[11px] text-forest-dim">
                                     {entry.summary}
                                   </p>
                                 )}
@@ -781,7 +781,7 @@ export function OpdsCatalogModal({
                                     {entry.categories.slice(0, 2).map((cat) => (
                                       <span
                                         key={cat}
-                                        className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400"
+                                        className="rounded bg-forest-elevated px-1.5 py-0.5 text-[10px] text-forest-muted"
                                       >
                                         {cat}
                                       </span>
@@ -803,14 +803,14 @@ export function OpdsCatalogModal({
                                         onClose()
                                         onOpenBook(action.book)
                                       }}
-                                      className="inline-flex items-center gap-1 rounded-md bg-sky-500 px-2.5 py-1 text-[11px] font-medium text-slate-950 hover:bg-sky-400"
+                                      className="inline-flex items-center gap-1 rounded-md bg-forest-accent px-2.5 py-1 text-[11px] font-medium text-forest-bg hover:bg-forest-accent-hover"
                                     >
                                       <BookOpen className="h-3 w-3" />
                                       Open Book
                                     </button>
                                   </>
                                 ) : action?.status === 'downloading' ? (
-                                  <span className="inline-flex items-center gap-1.5 text-[11px] text-sky-300">
+                                  <span className="inline-flex items-center gap-1.5 text-[11px] text-forest-accent-hover">
                                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                                     Downloading &amp; scanning…
                                   </span>
@@ -825,7 +825,7 @@ export function OpdsCatalogModal({
                                             primaryLink,
                                           )
                                         }
-                                        className="rounded-md bg-sky-500 px-2.5 py-1 text-[11px] font-semibold text-slate-950 hover:bg-sky-400"
+                                        className="rounded-md bg-forest-accent px-2.5 py-1 text-[11px] font-semibold text-forest-bg hover:bg-forest-accent-hover"
                                       >
                                         Import {primaryLink.formatLabel}
                                       </button>
@@ -839,13 +839,13 @@ export function OpdsCatalogModal({
                                           onClick={() =>
                                             void handleImportEntry(entry, alt)
                                           }
-                                          className="rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] text-slate-300 hover:border-sky-500/50 hover:text-sky-200"
+                                          className="rounded-md border border-forest-border bg-forest-surface px-2 py-1 text-[11px] text-forest-muted hover:border-forest-accent/50 hover:text-forest-text"
                                         >
                                           {alt.formatLabel}
                                         </button>
                                       ))}
                                     {action?.status === 'duplicate' && (
-                                      <span className="text-[11px] text-slate-400">
+                                      <span className="text-[11px] text-forest-muted">
                                         {action.message}
                                       </span>
                                     )}
@@ -868,7 +868,7 @@ export function OpdsCatalogModal({
             </div>
 
             {feed && (feed.prevUrl || feed.nextUrl) && (
-              <div className="flex shrink-0 items-center justify-between border-t border-slate-800 bg-slate-950/60 px-4 py-2 text-xs">
+              <div className="flex shrink-0 items-center justify-between border-t border-forest-border bg-forest-bg/60 px-4 py-2 text-xs">
                 <button
                   type="button"
                   disabled={!feed.prevUrl || loading}
@@ -879,12 +879,12 @@ export function OpdsCatalogModal({
                       })
                     }
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-md border border-forest-border bg-forest-surface px-2.5 py-1 text-forest-text hover:bg-forest-elevated disabled:opacity-40"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   Previous
                 </button>
-                <span className="tabular-nums text-slate-400">
+                <span className="tabular-nums text-forest-muted">
                   {feed.totalResults !== undefined
                     ? `${feed.totalResults.toLocaleString()} results`
                     : `${feed.entries.length} entries`}
@@ -899,7 +899,7 @@ export function OpdsCatalogModal({
                       })
                     }
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-900 px-2.5 py-1 text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+                  className="inline-flex items-center gap-1 rounded-md border border-forest-border bg-forest-surface px-2.5 py-1 text-forest-text hover:bg-forest-elevated disabled:opacity-40"
                 >
                   Next
                   <ChevronRight className="h-3.5 w-3.5" />

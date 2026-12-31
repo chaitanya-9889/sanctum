@@ -305,10 +305,10 @@ function TocList({
               style={{ paddingLeft: `${12 + depth * 14}px` }}
               className={`w-full rounded-md py-1.5 pr-3 text-left text-sm transition-colors ${
                 isActive
-                  ? 'bg-sky-500/15 font-medium text-sky-300'
+                  ? 'bg-forest-accent/15 font-medium text-forest-accent-hover'
                   : item.href
-                    ? 'text-slate-300 hover:bg-slate-800 hover:text-slate-100'
-                    : 'cursor-default text-slate-500'
+                    ? 'text-forest-muted hover:bg-forest-elevated hover:text-forest-text'
+                    : 'cursor-default text-forest-dim'
               }`}
             >
               <span className="line-clamp-2">{item.label}</span>
@@ -1143,19 +1143,19 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           />
 
           {loading && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#0f172a]/90 text-slate-300">
-              <Loader2 className="h-6 w-6 animate-spin text-sky-400" />
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-forest-bg/90 text-forest-muted">
+              <Loader2 className="h-6 w-6 animate-spin text-forest-accent" />
               <p className="text-sm">Opening book…</p>
             </div>
           )}
 
           {error && (
-            <div className="absolute inset-0 flex items-center justify-center bg-[#0f172a] p-6">
-              <div className="max-w-md rounded-xl border border-red-500/30 bg-slate-900 p-6 text-center">
-                <h2 className="text-base font-semibold text-slate-100">
+            <div className="absolute inset-0 flex items-center justify-center bg-forest-bg p-6">
+              <div className="max-w-md rounded-xl border border-red-500/30 bg-forest-surface p-6 text-center">
+                <h2 className="text-base font-semibold text-forest-text">
                   Could not render book
                 </h2>
-                <p className="mt-2 text-sm text-slate-400">{error}</p>
+                <p className="mt-2 text-sm text-forest-muted">{error}</p>
               </div>
             </div>
           )}
@@ -1164,7 +1164,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
             <div
               role="toolbar"
               aria-label="Selection actions"
-              className="fixed z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-slate-700 bg-slate-900/95 px-2 py-1.5 shadow-2xl backdrop-blur"
+              className="fixed z-40 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-forest-border bg-forest-surface/95 px-2 py-1.5 shadow-2xl backdrop-blur"
               style={{ left: selectionBar.x, top: selectionBar.y }}
             >
               {HIGHLIGHT_COLORS.map((color) => (
@@ -1174,16 +1174,16 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
                   title={`Highlight (${color})`}
                   aria-label={`Highlight ${color}`}
                   onClick={() => void handleHighlightSelection(color, false)}
-                  className="h-5 w-5 rounded-full border border-slate-950/60 transition-transform hover:scale-110"
+                  className="h-5 w-5 rounded-full border border-forest-bg/60 transition-transform hover:scale-110"
                   style={{ backgroundColor: HIGHLIGHT_COLOR_HEX[color] }}
                 />
               ))}
-              <div className="mx-1 h-4 w-px bg-slate-700" />
+              <div className="mx-1 h-4 w-px bg-forest-border" />
               <button
                 type="button"
                 title="Highlight and add note"
                 onClick={() => void handleHighlightSelection('amber', true)}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-800"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-forest-text hover:bg-forest-elevated"
               >
                 <StickyNote className="h-3.5 w-3.5 text-amber-300" />
                 Note
@@ -1192,9 +1192,9 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
                 type="button"
                 title="Copy selected text"
                 onClick={() => void handleCopySelection()}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-slate-200 hover:bg-slate-800"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-forest-text hover:bg-forest-elevated"
               >
-                <Copy className="h-3.5 w-3.5 text-sky-300" />
+                <Copy className="h-3.5 w-3.5 text-forest-accent-hover" />
                 Copy
               </button>
               {onDefineSelection && isDefinableSelection(selectionBar.quote) && (
@@ -1209,7 +1209,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
                     })
                     setSelectionBar(null)
                   }}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-emerald-200 hover:bg-slate-800"
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-emerald-200 hover:bg-forest-elevated"
                 >
                   <BookOpen className="h-3.5 w-3.5 text-emerald-300" />
                   Define
@@ -1221,19 +1221,19 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           {tocOpen && (
             <div className="absolute inset-x-0 bottom-[60px] top-[60px] z-20 flex">
               <div
-                className="flex h-full w-80 max-w-[85vw] flex-col border-r border-slate-800 bg-slate-950/95 shadow-2xl backdrop-blur"
+                className="flex h-full w-80 max-w-[85vw] flex-col border-r border-forest-border bg-forest-bg/95 shadow-2xl backdrop-blur"
                 role="dialog"
                 aria-label="Table of contents"
               >
-                <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-                  <h2 className="text-sm font-semibold text-slate-100">
+                <div className="flex items-center justify-between border-b border-forest-border px-4 py-3">
+                  <h2 className="text-sm font-semibold text-forest-text">
                     Contents
                   </h2>
                   <button
                     type="button"
                     onClick={() => setTocOpen(false)}
                     aria-label="Close table of contents"
-                    className="rounded-md p-1 text-slate-400 transition-colors hover:bg-slate-800 hover:text-slate-100"
+                    className="rounded-md p-1 text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -1246,7 +1246,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
                       onSelect={handleSelectToc}
                     />
                   ) : (
-                    <p className="px-3 py-6 text-center text-sm text-slate-500">
+                    <p className="px-3 py-6 text-center text-sm text-forest-dim">
                       No table of contents available.
                     </p>
                   )}
@@ -1297,7 +1297,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
 
         <footer
           aria-hidden={!chromeVisible}
-          className={`absolute inset-x-0 bottom-0 z-10 flex h-[60px] items-center justify-between border-t border-slate-800 bg-slate-950/95 px-3 text-xs text-slate-300 backdrop-blur transition-all duration-200 sm:px-4 ${
+          className={`absolute inset-x-0 bottom-0 z-10 flex h-[60px] items-center justify-between border-t border-forest-border bg-forest-bg/95 px-3 text-xs text-forest-muted backdrop-blur transition-all duration-200 sm:px-4 ${
             chromeVisible
               ? 'translate-y-0 opacity-100'
               : 'pointer-events-none translate-y-full opacity-0'
@@ -1307,12 +1307,12 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
             <button
               type="button"
               onClick={() => setTocOpen((open) => !open)}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 text-xs font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-forest-border bg-forest-surface px-3 text-xs font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated"
             >
               <List className="h-4 w-4" />
               Contents
             </button>
-            <span className="hidden text-slate-400 sm:inline">
+            <span className="hidden text-forest-muted sm:inline">
               {locationLabel || `${Math.round(fraction * 100)}%`}
             </span>
           </div>
@@ -1323,12 +1323,12 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
               onClick={goPrev}
               disabled={loading || Boolean(error)}
               aria-label="Previous page"
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-3 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-forest-border bg-forest-surface px-3 font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronLeft className="h-4 w-4" />
               <span className="hidden sm:inline">Prev</span>
             </button>
-            <span className="min-w-[3rem] text-center tabular-nums text-slate-400">
+            <span className="min-w-[3rem] text-center tabular-nums text-forest-muted">
               {Math.round(fraction * 100)}%
             </span>
             <button
@@ -1336,7 +1336,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
               onClick={goNext}
               disabled={loading || Boolean(error)}
               aria-label="Next page"
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-3 font-medium text-slate-200 transition-colors hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-forest-border bg-forest-surface px-3 font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-40"
             >
               <span className="hidden sm:inline">Next</span>
               <ChevronRight className="h-4 w-4" />
