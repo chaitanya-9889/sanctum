@@ -41,3 +41,5 @@ dev-dist
 *.njsproj
 *.sln
 *.sw?
+
+tmp-dict/

@@ -19,7 +19,8 @@ Sanctum is a 100% client-side, offline-first e-book library and reader website f
 | `src/security/` | Zero-trust validation & encrypted backups | `DOMPurify` helpers (`sanitizeText`, `sanitizeHtml`, `sanitizeSvg`), `sanitizeBookDocumentMarkup`, `detectDrm` via `fflate`, `computeSha256`, `encryptedBackup.ts` (PBKDF2 600k + AES-256-GCM `.sanctum` archive incl. `vocabulary` & validated `opdsCatalogs`), and lazy `BackupModal.tsx`. |
 | `src/analytics/` | Reading telemetry, ETA & TF-IDF | `readingAnalytics.ts` (WPM clamping, streaks, 84-day heatmap, ETAs), `useReadingSession.ts` (active visibility/idle tracking), `tfidfRecommender.ts` (local TF-IDF + cosine similarity with `sharedTerms`), and lazy `AnalyticsModal.tsx`. |
 | `src/opds/` | Public catalog browser (OPDS 1.2/2.0 & Gutendex) | `opdsParser.ts` (URL allowlist `https://` + loopback `http://`, Atom XML / OPDS 2.0 JSON / Gutendex JSON parsers + `DOMPurify`), `opdsClient.ts` (credentials-omitted user-initiated fetch, 250 MB download cap, revocable `blob:` thumbnails), and lazy `OpdsCatalogModal.tsx`. |
-| `src/study/` | Offline vocabulary & SM-2 flashcards | `sm2.ts` (SuperMemo-2 scheduler, `1.3` ease floor, interval previews, deck stats), `offlineDictionary.ts` (200+ curated terms, morphological lemmatization, sanitized custom JSON dictionary store), and lazy `VocabularyModal.tsx`. |
+| `src/study/` | Offline vocabulary, sharded Wiktionary & SM-2 | `sm2.ts` (SuperMemo-2 scheduler, `1.3` ease floor, interval previews, deck stats), `offlineDictionary.ts` (custom JSON pack → sharded `/dict/<prefix>.bin` Wiktionary via `fflate.gunzipSync` + 24-shard LRU + `sanctum-dict-assets` preloader → 200+ term starter fallback), and lazy `VocabularyModal.tsx`. |
+| `scripts/` | Offline dataset build tooling | `build-dictionary.mjs` (`npm run build:dict`): streaming pure-Node compiler converting Kaikki's English Wiktionary JSONL into gzipped 2-letter prefix `.bin` shards, `manifest.json`, and CC-BY-SA 4.0 / GFDL `LICENSE.txt` under `public/dict/`. |
 | `src/storage/` | Persistence & import | `sanctum-db` v6 schema (`idb`), `BinaryStorage` (OPFS `books/` + IDB `bookBlobs` fallback), persistence & estimate helper, bulk `bookImporter`, and zero-copy `folderMount`. |
 | `src/search/` | Full-text indexing & search | `searchEngine.ts` (pure multi-term matching, ranked snippets, safe React highlight ranges) and `textIndexer.ts` (bounded plain-text chunk extraction for EPUB/foliate and lazy `pdfjs-dist`). |
 | `src/converter/` | Local converter, OCR & print PDF export | Worker-safe `types.ts`, `epubPackager.ts` (`fflate`), and `pdfLayoutAnalyzer.ts`; dedicated module Web Worker `converter.worker.ts`; lazy `pdfToEpub.ts`, `docToEpub.ts` (`marked`/`mammoth`/TXT), `ocrModelStorage.ts` (OPFS `ocr-models/` + IDB fallback), `pdfOcr.ts` (self-hosted `/ocr/` Tesseract WASM), `epubToPdf.ts` (`@page` print HTML + sandboxed iframe), lazy `ConverterModal.tsx`, and lazy `EpubToPdfModal.tsx`. |
@@ -48,7 +49,7 @@ Upgrade guards preserve all prior records cleanly (`oldVersion < 1`, `< 2`, `< 3
 ## Code-Splitting, Bundle Hygiene & Testing
 
 - **Code-splitting:** `App.tsx` lazy-loads `ReaderShell`, `ConverterModal`, `EpubToPdfModal`, `AnalyticsModal`, `BackupModal`, `OpdsCatalogModal`, and `VocabularyModal`; `ReaderShell.tsx` lazy-loads `EpubReader`, `PdfReader`, `ConverterModal`, and `EpubToPdfModal` inside `<Suspense>` and dynamically imports `offlineDictionary.ts` / `sm2.ts` on word lookup; `bookImporter.ts`, `textIndexer.ts`, `pdfToEpub.ts`, and `pdfOcr.ts` dynamically import `pdfjs-dist` only when processing PDFs; `pdfOcr.ts` dynamically imports `tesseract.js` only when OCR runs; `docToEpub.ts` dynamically imports `marked` and `mammoth` only when converting Markdown/DOCX files.
-- **Self-hosted offline OCR (`/ocr/`):** `vite.config.ts` serves and copies `worker.min.js` + the 3 `tesseract-core-*-lstm.wasm.js` files under `/ocr/` with CDN fallback defaults neutralized to `/ocr`. Workbox excludes `ocr/**` and `_headers` from initial precache (`globIgnores: ['ocr/**', '_headers']`) and caches `/ocr/` assets lazily on first use (`CacheFirst`, `'sanctum-ocr-assets'`).
+- **Self-hosted offline OCR (`/ocr/`) & sharded dictionary (`/dict/`):** `vite.config.ts` serves and copies `worker.min.js` + the 3 `tesseract-core-*-lstm.wasm.js` files under `/ocr/` with CDN fallback defaults neutralized to `/ocr`. Workbox excludes `ocr/**`, `dict/**`, and `_headers` from initial precache (`globIgnores: ['ocr/**', 'dict/**', '_headers']`), caching `/ocr/` lazily (`CacheFirst`, `'sanctum-ocr-assets'`) and `/dict/` shards lazily or via 1-click preload (`CacheFirst`, `'sanctum-dict-assets'`, `maxEntries: 800`).
 - **PDF.js deduplication:** `vite.config.ts` and `vitest.config.ts` intercept `./pdf.js` imported from `src/vendor/foliate-js/view.js` and route it to `src/reader/foliatePdfStub.ts`.
 - **Automated testing:** Vitest (`vitest.config.ts`, `jsdom`, `VitePWA` excluded) runs `npm test` covering:
   - `src/security/sanitizer.test.ts`
@@ -68,6 +69,7 @@ Upgrade guards preserve all prior records cleanly (`oldVersion < 1`, `< 2`, `< 3
   - `src/opds/opdsParser.test.ts`
   - `src/study/sm2.test.ts`
   - `src/study/offlineDictionary.test.ts`
+  - `scripts/build-dictionary.test.ts`
 
 ## Diagrams
 
