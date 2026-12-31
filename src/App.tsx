@@ -42,6 +42,16 @@ const ReaderShell = lazy(() =>
     default: module.ReaderShell,
   })),
 )
+const ConverterModal = lazy(() =>
+  import('./converter/ConverterModal').then((module) => ({
+    default: module.ConverterModal,
+  })),
+)
+const EpubToPdfModal = lazy(() =>
+  import('./converter/EpubToPdfModal').then((module) => ({
+    default: module.EpubToPdfModal,
+  })),
+)
 
 export default function App() {
   const [books, setBooks] = useState<BookRecord[]>([])
@@ -58,6 +68,10 @@ export default function App() {
     null,
   )
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
+  const [converterOpen, setConverterOpen] = useState(false)
+  const [converterTargetBook, setConverterTargetBook] =
+    useState<BookRecord | null>(null)
+  const [exportPdfBook, setExportPdfBook] = useState<BookRecord | null>(null)
   const [initializing, setInitializing] = useState(true)
   const [importing, setImporting] = useState(false)
   const [folderBusyId, setFolderBusyId] = useState<string | null>(null)
@@ -130,7 +144,7 @@ export default function App() {
   useEffect(() => {
     const onKeydown = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        if (!selectedBook) {
+        if (!selectedBook && !converterOpen && !exportPdfBook) {
           event.preventDefault()
           setGlobalSearchOpen((open) => !open)
         }
@@ -138,7 +152,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKeydown)
     return () => window.removeEventListener('keydown', onKeydown)
-  }, [selectedBook])
+  }, [converterOpen, exportPdfBook, selectedBook])
 
   const handleImportFiles = useCallback(
     async (files: FileList | File[]) => {
@@ -287,6 +301,20 @@ export default function App() {
     [refreshLibrary],
   )
 
+  const handleImportConverted = useCallback(
+    async (file: File): Promise<BookRecord | undefined> => {
+      const result = await importBookFiles([file])
+      await refreshLibrary()
+      return result.imported[0]
+    },
+    [refreshLibrary],
+  )
+
+  const handleOpenConverter = useCallback((pdfBook?: BookRecord) => {
+    setConverterTargetBook(pdfBook ?? null)
+    setConverterOpen(true)
+  }, [])
+
   const handleOpenBook = useCallback((book: BookRecord) => {
     setPendingTarget(null)
     setSelectedBook(book)
@@ -335,6 +363,8 @@ export default function App() {
               prev.map((item) => (item.id === updated.id ? updated : item)),
             )
           }}
+          onImportConverted={handleImportConverted}
+          onOpenBook={handleOpenBook}
           onBack={handleBackToLibrary}
         />
       </Suspense>
@@ -365,6 +395,8 @@ export default function App() {
         onDeleteShelf={handleDeleteShelf}
         onUpdateBookMetadata={handleUpdateBookMetadata}
         onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
+        onOpenConverter={handleOpenConverter}
+        onExportEpubToPdf={(book) => setExportPdfBook(book)}
         onOpenBook={handleOpenBook}
         onDeleteBook={handleDeleteBook}
       />
@@ -374,6 +406,27 @@ export default function App() {
           onSelectResult={handleSelectSearchResult}
           onClose={() => setGlobalSearchOpen(false)}
         />
+      )}
+      {converterOpen && (
+        <Suspense fallback={null}>
+          <ConverterModal
+            preloadedBook={converterTargetBook}
+            onImportConverted={handleImportConverted}
+            onOpenBook={handleOpenBook}
+            onClose={() => {
+              setConverterOpen(false)
+              setConverterTargetBook(null)
+            }}
+          />
+        </Suspense>
+      )}
+      {exportPdfBook && (
+        <Suspense fallback={null}>
+          <EpubToPdfModal
+            book={exportPdfBook}
+            onClose={() => setExportPdfBook(null)}
+          />
+        </Suspense>
       )}
     </>
   )
