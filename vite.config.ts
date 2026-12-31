@@ -14,9 +14,10 @@ const PRODUCTION_CSP = [
   "img-src 'self' blob: data:",
   "font-src 'self' blob: data:",
   "media-src 'self' blob:",
-  "connect-src 'self' blob: data:",
+  "connect-src 'self' blob: data: https: http://localhost:* http://127.0.0.1:*",
   "frame-src 'self' blob:",
   "object-src 'none'",
+  "form-action 'none'",
   "base-uri 'self'",
   "form-action 'none'",
 ].join('; ')

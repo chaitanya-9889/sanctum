@@ -1,13 +1,16 @@
-import { ImagePlus, Plus, RotateCcw, Trash2, X } from 'lucide-react'
+import { ImagePlus, Plus, RotateCcw, Sparkles, Trash2, X } from 'lucide-react'
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ChangeEvent,
   type FormEvent,
 } from 'react'
+import { findSimilarBooks } from '../analytics/tfidfRecommender'
 import { sanitizeText } from '../security/sanitizer'
 import { estimateReadingMinutes } from '../storage/bookImporter'
+import { listAllSearchIndexes } from '../storage/db'
 import type {
   BookMetadataPatch,
   BookRecord,
@@ -25,9 +28,11 @@ const ACCEPTED_IMAGE_TYPES = new Set([
 
 interface MetadataEditorModalProps {
   book: BookRecord
+  allBooks?: BookRecord[]
   shelves: ShelfRecord[]
   onCreateShelf: (name: string) => Promise<ShelfRecord>
   onSave: (bookId: string, patch: BookMetadataPatch) => Promise<void>
+  onOpenBook?: (book: BookRecord) => void
   onClose: () => void
 }
 
@@ -72,9 +77,11 @@ async function compressCoverImage(file: File): Promise<string> {
 
 export function MetadataEditorModal({
   book,
+  allBooks = [],
   shelves,
   onCreateShelf,
   onSave,
+  onOpenBook,
   onClose,
 }: MetadataEditorModalProps) {
   const coverInputRef = useRef<HTMLInputElement | null>(null)
@@ -101,6 +108,45 @@ export function MetadataEditorModal({
   )
   const [coverError, setCoverError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [textByBookId, setTextByBookId] = useState<Map<string, string>>(
+    () => new Map(),
+  )
+
+  useEffect(() => {
+    if (allBooks.length < 2) return
+    let cancelled = false
+    const loadIndexText = async () => {
+      try {
+        const entries = await listAllSearchIndexes()
+        if (cancelled) return
+        const nextMap = new Map<string, string>()
+        for (const entry of entries) {
+          const text = entry.chunks
+            .slice(0, 6)
+            .map((chunk) => chunk.text)
+            .join(' ')
+            .slice(0, 12_000)
+          if (text) nextMap.set(entry.bookId, text)
+        }
+        setTextByBookId(nextMap)
+      } catch {
+        // Metadata-only similarity still works if searchIndex cannot be read.
+      }
+    }
+    void loadIndexText()
+    return () => {
+      cancelled = true
+    }
+  }, [allBooks.length])
+
+  const shelfNameMap = useMemo(
+    () => new Map(shelves.map((shelf) => [shelf.id, shelf.name])),
+    [shelves],
+  )
+  const similarBooks = useMemo(
+    () => findSimilarBooks(book.id, allBooks, textByBookId, 4, shelfNameMap),
+    [allBooks, book.id, shelfNameMap, textByBookId],
+  )
 
   useEffect(() => {
     const onKeydown = (event: KeyboardEvent) => {
@@ -503,6 +549,61 @@ export function MetadataEditorModal({
                   className="w-full resize-y rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 outline-none focus:border-sky-500"
                 />
               </label>
+
+              {similarBooks.length > 0 && (
+                <section className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+                  <h3 className="mb-2 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-200">
+                    <Sparkles className="h-3.5 w-3.5 text-sky-400" />
+                    Similar in Your Library
+                  </h3>
+                  <ul className="space-y-2">
+                    {similarBooks.map((match) => (
+                      <li
+                        key={match.book.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800/80 bg-slate-900/70 px-2.5 py-2 text-xs"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="truncate font-medium text-slate-100">
+                              {match.book.title}
+                            </span>
+                            <span className="shrink-0 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-sky-300">
+                              {Math.round(match.score * 100)}% match
+                            </span>
+                          </div>
+                          <p className="truncate text-[11px] text-slate-400">
+                            {match.book.author}
+                          </p>
+                          {match.sharedTerms.length > 0 && (
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              {match.sharedTerms.map((term) => (
+                                <span
+                                  key={term}
+                                  className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300"
+                                >
+                                  {term}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                        {onOpenBook && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose()
+                              onOpenBook(match.book)
+                            }}
+                            className="shrink-0 rounded-md border border-sky-500/40 bg-sky-500/10 px-2 py-1 text-[11px] font-medium text-sky-200 transition-colors hover:bg-sky-500/20"
+                          >
+                            Open Book
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
             </div>
           </div>
 

@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -97,6 +98,11 @@ interface EpubReaderProps {
     openNoteEditor: boolean
   }) => Promise<AnnotationRecord | undefined>
   onOpenAnnotation: (annotationId: string) => void
+  onDefineSelection?: (payload: {
+    word: string
+    contextSentence?: string
+    cfi: string
+  }) => void
   onCloseSearch: () => void
 }
 
@@ -114,8 +120,33 @@ interface SelectionToolbarState {
   x: number
   y: number
   quote: string
+  contextSentence?: string
   cfi: string
   sectionIndex: number
+}
+
+function extractContextSentence(range: Range, selectedWord: string): string | undefined {
+  const container =
+    range.startContainer.nodeType === Node.ELEMENT_NODE
+      ? range.startContainer
+      : range.startContainer.parentElement
+  const raw = container?.textContent?.replace(/\s+/g, ' ').trim()
+  if (!raw || raw.length <= selectedWord.length) return undefined
+  const idx = raw.toLowerCase().indexOf(selectedWord.toLowerCase())
+  if (idx === -1) return sanitizeText(raw.slice(0, 220))
+  const start = Math.max(0, idx - 90)
+  const end = Math.min(raw.length, idx + selectedWord.length + 90)
+  const slice = raw.slice(start, end).trim()
+  const prefix = start > 0 ? '…' : ''
+  const suffix = end < raw.length ? '…' : ''
+  return sanitizeText(`${prefix}${slice}${suffix}`)
+}
+
+function isDefinableSelection(text: string): boolean {
+  const cleaned = text.trim()
+  if (!cleaned || cleaned.length > 48) return false
+  const words = cleaned.split(/\s+/).filter(Boolean)
+  return words.length >= 1 && words.length <= 4
 }
 
 function normalizeToc(items: FoliateTocItem[] | null | undefined): TocItem[] {
@@ -306,6 +337,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
       onProgressChange,
       onCreateHighlight,
       onOpenAnnotation,
+      onDefineSelection,
       onCloseSearch,
     },
     ref,
@@ -691,10 +723,12 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           const view = mountedView
           if (!pos || !view) return
           const cfi = view.getCFI(index, range)
+          const cleanQuote = sanitizeText(rawText)
           setSelectionBar({
             x: pos.x,
             y: pos.y,
-            quote: sanitizeText(rawText),
+            quote: cleanQuote,
+            contextSentence: extractContextSentence(range, cleanQuote),
             cfi,
             sectionIndex: index,
           })
@@ -1110,6 +1144,24 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
                 <Copy className="h-3.5 w-3.5 text-sky-300" />
                 Copy
               </button>
+              {onDefineSelection && isDefinableSelection(selectionBar.quote) && (
+                <button
+                  type="button"
+                  title="Define word offline and save to SM-2 flashcards"
+                  onClick={() => {
+                    onDefineSelection({
+                      word: selectionBar.quote,
+                      contextSentence: selectionBar.contextSentence,
+                      cfi: selectionBar.cfi,
+                    })
+                    setSelectionBar(null)
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-emerald-200 hover:bg-slate-800"
+                >
+                  <BookOpen className="h-3.5 w-3.5 text-emerald-300" />
+                  Define
+                </button>
+              )}
             </div>
           )}
 
