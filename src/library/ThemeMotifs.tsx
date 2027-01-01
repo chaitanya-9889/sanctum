@@ -147,6 +147,8 @@ export function ThemeBrandLogo({
 
 type FireflyPath = 'a' | 'b' | 'c' | 'header'
 
+type FireflyDepth = 'distant' | 'mid' | 'close'
+
 interface FireflySpec {
   left: string
   top: string
@@ -156,7 +158,7 @@ interface FireflySpec {
   driftDelay: string
   glowDuration: string
   glowDelay: string
-  distant?: boolean
+  depth?: FireflyDepth
   hideMobile?: boolean
 }
 
@@ -167,6 +169,19 @@ const FIREFLY_PATH_CLASS: Record<FireflyPath, string> = {
   header: 'sanctum-firefly-path-header',
 }
 
+const FIREFLY_DEPTH_OPACITY: Record<FireflyDepth, number> = {
+  distant: 0.61,
+  mid: 0.83,
+  close: 1,
+}
+
+const FIREFLY_DEPTH_SHADOW: Partial<Record<FireflyDepth, string>> = {
+  distant:
+    '0 0 5px 1px rgba(232, 213, 142, 0.36), 0 0 11px 3px rgba(232, 213, 142, 0.14)',
+  close:
+    '0 0 9px 2.5px rgba(232, 213, 142, 0.62), 0 0 22px 6px rgba(232, 213, 142, 0.26)',
+}
+
 function FireflyDot({ dot }: { dot: FireflySpec }) {
   return (
     <span
@@ -174,7 +189,7 @@ function FireflyDot({ dot }: { dot: FireflySpec }) {
       style={{
         left: dot.left,
         top: dot.top,
-        opacity: dot.distant ? 0.72 : undefined,
+        opacity: dot.depth ? FIREFLY_DEPTH_OPACITY[dot.depth] : undefined,
         animationDuration: dot.driftDuration,
         animationDelay: dot.driftDelay,
       }}
@@ -184,9 +199,7 @@ function FireflyDot({ dot }: { dot: FireflySpec }) {
         style={{
           width: `${dot.size}px`,
           height: `${dot.size}px`,
-          boxShadow: dot.distant
-            ? '0 0 6px 1px rgba(232, 213, 142, 0.42), 0 0 12px 3px rgba(232, 213, 142, 0.16)'
-            : undefined,
+          boxShadow: dot.depth ? FIREFLY_DEPTH_SHADOW[dot.depth] : undefined,
           animationDuration: dot.glowDuration,
           animationDelay: dot.glowDelay,
         }}
@@ -249,98 +262,141 @@ const FIREFLIES: ReadonlyArray<FireflySpec> = [
 ]
 
 const BACKDROP_FIREFLIES: ReadonlyArray<FireflySpec> = [
-  // Upper-center-left sky
   {
-    left: '36%',
-    top: '15%',
-    size: 3,
-    path: 'c',
-    driftDuration: '12.4s',
-    driftDelay: '-3.1s',
-    glowDuration: '5.3s',
-    glowDelay: '-1.6s',
-  },
-  // Upper-right-center sky (distant)
-  {
-    left: '72%',
-    top: '21%',
+    left: '34%',
+    top: '16%',
     size: 2.5,
     path: 'b',
-    driftDuration: '14.3s',
-    driftDelay: '-8.2s',
+    driftDuration: '15.7s',
+    driftDelay: '-4.2s',
     glowDuration: '6.7s',
-    glowDelay: '-4.2s',
-    distant: true,
-    hideMobile: true,
-  },
-  // Far mid-left edge
-  {
-    left: '6%',
-    top: '39%',
-    size: 3.5,
-    path: 'a',
-    driftDuration: '11.1s',
-    driftDelay: '-5.4s',
-    glowDuration: '4.9s',
-    glowDelay: '-2.3s',
-  },
-  // Lower-left near trees (distant)
-  {
-    left: '14%',
-    top: '68%',
-    size: 2.5,
-    path: 'c',
-    driftDuration: '13.7s',
-    driftDelay: '-9.6s',
-    glowDuration: '5.8s',
-    glowDelay: '-3.5s',
-    distant: true,
-    hideMobile: true,
-  },
-  // Low center-left just above treeline
-  {
-    left: '43%',
-    top: '82%',
-    size: 3,
-    path: 'b',
-    driftDuration: '10.6s',
-    driftDelay: '-4.1s',
-    glowDuration: '6.1s',
-    glowDelay: '-0.8s',
-  },
-  // Far mid-right edge
-  {
-    left: '89%',
-    top: '57%',
-    size: 3.5,
-    path: 'a',
-    driftDuration: '12.9s',
-    driftDelay: '-6.9s',
-    glowDuration: '4.4s',
     glowDelay: '-2.8s',
+    depth: 'distant',
   },
-  // Low right tucked close to the pine cluster
   {
-    left: '79%',
-    top: '77%',
+    left: '73%',
+    top: '22%',
     size: 3,
     path: 'c',
-    driftDuration: '14.8s',
-    driftDelay: '-7.5s',
-    glowDuration: '6.5s',
-    glowDelay: '-3.9s',
+    driftDuration: '12.1s',
+    driftDelay: '-9.4s',
+    glowDuration: '5.3s',
+    glowDelay: '-1.1s',
+    depth: 'mid',
   },
-  // Very low far-right inside/above pines (distant)
   {
-    left: '93%',
-    top: '86%',
+    left: '51%',
+    top: '28%',
+    size: 3,
+    path: 'a',
+    driftDuration: '14.3s',
+    driftDelay: '-1.3s',
+    glowDuration: '4.9s',
+    glowDelay: '-3.6s',
+    depth: 'mid',
+    hideMobile: true,
+  },
+  {
+    left: '19%',
+    top: '35%',
     size: 2.5,
+    path: 'c',
+    driftDuration: '16.8s',
+    driftDelay: '-11.6s',
+    glowDuration: '7.3s',
+    glowDelay: '-5.2s',
+    depth: 'distant',
+    hideMobile: true,
+  },
+  {
+    left: '86%',
+    top: '41%',
+    size: 3,
     path: 'b',
-    driftDuration: '11.8s',
-    driftDelay: '-2.7s',
+    driftDuration: '10.9s',
+    driftDelay: '-6.7s',
+    glowDuration: '4.1s',
+    glowDelay: '-0.9s',
+    depth: 'mid',
+  },
+  {
+    left: '41%',
+    top: '47%',
+    size: 3.5,
+    path: 'a',
+    driftDuration: '13.4s',
+    driftDelay: '-8.1s',
+    glowDuration: '6.1s',
+    glowDelay: '-4.4s',
+    depth: 'close',
+  },
+  {
+    left: '62%',
+    top: '53%',
+    size: 2.5,
+    path: 'c',
+    driftDuration: '16.2s',
+    driftDelay: '-13.7s',
+    glowDuration: '7.6s',
+    glowDelay: '-2.3s',
+    depth: 'distant',
+    hideMobile: true,
+  },
+  {
+    left: '82%',
+    top: '59%',
+    size: 3.5,
+    path: 'a',
+    driftDuration: '11.6s',
+    driftDelay: '-3.5s',
+    glowDuration: '4.7s',
+    glowDelay: '-1.9s',
+    depth: 'close',
+  },
+  {
+    left: '28%',
+    top: '64%',
+    size: 3,
+    path: 'b',
+    driftDuration: '14.9s',
+    driftDelay: '-10.2s',
+    glowDuration: '5.9s',
+    glowDelay: '-3.2s',
+    depth: 'mid',
+    hideMobile: true,
+  },
+  {
+    left: '53%',
+    top: '71%',
+    size: 3.5,
+    path: 'c',
+    driftDuration: '10.5s',
+    driftDelay: '-5.8s',
     glowDuration: '5.1s',
-    glowDelay: '-1.4s',
-    distant: true,
+    glowDelay: '-4.1s',
+    depth: 'close',
+  },
+  {
+    left: '9%',
+    top: '77%',
+    size: 2.5,
+    path: 'a',
+    driftDuration: '15.1s',
+    driftDelay: '-12.4s',
+    glowDuration: '6.9s',
+    glowDelay: '-2.5s',
+    depth: 'distant',
+  },
+  {
+    left: '71%',
+    top: '83%',
+    size: 3,
+    path: 'b',
+    driftDuration: '12.8s',
+    driftDelay: '-7.3s',
+    glowDuration: '4.4s',
+    glowDelay: '-1.5s',
+    depth: 'mid',
     hideMobile: true,
   },
 ]
@@ -410,57 +466,423 @@ function buildPinePath(
   ].join(' ')
 }
 
-const DRIFTING_PETALS: ReadonlyArray<{
-  right: string
-  top: string
-  rx: number
-  ry: number
-  color: string
+function buildPineUpperPath(
+  cx: number,
+  baseY: number,
+  height: number,
+  width: number,
+): string {
+  const hw = width / 2
+  const tipY = baseY - height
+  const fmt = (n: number) => n.toFixed(1)
+  const x = (factor: number) => fmt(cx + factor * hw)
+  const y = (factor: number) => fmt(tipY + factor * height)
+
+  return [
+    `M${fmt(cx)},${fmt(tipY)}`,
+    `C${x(0.09)},${y(0.12)} ${x(0.2)},${y(0.22)} ${x(0.38)},${y(0.29)}`,
+    `Q${x(0.23)},${y(0.3)} ${x(0.14)},${y(0.27)}`,
+    `C${x(0.29)},${y(0.37)} ${x(0.46)},${y(0.46)} ${x(0.64)},${y(0.52)}`,
+    `Q${x(0.38)},${y(0.53)} ${x(0.22)},${y(0.49)}`,
+    `L${x(0.22)},${y(0.55)} L${x(-0.22)},${y(0.55)} L${x(-0.22)},${y(0.49)}`,
+    `Q${x(-0.38)},${y(0.53)} ${x(-0.64)},${y(0.52)}`,
+    `C${x(-0.46)},${y(0.46)} ${x(-0.29)},${y(0.37)} ${x(-0.14)},${y(0.27)}`,
+    `Q${x(-0.23)},${y(0.3)} ${x(-0.38)},${y(0.29)}`,
+    `C${x(-0.2)},${y(0.22)} ${x(-0.09)},${y(0.12)} ${fmt(cx)},${fmt(tipY)} Z`,
+  ].join(' ')
+}
+
+function buildPineLowerPath(
+  cx: number,
+  baseY: number,
+  height: number,
+  width: number,
+): string {
+  const hw = width / 2
+  const tipY = baseY - height
+  const fmt = (n: number) => n.toFixed(1)
+  const x = (factor: number) => fmt(cx + factor * hw)
+  const y = (factor: number) => fmt(tipY + factor * height)
+
+  return [
+    `M${x(-0.22)},${y(0.49)} L${x(0.22)},${y(0.49)}`,
+    `C${x(0.41)},${y(0.6)} ${x(0.65)},${y(0.68)} ${x(0.86)},${y(0.73)}`,
+    `Q${x(0.52)},${y(0.75)} ${x(0.3)},${y(0.7)}`,
+    `C${x(0.52)},${y(0.8)} ${x(0.78)},${y(0.86)} ${x(1)},${y(0.9)}`,
+    `Q${x(0.58)},${y(0.92)} ${x(0.1)},${y(0.89)}`,
+    `L${x(0.1)},${fmt(baseY)} L${x(-0.1)},${fmt(baseY)} L${x(-0.1)},${y(0.89)}`,
+    `Q${x(-0.58)},${y(0.92)} ${x(-1)},${y(0.9)}`,
+    `C${x(-0.78)},${y(0.86)} ${x(-0.52)},${y(0.8)} ${x(-0.3)},${y(0.7)}`,
+    `Q${x(-0.52)},${y(0.75)} ${x(-0.86)},${y(0.73)}`,
+    `C${x(-0.65)},${y(0.68)} ${x(-0.41)},${y(0.6)} ${x(-0.22)},${y(0.49)} Z`,
+  ].join(' ')
+}
+
+const FOREST_DISTANT_PINES: ReadonlyArray<{
+  cx: number
+  baseY: number
+  height: number
+  width: number
   opacity: number
-  rot: string
   duration: string
   delay: string
 }> = [
-  { right: '14%', top: '22%', rx: 12, ry: 5.8, color: '#F6C6D4', opacity: 0.92, rot: '-26deg', duration: '9.5s', delay: '0s' },
-  { right: '25%', top: '27%', rx: 10.5, ry: 5.2, color: '#E0789A', opacity: 0.78, rot: '-14deg', duration: '11.2s', delay: '1.4s' },
-  { right: '34%', top: '31%', rx: 13, ry: 6.2, color: '#F6C6D4', opacity: 0.88, rot: '-38deg', duration: '10.6s', delay: '0.6s' },
-  { right: '8%', top: '35%', rx: 11, ry: 5.4, color: '#E0789A', opacity: 0.72, rot: '24deg', duration: '12.1s', delay: '2.2s' },
-  { right: '42%', top: '38%', rx: 10, ry: 5, color: '#F6C6D4', opacity: 0.85, rot: '-22deg', duration: '11.8s', delay: '3.1s' },
-  { right: '20%', top: '42%', rx: 12.5, ry: 6, color: '#E0789A', opacity: 0.74, rot: '32deg', duration: '10.2s', delay: '1.1s' },
-  { right: '30%', top: '47%', rx: 11.5, ry: 5.5, color: '#F6C6D4', opacity: 0.88, rot: '-42deg', duration: '12.8s', delay: '2.7s' },
-  { right: '12%', top: '50%', rx: 10.5, ry: 5.2, color: '#F6C6D4', opacity: 0.82, rot: '18deg', duration: '11.5s', delay: '0.9s' },
-  { right: '48%', top: '52%', rx: 13.5, ry: 6.5, color: '#E0789A', opacity: 0.68, rot: '-30deg', duration: '12.4s', delay: '3.5s' },
-  { right: '24%', top: '58%', rx: 11, ry: 5.3, color: '#F6C6D4', opacity: 0.86, rot: '-12deg', duration: '10.8s', delay: '1.9s' },
-  { right: '38%', top: '61%', rx: 12, ry: 5.8, color: '#E0789A', opacity: 0.7, rot: '40deg', duration: '11.9s', delay: '0.4s' },
-  { right: '15%', top: '65%', rx: 10, ry: 5, color: '#E0789A', opacity: 0.68, rot: '-20deg', duration: '13.2s', delay: '2.5s' },
-  { right: '54%', top: '67%', rx: 12.5, ry: 6, color: '#F6C6D4', opacity: 0.84, rot: '-34deg', duration: '10.4s', delay: '1.6s' },
-  { right: '28%', top: '72%', rx: 11, ry: 5.4, color: '#E0789A', opacity: 0.66, rot: '16deg', duration: '12.2s', delay: '3s' },
-  { right: '44%', top: '76%', rx: 13, ry: 6.2, color: '#F6C6D4', opacity: 0.82, rot: '-28deg', duration: '11.1s', delay: '0.8s' },
-  { right: '62%', top: '79%', rx: 10.5, ry: 5.2, color: '#E0789A', opacity: 0.64, rot: '26deg', duration: '12.6s', delay: '2.1s' },
-  { right: '18%', top: '82%', rx: 12, ry: 5.8, color: '#F6C6D4', opacity: 0.86, rot: '-44deg', duration: '10.9s', delay: '1.3s' },
-  { right: '36%', top: '86%', rx: 11, ry: 5.2, color: '#E0789A', opacity: 0.68, rot: '12deg', duration: '11.7s', delay: '2.9s' },
+  { cx: 250, baseY: 164, height: 72, width: 22, opacity: 0.54, duration: '14.2s', delay: '-3.1s' },
+  { cx: 286, baseY: 164, height: 58, width: 18, opacity: 0.5, duration: '15.8s', delay: '-9.4s' },
+  { cx: 495, baseY: 170, height: 62, width: 19, opacity: 0.52, duration: '13.4s', delay: '-5.7s' },
+  { cx: 696, baseY: 172, height: 54, width: 17, opacity: 0.5, duration: '15.1s', delay: '-11.2s' },
+  { cx: 726, baseY: 172, height: 66, width: 20, opacity: 0.58, duration: '13.9s', delay: '-2.6s' },
+  { cx: 1016, baseY: 168, height: 58, width: 18, opacity: 0.54, duration: '16s', delay: '-7.8s' },
+  { cx: 1288, baseY: 164, height: 74, width: 22, opacity: 0.58, duration: '14.6s', delay: '-4.3s' },
+  { cx: 1326, baseY: 164, height: 58, width: 18, opacity: 0.5, duration: '13.1s', delay: '-10.5s' },
 ]
 
-const RESTING_BOTTOM_PETALS: ReadonlyArray<{
+const FOREST_FOREGROUND_PINES: ReadonlyArray<{
   cx: number
-  cy: number
-  rx: number
-  ry: number
-  rot: number
-  fill: string
+  baseY: number
+  height: number
+  width: number
   opacity: number
+  sway: 'a' | 'b'
+  trunkDuration: string
+  trunkDelay: string
+  foliageDuration: string
+  foliageDelay: string
 }> = [
-  { cx: 140, cy: 52, rx: 14, ry: 6.2, rot: -14, fill: '#F6C6D4', opacity: 0.9 },
-  { cx: 310, cy: 58, rx: 11.5, ry: 5.2, rot: 18, fill: '#E0789A', opacity: 0.65 },
-  { cx: 540, cy: 56, rx: 13, ry: 5.8, rot: -20, fill: '#F6C6D4', opacity: 0.84 },
-  { cx: 780, cy: 60, rx: 12, ry: 5.4, rot: 14, fill: '#E0789A', opacity: 0.6 },
-  { cx: 1010, cy: 54, rx: 13.5, ry: 6, rot: -10, fill: '#F6C6D4', opacity: 0.88 },
-  { cx: 1210, cy: 59, rx: 11.5, ry: 5.3, rot: 22, fill: '#E0789A', opacity: 0.68 },
-  { cx: 1355, cy: 50, rx: 13, ry: 5.8, rot: -18, fill: '#F6C6D4', opacity: 0.9 },
+  { cx: 184, baseY: 200, height: 118, width: 38, opacity: 0.84, sway: 'a', trunkDuration: '8.7s', trunkDelay: '-2.3s', foliageDuration: '4.9s', foliageDelay: '-1.6s' },
+  { cx: 226, baseY: 200, height: 88, width: 29, opacity: 0.76, sway: 'b', trunkDuration: '10.4s', trunkDelay: '-6.1s', foliageDuration: '5.8s', foliageDelay: '-3.4s' },
+  { cx: 596, baseY: 200, height: 76, width: 25, opacity: 0.76, sway: 'a', trunkDuration: '11.8s', trunkDelay: '-8.9s', foliageDuration: '6.4s', foliageDelay: '-2.2s' },
+  { cx: 1086, baseY: 200, height: 82, width: 27, opacity: 0.78, sway: 'b', trunkDuration: '9.3s', trunkDelay: '-4.7s', foliageDuration: '4.5s', foliageDelay: '-3.8s' },
+  { cx: 1408, baseY: 200, height: 98, width: 32, opacity: 0.78, sway: 'a', trunkDuration: '7.5s', trunkDelay: '-3.2s', foliageDuration: '5.3s', foliageDelay: '-0.9s' },
+  { cx: 1454, baseY: 200, height: 124, width: 40, opacity: 0.85, sway: 'b', trunkDuration: '11.1s', trunkDelay: '-7.4s', foliageDuration: '4.2s', foliageDelay: '-2.7s' },
+  { cx: 1498, baseY: 200, height: 88, width: 29, opacity: 0.76, sway: 'a', trunkDuration: '9.8s', trunkDelay: '-5.5s', foliageDuration: '6.1s', foliageDelay: '-4.1s' },
 ]
 
-const SUN_RAY_ANGLES: ReadonlyArray<number> = [
-  0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330,
+const SAKURA_PETAL_CLASSIC =
+  'M12 26C6.5 22.5 2.5 16.5 3.5 10C4.2 5.4 7.5 2.2 10.6 2.8C11.4 3 11.8 4.4 12 5.8C12.2 4.4 12.6 3 13.4 2.8C16.5 2.2 19.8 5.4 20.5 10C21.5 16.5 17.5 22.5 12 26Z'
+
+const SAKURA_PETAL_SLENDER =
+  'M10 28C5.2 23.6 2.4 17.2 3.2 9.8C3.7 5.2 6.2 2.4 8.7 2.6C9.4 2.7 9.8 4.2 10 5.4C10.2 4.2 10.6 2.7 11.3 2.6C13.8 2.4 16.3 5.2 16.8 9.8C17.6 17.2 14.8 23.6 10 28Z'
+
+type PetalFallVariant = 'left' | 'gentle'
+type PetalSwayVariant = 'a' | 'b' | 'c'
+type PetalShape = 'classic' | 'slender'
+
+interface SakuraPetalSpec {
+  left: string
+  size: number
+  color: string
+  opacity: number
+  shape: PetalShape
+  startRot: number
+  fall: PetalFallVariant
+  driftX: string
+  fallDuration: string
+  fallDelay: string
+  sway: PetalSwayVariant
+  swayPx: string
+  swayDuration: string
+  swayDelay: string
+  hideMobile?: boolean
+}
+
+const DRIFTING_PETALS: ReadonlyArray<SakuraPetalSpec> = [
+  {
+    left: '6%',
+    size: 10,
+    color: '#F6C8D6',
+    opacity: 0.45,
+    shape: 'slender',
+    startRot: 18,
+    fall: 'gentle',
+    driftX: '4vw',
+    fallDuration: '21.4s',
+    fallDelay: '-16.8s',
+    sway: 'a',
+    swayPx: '22px',
+    swayDuration: '4.7s',
+    swayDelay: '-2.1s',
+    hideMobile: true,
+  },
+  {
+    left: '14%',
+    size: 12,
+    color: '#F2B0C3',
+    opacity: 0.66,
+    shape: 'classic',
+    startRot: -34,
+    fall: 'gentle',
+    driftX: '2vw',
+    fallDuration: '16.9s',
+    fallDelay: '-3.4s',
+    sway: 'c',
+    swayPx: '19px',
+    swayDuration: '3.7s',
+    swayDelay: '-1.6s',
+  },
+  {
+    left: '23%',
+    size: 9,
+    color: '#F3BACB',
+    opacity: 0.42,
+    shape: 'classic',
+    startRot: 52,
+    fall: 'left',
+    driftX: '-12vw',
+    fallDuration: '23.1s',
+    fallDelay: '-10.9s',
+    sway: 'b',
+    swayPx: '28px',
+    swayDuration: '5.3s',
+    swayDelay: '-3.2s',
+    hideMobile: true,
+  },
+  {
+    left: '31%',
+    size: 15,
+    color: '#EA95AE',
+    opacity: 0.79,
+    shape: 'slender',
+    startRot: -14,
+    fall: 'left',
+    driftX: '-16vw',
+    fallDuration: '13.6s',
+    fallDelay: '-9.5s',
+    sway: 'a',
+    swayPx: '36px',
+    swayDuration: '3.3s',
+    swayDelay: '-0.8s',
+  },
+  {
+    left: '42%',
+    size: 11,
+    color: '#F6C8D6',
+    opacity: 0.52,
+    shape: 'slender',
+    startRot: 68,
+    fall: 'gentle',
+    driftX: '-5vw',
+    fallDuration: '19.8s',
+    fallDelay: '-18.2s',
+    sway: 'c',
+    swayPx: '24px',
+    swayDuration: '4.3s',
+    swayDelay: '-2.9s',
+    hideMobile: true,
+  },
+  {
+    left: '51%',
+    size: 13,
+    color: '#EC9DB4',
+    opacity: 0.71,
+    shape: 'classic',
+    startRot: -46,
+    fall: 'left',
+    driftX: '-21vw',
+    fallDuration: '15.2s',
+    fallDelay: '-1.4s',
+    sway: 'b',
+    swayPx: '38px',
+    swayDuration: '4.1s',
+    swayDelay: '-1.9s',
+    hideMobile: true,
+  },
+  {
+    left: '57%',
+    size: 14,
+    color: '#F2B0C3',
+    opacity: 0.68,
+    shape: 'slender',
+    startRot: 26,
+    fall: 'left',
+    driftX: '-14vw',
+    fallDuration: '14.7s',
+    fallDelay: '-12.1s',
+    sway: 'a',
+    swayPx: '32px',
+    swayDuration: '3.9s',
+    swayDelay: '-2.5s',
+  },
+  {
+    left: '62%',
+    size: 17,
+    color: '#E283A0',
+    opacity: 0.85,
+    shape: 'classic',
+    startRot: -22,
+    fall: 'left',
+    driftX: '-24vw',
+    fallDuration: '11.2s',
+    fallDelay: '-6.7s',
+    sway: 'b',
+    swayPx: '44px',
+    swayDuration: '3.1s',
+    swayDelay: '-1.1s',
+  },
+  {
+    left: '67%',
+    size: 10,
+    color: '#F3BACB',
+    opacity: 0.48,
+    shape: 'classic',
+    startRot: 44,
+    fall: 'gentle',
+    driftX: '-3vw',
+    fallDuration: '20.6s',
+    fallDelay: '-7.8s',
+    sway: 'c',
+    swayPx: '18px',
+    swayDuration: '5.1s',
+    swayDelay: '-3.6s',
+    hideMobile: true,
+  },
+  {
+    left: '71%',
+    size: 12,
+    color: '#EC9DB4',
+    opacity: 0.64,
+    shape: 'slender',
+    startRot: -58,
+    fall: 'left',
+    driftX: '-18vw',
+    fallDuration: '16.1s',
+    fallDelay: '-4.5s',
+    sway: 'a',
+    swayPx: '29px',
+    swayDuration: '3.5s',
+    swayDelay: '-2.3s',
+  },
+  {
+    left: '76%',
+    size: 18,
+    color: '#EA95AE',
+    opacity: 0.88,
+    shape: 'classic',
+    startRot: 12,
+    fall: 'left',
+    driftX: '-19vw',
+    fallDuration: '10.7s',
+    fallDelay: '-1.8s',
+    sway: 'c',
+    swayPx: '40px',
+    swayDuration: '2.9s',
+    swayDelay: '-0.5s',
+  },
+  {
+    left: '79%',
+    size: 9,
+    color: '#F6C8D6',
+    opacity: 0.44,
+    shape: 'slender',
+    startRot: -38,
+    fall: 'gentle',
+    driftX: '5vw',
+    fallDuration: '22.3s',
+    fallDelay: '-13.6s',
+    sway: 'b',
+    swayPx: '21px',
+    swayDuration: '5.6s',
+    swayDelay: '-4.1s',
+    hideMobile: true,
+  },
+  {
+    left: '83%',
+    size: 13,
+    color: '#F2B0C3',
+    opacity: 0.74,
+    shape: 'classic',
+    startRot: 58,
+    fall: 'left',
+    driftX: '-15vw',
+    fallDuration: '13.9s',
+    fallDelay: '-11.4s',
+    sway: 'a',
+    swayPx: '34px',
+    swayDuration: '4.4s',
+    swayDelay: '-1.4s',
+  },
+  {
+    left: '87%',
+    size: 16,
+    color: '#E283A0',
+    opacity: 0.82,
+    shape: 'slender',
+    startRot: -18,
+    fall: 'gentle',
+    driftX: '-6vw',
+    fallDuration: '12.9s',
+    fallDelay: '-10.8s',
+    sway: 'b',
+    swayPx: '46px',
+    swayDuration: '3.2s',
+    swayDelay: '-2.6s',
+  },
+  {
+    left: '90%',
+    size: 12,
+    color: '#EC9DB4',
+    opacity: 0.62,
+    shape: 'slender',
+    startRot: 36,
+    fall: 'left',
+    driftX: '-22vw',
+    fallDuration: '17.3s',
+    fallDelay: '-8.7s',
+    sway: 'c',
+    swayPx: '27px',
+    swayDuration: '4.9s',
+    swayDelay: '-3.3s',
+    hideMobile: true,
+  },
+  {
+    left: '93%',
+    size: 11,
+    color: '#F3BACB',
+    opacity: 0.55,
+    shape: 'classic',
+    startRot: -64,
+    fall: 'left',
+    driftX: '-11vw',
+    fallDuration: '18.3s',
+    fallDelay: '-2.4s',
+    sway: 'a',
+    swayPx: '16px',
+    swayDuration: '5.2s',
+    swayDelay: '-1.7s',
+  },
+  {
+    left: '96%',
+    size: 15,
+    color: '#EA95AE',
+    opacity: 0.78,
+    shape: 'classic',
+    startRot: 22,
+    fall: 'gentle',
+    driftX: '-4vw',
+    fallDuration: '11.9s',
+    fallDelay: '-5.2s',
+    sway: 'c',
+    swayPx: '31px',
+    swayDuration: '3.4s',
+    swayDelay: '-2s',
+    hideMobile: true,
+  },
+  {
+    left: '98%',
+    size: 14,
+    color: '#F2B0C3',
+    opacity: 0.76,
+    shape: 'slender',
+    startRot: -28,
+    fall: 'left',
+    driftX: '-17vw',
+    fallDuration: '15.8s',
+    fallDelay: '-14.2s',
+    sway: 'b',
+    swayPx: '35px',
+    swayDuration: '3.8s',
+    swayDelay: '-0.9s',
+  },
 ]
 
 export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
@@ -546,13 +968,14 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
             opacity="0.45"
           />
 
-          {/* Glowing cream bulb */}
+          {/* Permanent 100% opaque bulb base + synced brightening overlay */}
+          <ellipse cx="130" cy="205" rx="22" ry="10" fill="#EFD293" />
           <ellipse
             cx="130"
             cy="205"
             rx="22"
             ry="10"
-            fill="#FBE4B0"
+            fill="#FFF2CC"
             className="sanctum-lamp-bulb"
           />
         </svg>
@@ -636,61 +1059,83 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
           <circle cx="58" cy="28" r="24" fill="#FFFFFF" />
         </svg>
 
-        {/* Upper-right sky sun with subtle warm aura and rotating minimalist rays */}
+        {/* Stationary shining concentric sun clear of the search/filter bar */}
         <svg
-          viewBox="0 0 200 200"
+          viewBox="0 0 220 220"
           fill="none"
-          className="absolute right-[3.5%] top-[132px] h-auto w-[clamp(96px,11vw,148px)] sm:right-[5.5%] sm:top-[144px]"
+          className="absolute right-[3.5%] top-[128px] h-auto w-[clamp(112px,13vw,172px)] overflow-visible sm:right-[5.5%] sm:top-[138px]"
         >
           <defs>
             <radialGradient
-              id="meadow-sun-glow"
+              id="meadow-sun-bloom"
               cx="50%"
               cy="50%"
               r="50%"
               gradientUnits="objectBoundingBox"
             >
-              <stop offset="0%" stopColor="#F1C95C" stopOpacity="0.22" />
-              <stop offset="55%" stopColor="#F1C95C" stopOpacity="0.08" />
-              <stop offset="100%" stopColor="#F1C95C" stopOpacity="0" />
+              <stop offset="0%" stopColor="#F6D97A" stopOpacity="0.48" />
+              <stop offset="58%" stopColor="#F6D97A" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#F6D97A" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient
+              id="meadow-sun-core"
+              cx="45%"
+              cy="40%"
+              r="60%"
+              gradientUnits="objectBoundingBox"
+            >
+              <stop offset="0%" stopColor="#F8DA78" />
+              <stop offset="70%" stopColor="#F0C656" />
+              <stop offset="100%" stopColor="#EEBE47" />
             </radialGradient>
           </defs>
-          <circle
-            cx="100"
-            cy="100"
-            r="78"
-            fill="url(#meadow-sun-glow)"
-            className="sanctum-sun-glow"
-          />
-          <g className="sanctum-sun-rays">
-            {SUN_RAY_ANGLES.map((angle) => {
-              const isPrimary = angle % 60 === 0
-              return (
-                <line
-                  key={angle}
-                  x1="100"
-                  y1="54"
-                  x2="100"
-                  y2={isPrimary ? '32' : '40'}
-                  stroke="#F1C95C"
-                  strokeWidth={isPrimary ? '4.5' : '3.5'}
-                  strokeLinecap="round"
-                  opacity={isPrimary ? '0.85' : '0.6'}
-                  transform={`rotate(${angle} 100 100)`}
-                />
-              )
-            })}
+          <g className="sanctum-sun-shine-outer">
+            <circle cx="110" cy="110" r="108" fill="url(#meadow-sun-bloom)" />
+            <circle cx="110" cy="110" r="82" fill="#F2E2B1" />
           </g>
-          <circle cx="100" cy="100" r="34" fill="#F1C95C" />
+          <circle
+            cx="110"
+            cy="110"
+            r="58"
+            fill="#F2D787"
+            className="sanctum-sun-shine-mid"
+          />
+          <circle cx="110" cy="110" r="36" fill="url(#meadow-sun-core)" />
         </svg>
 
-        {/* Twin snow-capped mountains (bottom-right, locked aspect ratio) */}
+        {/* Left-side far misty peaks + smaller near snow-capped peak */}
+        <svg
+          viewBox="0 0 640 420"
+          preserveAspectRatio="xMinYMax meet"
+          fill="none"
+          className="absolute bottom-[28px] left-[-2vw] h-auto max-h-[60vh] w-[clamp(240px,44vw,620px)] sm:bottom-[36px] sm:left-[-1vw]"
+        >
+          <polygon
+            points="180,420 385,150 610,420"
+            fill="#E3EBE0"
+            className="hidden sm:block"
+          />
+          <polygon points="-20,420 190,95 430,420" fill="#D6E2D1" />
+          <polygon points="-10,420 115,245 245,420" fill="#7B9377" />
+          <polygon
+            points="115,245 79,296 99,288 115,305 132,288 152,296"
+            fill="#FFFFFF"
+          />
+        </svg>
+
+        {/* Right-side far misty peaks + twin near snow-capped mountains (locked aspect ratio) */}
         <svg
           viewBox="0 0 760 500"
           preserveAspectRatio="xMaxYMax meet"
           fill="none"
           className="absolute bottom-[28px] right-[2vw] h-auto max-h-[68vh] w-[clamp(300px,50vw,700px)] sm:bottom-[36px] sm:right-[4vw]"
         >
+          <polygon
+            points="0,500 128,285 280,500"
+            fill="#E3EBE0"
+            className="hidden sm:block"
+          />
+          <polygon points="462,500 610,185 758,500" fill="#D6E2D1" />
           <polygon points="35,500 295,120 555,500" fill="#849B7F" />
           <polygon
             points="295,120 227,219 266,204 295,232 325,205 363,219"
@@ -736,112 +1181,155 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
           fill="none"
           className="absolute right-0 top-[64px] h-auto w-[clamp(280px,42vw,620px)] opacity-95 sm:top-[72px]"
         >
-          {/* Back layer blush circles nestled softly behind branches */}
-          <circle cx="416" cy="62" r="26" fill="#F7CBD7" />
-          <circle cx="296" cy="86" r="24" fill="#F7CBD7" />
-          <circle cx="158" cy="78" r="18" fill="#F7CBD7" />
-          <circle cx="278" cy="178" r="23" fill="#F7CBD7" />
-          <circle cx="490" cy="56" r="22" fill="#F7CBD7" />
+          <g className="sanctum-branch-sway">
+            {/* Back layer blush circles nestled softly behind branches */}
+            <g
+              className="sanctum-blossom-rustle"
+              style={{ animationDuration: '4.3s', animationDelay: '-1.4s' }}
+            >
+              <circle cx="158" cy="78" r="18" fill="#F7CBD7" />
+            </g>
+            <g
+              className="sanctum-blossom-rustle"
+              style={{ animationDuration: '5.1s', animationDelay: '-3.2s' }}
+            >
+              <circle cx="296" cy="86" r="24" fill="#F7CBD7" />
+            </g>
+            <g
+              className="sanctum-blossom-rustle"
+              style={{ animationDuration: '4.6s', animationDelay: '-3.9s' }}
+            >
+              <circle cx="278" cy="178" r="23" fill="#F7CBD7" />
+            </g>
+            <g
+              className="sanctum-blossom-rustle"
+              style={{ animationDuration: '5.9s', animationDelay: '-2.1s' }}
+            >
+              <circle cx="416" cy="62" r="26" fill="#F7CBD7" />
+              <circle cx="490" cy="56" r="22" fill="#F7CBD7" />
+            </g>
 
-          {/* Connecting blossom stems */}
-          <g stroke="#8A6D5E" strokeWidth="2.5" strokeLinecap="round">
-            <line x1="214" y1="88" x2="214" y2="72" />
-            <line x1="184" y1="86" x2="184" y2="98" />
-            <line x1="330" y1="90" x2="330" y2="74" />
-            <line x1="452" y1="74" x2="452" y2="78" />
-            <line x1="322" y1="138" x2="318" y2="158" />
-            <line x1="246" y1="186" x2="244" y2="198" />
-            <line x1="462" y1="126" x2="486" y2="118" />
+            {/* Main tapered organic branch entering flush from right edge */}
+            <path
+              d="M520 52C448 58 388 82 324 88C252 95 190 82 122 82C190 87 252 106 326 102C390 98 448 80 520 76Z"
+              fill="#8A6D5E"
+            />
+            {/* Prominent curved lower-left forked sub-branch */}
+            <path
+              d="M396 86C350 120 302 154 252 184C224 200 206 214 186 224C208 216 230 204 260 190C316 162 368 128 412 92Z"
+              fill="#8A6D5E"
+            />
+            {/* Short downward twig on lower-right side of fork */}
+            <path
+              d="M416 80C432 100 448 118 468 138C452 116 438 96 426 78Z"
+              fill="#8A6D5E"
+            />
+            {/* Delicate upward spur */}
+            <path
+              d="M298 92C282 74 270 60 256 46C268 62 278 76 289 93Z"
+              fill="#8A6D5E"
+            />
+
+            {/* Foreground stem-attached blossom & bud clusters */}
+            <g
+              className="sanctum-blossom-rustle"
+              style={{ animationDuration: '4.3s', animationDelay: '-1.4s' }}
+            >
+              <g stroke="#8A6D5E" strokeWidth="2.5" strokeLinecap="round">
+                <line x1="214" y1="88" x2="214" y2="72" />
+                <line x1="184" y1="86" x2="184" y2="98" />
+              </g>
+              <circle cx="214" cy="72" r="22" fill="#E0789A" />
+              <circle cx="184" cy="98" r="14" fill="#E0789A" />
+              <circle cx="258" cy="48" r="16" fill="#F7CBD7" />
+              <circle cx="122" cy="82" r="7" fill="#F7CBD7" />
+              <circle cx="240" cy="34" r="6.5" fill="#E0789A" />
+            </g>
+
+            <g
+              className="sanctum-blossom-rustle"
+              style={{ animationDuration: '5.1s', animationDelay: '-3.2s' }}
+            >
+              <line
+                x1="330"
+                y1="90"
+                x2="330"
+                y2="74"
+                stroke="#8A6D5E"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+              <circle cx="330" cy="74" r="20" fill="#E0789A" />
+            </g>
+
+            <g
+              className="sanctum-blossom-rustle"
+              style={{ animationDuration: '4.6s', animationDelay: '-3.9s' }}
+            >
+              <g stroke="#8A6D5E" strokeWidth="2.5" strokeLinecap="round">
+                <line x1="322" y1="138" x2="318" y2="158" />
+                <line x1="246" y1="186" x2="244" y2="198" />
+              </g>
+              <circle cx="318" cy="158" r="19" fill="#E0789A" />
+              <circle cx="244" cy="198" r="15" fill="#E0789A" />
+              <circle cx="206" cy="216" r="13" fill="#F7CBD7" />
+            </g>
+
+            <g
+              className="sanctum-blossom-rustle"
+              style={{ animationDuration: '5.9s', animationDelay: '-2.1s' }}
+            >
+              <g stroke="#8A6D5E" strokeWidth="2.5" strokeLinecap="round">
+                <line x1="452" y1="74" x2="452" y2="78" />
+                <line x1="462" y1="126" x2="486" y2="118" />
+              </g>
+              <circle cx="452" cy="78" r="20" fill="#E0789A" />
+              <circle cx="466" cy="134" r="17" fill="#F7CBD7" />
+              <circle cx="486" cy="118" r="8" fill="#E0789A" />
+            </g>
           </g>
-
-          {/* Main tapered organic branch entering flush from right edge */}
-          <path
-            d="M520 52C448 58 388 82 324 88C252 95 190 82 122 82C190 87 252 106 326 102C390 98 448 80 520 76Z"
-            fill="#8A6D5E"
-          />
-          {/* Prominent curved lower-left forked sub-branch */}
-          <path
-            d="M396 86C350 120 302 154 252 184C224 200 206 214 186 224C208 216 230 204 260 190C316 162 368 128 412 92Z"
-            fill="#8A6D5E"
-          />
-          {/* Short downward twig on lower-right side of fork */}
-          <path
-            d="M416 80C432 100 448 118 468 138C452 116 438 96 426 78Z"
-            fill="#8A6D5E"
-          />
-          {/* Delicate upward spur */}
-          <path
-            d="M298 92C282 74 270 60 256 46C268 62 278 76 289 93Z"
-            fill="#8A6D5E"
-          />
-
-          {/* Foreground solid flat circular blossoms (alternating rose & blush) */}
-          <circle cx="214" cy="72" r="22" fill="#E0789A" />
-          <circle cx="184" cy="98" r="14" fill="#E0789A" />
-          <circle cx="258" cy="48" r="16" fill="#F7CBD7" />
-          <circle cx="330" cy="74" r="20" fill="#E0789A" />
-          <circle cx="452" cy="78" r="20" fill="#E0789A" />
-          <circle cx="318" cy="158" r="19" fill="#E0789A" />
-          <circle cx="244" cy="198" r="15" fill="#E0789A" />
-          <circle cx="206" cy="216" r="13" fill="#F7CBD7" />
-          <circle cx="466" cy="134" r="17" fill="#F7CBD7" />
-
-          {/* Small buds */}
-          <circle cx="122" cy="82" r="7" fill="#F7CBD7" />
-          <circle cx="240" cy="34" r="6.5" fill="#E0789A" />
-          <circle cx="486" cy="118" r="8" fill="#E0789A" />
         </svg>
 
-        {/* 18 clearly visible tilted oval petals cascading diagonally */}
-        {DRIFTING_PETALS.map((petal, idx) => (
-          <svg
-            key={idx}
-            viewBox="0 0 32 18"
-            fill="none"
-            className="sanctum-petal"
-            style={
-              {
-                right: petal.right,
-                top: petal.top,
-                width: `${Math.round(petal.rx * 2.4)}px`,
-                height: `${Math.round(petal.ry * 2.4)}px`,
-                opacity: petal.opacity,
-                animationDuration: petal.duration,
-                animationDelay: petal.delay,
-                '--petal-rot': petal.rot,
-              } as CSSProperties
-            }
-          >
-            <ellipse
-              cx="16"
-              cy="9"
-              rx={petal.rx}
-              ry={petal.ry}
-              fill={petal.color}
-            />
-          </svg>
-        ))}
-
-        {/* 7 resting tilted oval petals low along the bottom edge */}
-        <svg
-          viewBox="0 0 1440 76"
-          preserveAspectRatio="xMidYMax slice"
-          fill="none"
-          className="absolute inset-x-0 bottom-0 h-[60px] w-full sm:h-[76px]"
-        >
-          {RESTING_BOTTOM_PETALS.map((p, idx) => (
-            <ellipse
+        {/* 18 falling cherry-blossom petals with decoupled fall + 3D wind-sway */}
+        {DRIFTING_PETALS.map((petal, idx) => {
+          const isSlender = petal.shape === 'slender'
+          return (
+            <span
               key={idx}
-              cx={p.cx}
-              cy={p.cy}
-              rx={p.rx}
-              ry={p.ry}
-              fill={p.fill}
-              opacity={p.opacity}
-              transform={`rotate(${p.rot} ${p.cx} ${p.cy})`}
-            />
-          ))}
-        </svg>
+              className={`sanctum-petal-fall sanctum-petal-fall-${petal.fall}${petal.hideMobile ? ' hidden sm:block' : ''}`}
+              style={
+                {
+                  left: petal.left,
+                  animationDuration: petal.fallDuration,
+                  animationDelay: petal.fallDelay,
+                  '--petal-opacity': String(petal.opacity),
+                  '--petal-drift-x': petal.driftX,
+                } as CSSProperties
+              }
+            >
+              <svg
+                viewBox={isSlender ? '0 0 20 30' : '0 0 24 28'}
+                fill="none"
+                className={`sanctum-petal-sway sanctum-petal-sway-${petal.sway}`}
+                style={
+                  {
+                    width: `${petal.size}px`,
+                    height: 'auto',
+                    animationDuration: petal.swayDuration,
+                    animationDelay: petal.swayDelay,
+                    '--petal-sway': petal.swayPx,
+                  } as CSSProperties
+                }
+              >
+                <path
+                  d={isSlender ? SAKURA_PETAL_SLENDER : SAKURA_PETAL_CLASSIC}
+                  fill={petal.color}
+                  transform={`rotate(${petal.startRot} ${isSlender ? '10 15' : '12 14'})`}
+                />
+              </svg>
+            </span>
+          )
+        })}
       </div>
     )
   }
@@ -898,14 +1386,21 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
         />
 
         <g fill="#15221C">
-          <path d={buildPinePath(250, 164, 72, 22)} opacity="0.54" />
-          <path d={buildPinePath(286, 164, 58, 18)} opacity="0.5" />
-          <path d={buildPinePath(495, 170, 62, 19)} opacity="0.52" />
-          <path d={buildPinePath(696, 172, 54, 17)} opacity="0.5" />
-          <path d={buildPinePath(726, 172, 66, 20)} opacity="0.58" />
-          <path d={buildPinePath(1016, 168, 58, 18)} opacity="0.54" />
-          <path d={buildPinePath(1288, 164, 74, 22)} opacity="0.58" />
-          <path d={buildPinePath(1326, 164, 58, 18)} opacity="0.5" />
+          {FOREST_DISTANT_PINES.map((tree) => (
+            <g
+              key={tree.cx}
+              className="sanctum-tree-sway sanctum-tree-sway-distant"
+              opacity={tree.opacity}
+              style={{
+                animationDuration: tree.duration,
+                animationDelay: tree.delay,
+              }}
+            >
+              <path
+                d={buildPinePath(tree.cx, tree.baseY, tree.height, tree.width)}
+              />
+            </g>
+          ))}
         </g>
 
         <path
@@ -914,13 +1409,39 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
         />
 
         <g fill="#1C2E25">
-          <path d={buildPinePath(184, 200, 118, 38)} opacity="0.84" />
-          <path d={buildPinePath(226, 200, 88, 29)} opacity="0.76" />
-          <path d={buildPinePath(596, 200, 76, 25)} opacity="0.76" />
-          <path d={buildPinePath(1086, 200, 82, 27)} opacity="0.78" />
-          <path d={buildPinePath(1408, 200, 98, 32)} opacity="0.78" />
-          <path d={buildPinePath(1454, 200, 124, 40)} opacity="0.85" />
-          <path d={buildPinePath(1498, 200, 88, 29)} opacity="0.76" />
+          {FOREST_FOREGROUND_PINES.map((tree) => (
+            <g
+              key={tree.cx}
+              className={`sanctum-tree-sway sanctum-tree-sway-${tree.sway}`}
+              opacity={tree.opacity}
+              style={{
+                animationDuration: tree.trunkDuration,
+                animationDelay: tree.trunkDelay,
+              }}
+            >
+              <path
+                d={buildPineLowerPath(
+                  tree.cx,
+                  tree.baseY,
+                  tree.height,
+                  tree.width,
+                )}
+              />
+              <path
+                d={buildPineUpperPath(
+                  tree.cx,
+                  tree.baseY,
+                  tree.height,
+                  tree.width,
+                )}
+                className="sanctum-foliage-rustle"
+                style={{
+                  animationDuration: tree.foliageDuration,
+                  animationDelay: tree.foliageDelay,
+                }}
+              />
+            </g>
+          ))}
         </g>
       </svg>
     </div>
@@ -936,7 +1457,7 @@ export function ThemeEmptyIllustration({ themeId }: { themeId: AppThemeId }) {
         aria-hidden="true"
         className="h-24 w-28 pointer-events-none"
       >
-        <circle cx="60" cy="36" r="24" fill="#E0A458" opacity="0.14" />
+        <circle cx="65" cy="33" r="24" fill="#E0A458" opacity="0.14" />
         <rect x="20" y="78" width="80" height="8" rx="2" fill="#382F25" />
         <rect x="28" y="48" width="12" height="30" rx="2" fill="#4A3027" />
         <rect x="42" y="54" width="10" height="24" rx="2" fill="#3D4631" />
