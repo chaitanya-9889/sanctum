@@ -40,6 +40,21 @@ const MIN_ZOOM = 0.5
 const MAX_ZOOM = 3.0
 const ZOOM_STEP = 0.25
 const SEARCH_CONTEXT_RADIUS = 50
+const TAP_MAX_MOVEMENT_PX = 6
+
+function hasNonCollapsedSelection(): boolean {
+  const sel = window.getSelection()
+  return Boolean(sel && !sel.isCollapsed && sel.toString().trim().length > 0)
+}
+
+function isInteractivePdfTarget(target: EventTarget | null): boolean {
+  if (!target || typeof (target as Element).closest !== 'function') return false
+  return Boolean(
+    (target as Element).closest(
+      'a, button, input, textarea, select, label, summary, [role="button"], [role="dialog"], [role="toolbar"], footer',
+    ),
+  )
+}
 
 const PDF_CANVAS_FILTERS: Record<PdfTheme, string> = {
   original: 'none',
@@ -70,6 +85,9 @@ interface PdfReaderProps {
   searchOpen: boolean
   chromeVisible?: boolean
   onToggleChrome?: () => void
+  onPageTurn?: () => void
+  onFooterHoverChange?: (hovered: boolean) => void
+  onFooterFocusChange?: (focused: boolean) => void
   onPdfThemeChange: (nextTheme: PdfTheme) => void
   onAddPageNote: (page: number) => void
   onCloseSearch: () => void
@@ -87,6 +105,9 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
       searchOpen,
       chromeVisible = true,
       onToggleChrome,
+      onPageTurn,
+      onFooterHoverChange,
+      onFooterFocusChange,
       onPdfThemeChange,
       onAddPageNote,
       onCloseSearch,
@@ -102,6 +123,13 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
     const saveTimerRef = useRef<number | null>(null)
     const pendingProgressRef = useRef<ReadingProgress | null>(null)
     const onProgressChangeRef = useRef(onProgressChange)
+    const onPageTurnRef = useRef(onPageTurn)
+    const pointerStartRef = useRef<{
+      x: number
+      y: number
+      pointerId: number
+      hadSelection: boolean
+    } | null>(null)
     const initialPageRef = useRef(initialTarget?.page ?? initialProgress?.page ?? 1)
     const lastComfortThemeRef = useRef<'sepia' | 'dark'>(
       pdfTheme === 'sepia' ? 'sepia' : 'dark',
@@ -126,23 +154,30 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
     const [hasSearched, setHasSearched] = useState(false)
 
     const goToPage = useCallback(
-      (next: number) => {
+      (next: number, isUserTurn = false) => {
         if (totalPages <= 0) return
         const clamped = Math.min(Math.max(1, Math.round(next)), totalPages)
+        if (isUserTurn && clamped !== pageNumber) {
+          onPageTurnRef.current?.()
+        }
         setPageNumber(clamped)
         setPageInput(String(clamped))
       },
-      [totalPages],
+      [pageNumber, totalPages],
     )
 
     useImperativeHandle(ref, () => ({
       getCurrentPage: () => pageNumber,
-      goToPage,
+      goToPage: (next: number) => goToPage(next, false),
     }))
 
     useEffect(() => {
       onProgressChangeRef.current = onProgressChange
     }, [onProgressChange])
+
+    useEffect(() => {
+      onPageTurnRef.current = onPageTurn
+    }, [onPageTurn])
 
     useEffect(() => {
       if (pdfTheme === 'sepia' || pdfTheme === 'dark') {
@@ -434,10 +469,10 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
         if (isTypingTarget(event.target)) return
         if (event.key === 'ArrowLeft') {
           event.preventDefault()
-          goToPage(pageNumber - 1)
+          goToPage(pageNumber - 1, true)
         } else if (event.key === 'ArrowRight') {
           event.preventDefault()
-          goToPage(pageNumber + 1)
+          goToPage(pageNumber + 1, true)
         } else if ((event.ctrlKey || event.metaKey) && event.key === '=') {
           event.preventDefault()
           setZoom((z) => Math.min(MAX_ZOOM, Number((z + ZOOM_STEP).toFixed(2))))
@@ -457,7 +492,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
       event.preventDefault()
       const parsed = Number.parseInt(pageInput, 10)
       if (Number.isFinite(parsed)) {
-        goToPage(parsed)
+        goToPage(parsed, true)
       } else {
         setPageInput(String(pageNumber))
       }
@@ -466,29 +501,42 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
     const isComfortMode = pdfTheme !== 'original'
 
     return (
-      <div className="relative flex h-full w-full flex-col overflow-hidden bg-forest-bg">
+      <div className="relative h-full w-full overflow-hidden bg-forest-bg">
         <div
-          className="relative flex-1 overflow-auto px-4 pb-[108px] pt-[68px] sm:px-6 sm:pb-[68px] sm:pt-[68px]"
-          onClick={(ev) => {
-            if (!onToggleChrome) return
-            const target = ev.target as Element | null
-            if (
-              target?.closest(
-                'a, button, input, textarea, select, [role="button"], [role="dialog"]',
-              )
-            ) {
+          className="absolute inset-0 h-full w-full overflow-auto px-3 sm:px-6"
+          style={{
+            paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))',
+            paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
+          }}
+          onPointerDown={(ev) => {
+            if (ev.button !== 0) {
+              pointerStartRef.current = null
               return
             }
-            const sel = window.getSelection()
-            if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
-              return
+            pointerStartRef.current = {
+              x: ev.clientX,
+              y: ev.clientY,
+              pointerId: ev.pointerId,
+              hadSelection: hasNonCollapsedSelection(),
             }
-            const rect = ev.currentTarget.getBoundingClientRect()
-            const rx = (ev.clientX - rect.left) / Math.max(1, rect.width)
-            const ry = (ev.clientY - rect.top) / Math.max(1, rect.height)
-            if (rx >= 0.25 && rx <= 0.75 && ry >= 0.15 && ry <= 0.85) {
-              onToggleChrome()
-            }
+          }}
+          onPointerUp={(ev) => {
+            const start = pointerStartRef.current
+            pointerStartRef.current = null
+            if (!start || start.pointerId !== ev.pointerId) return
+            if (ev.defaultPrevented || !onToggleChrome) return
+            if (ev.pointerType === 'mouse' && ev.detail >= 2) return
+            const distance = Math.hypot(
+              ev.clientX - start.x,
+              ev.clientY - start.y,
+            )
+            if (distance > TAP_MAX_MOVEMENT_PX) return
+            if (start.hadSelection || hasNonCollapsedSelection()) return
+            if (isInteractivePdfTarget(ev.target)) return
+            onToggleChrome()
+          }}
+          onPointerCancel={() => {
+            pointerStartRef.current = null
           }}
         >
           {loading && (
@@ -547,7 +595,19 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
 
         <footer
           aria-hidden={!chromeVisible}
-          className={`absolute inset-x-0 bottom-0 z-10 flex min-h-[60px] flex-wrap items-center justify-between gap-2 border-t border-forest-border bg-forest-bg/95 px-3 py-1.5 text-xs text-forest-muted backdrop-blur transition-all duration-200 sm:h-[60px] sm:py-0 sm:px-4 ${
+          onMouseEnter={() => {
+            if (chromeVisible) onFooterHoverChange?.(true)
+          }}
+          onMouseLeave={() => onFooterHoverChange?.(false)}
+          onFocusCapture={() => {
+            if (chromeVisible) onFooterFocusChange?.(true)
+          }}
+          onBlurCapture={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              onFooterFocusChange?.(false)
+            }
+          }}
+          className={`absolute inset-x-0 bottom-0 z-10 flex min-h-[calc(60px+env(safe-area-inset-bottom))] flex-wrap items-center justify-between gap-2 border-t border-forest-border/80 bg-forest-bg/85 px-3 pb-[calc(0.375rem+env(safe-area-inset-bottom))] pt-1.5 text-xs text-forest-muted backdrop-blur-md transition-all duration-200 sm:h-[calc(60px+env(safe-area-inset-bottom))] sm:px-4 sm:pb-[env(safe-area-inset-bottom)] sm:pt-0 ${
             chromeVisible
               ? 'translate-y-0 opacity-100'
               : 'pointer-events-none translate-y-full opacity-0'
@@ -556,10 +616,10 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => goToPage(pageNumber - 1)}
+              onClick={() => goToPage(pageNumber - 1, true)}
               disabled={loading || Boolean(error) || pageNumber <= 1}
               aria-label="Previous page"
-              className="inline-flex items-center gap-1 rounded-md border border-forest-border bg-forest-surface px-2.5 py-1.5 font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-forest-border bg-forest-surface px-2.5 py-1.5 font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
               Prev
@@ -593,7 +653,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
 
             <button
               type="button"
-              onClick={() => goToPage(pageNumber + 1)}
+              onClick={() => goToPage(pageNumber + 1, true)}
               disabled={
                 loading ||
                 Boolean(error) ||
@@ -601,7 +661,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
                 pageNumber >= totalPages
               }
               aria-label="Next page"
-              className="inline-flex items-center gap-1 rounded-md border border-forest-border bg-forest-surface px-2.5 py-1.5 font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-md border border-forest-border bg-forest-surface px-2.5 py-1.5 font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-40"
             >
               Next
               <ChevronRight className="h-3.5 w-3.5" />
@@ -616,7 +676,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
               title="Add a note for this page"
               className="inline-flex items-center gap-1 rounded-md border border-forest-border bg-forest-surface px-2.5 py-1.5 font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:opacity-40"
             >
-              <StickyNote className="h-3.5 w-3.5 text-amber-300" />
+              <StickyNote className="h-3.5 w-3.5 text-status-warn" />
               <span className="hidden sm:inline">Add note</span>
             </button>
 

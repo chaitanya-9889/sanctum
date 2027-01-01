@@ -332,7 +332,7 @@ export function MetadataEditorModal({
                   <button
                     type="button"
                     onClick={() => setCoverDataUrl(null)}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-forest-border px-3 py-1.5 text-xs text-forest-muted transition-colors hover:bg-forest-elevated hover:text-red-300"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-forest-border px-3 py-1.5 text-xs text-forest-muted transition-colors hover:bg-forest-elevated hover:text-status-danger"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
                     Reset Cover
@@ -340,7 +340,7 @@ export function MetadataEditorModal({
                 )}
               </div>
               {coverError && (
-                <p className="text-[11px] text-red-300">{coverError}</p>
+                <p className="text-[11px] text-status-danger">{coverError}</p>
               )}
               <p className="text-[11px] leading-snug text-forest-dim">
                 Resized client-side to max 480px width (WebP/JPEG) to keep local
@@ -506,7 +506,7 @@ export function MetadataEditorModal({
                         onClick={() =>
                           setTags((prev) => prev.filter((item) => item !== tag))
                         }
-                        className="text-forest-muted hover:text-red-300"
+                        className="text-forest-muted hover:text-status-danger"
                       >
                         <Trash2 className="h-2.5 w-2.5" />
                       </button>
@@ -618,7 +618,7 @@ export function MetadataEditorModal({
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-forest-accent px-4 py-2 text-sm font-medium text-forest-bg transition-colors hover:bg-forest-accent-hover disabled:opacity-60"
+              className="rounded-lg bg-forest-accent px-4 py-2 text-sm font-medium text-forest-on-accent transition-colors hover:bg-forest-accent-hover disabled:opacity-60"
             >
               {saving ? 'Saving…' : 'Save Changes'}
             </button>

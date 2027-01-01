@@ -1,6 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 
-export type AppThemeId = 'forest' | 'ember' | 'plum'
+export type AppThemeId = 'forest' | 'ember' | 'meadow' | 'sakura'
 
 export const DEFAULT_APP_THEME: AppThemeId = 'forest'
 export const APP_THEME_STORAGE_KEY = 'sanctum-app-theme'
@@ -8,6 +8,8 @@ export const APP_THEME_STORAGE_KEY = 'sanctum-app-theme'
 export interface AppThemeDefinition {
   id: AppThemeId
   name: string
+  shortLabel: string
+  isDark: boolean
   tagline: string
   emptyHeading: string
   progressSuffix: string
@@ -31,12 +33,16 @@ const LEAF_FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 6
 
 const CANDLE_FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="16" fill="#17130F"/><path d="M32 10C37 18 40 22 40 26.5C40 31 36.4 34 32 34C27.6 34 24 31 24 26.5C24 22 27 18 32 10Z" fill="#E0A458"/><path d="M32 19C34.2 22.8 35.4 24.8 35.4 26.8C35.4 29 33.9 30.5 32 30.5C30.1 30.5 28.6 29 28.6 26.8C28.6 24.8 29.8 22.8 32 19Z" fill="#F3EADB"/><rect x="22" y="36" width="20" height="19" rx="4" fill="#F3EADB"/><rect x="22" y="36" width="20" height="5" rx="2.5" fill="#E5D7C2"/></svg>`
 
-const QUILL_FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="16" fill="#16111C"/><path d="M49 13C35 13 21 24 19 42L27 42C38 40 49 28 49 13Z" fill="#E58FA3"/><path d="M15 51L44 19" stroke="#EEE8F4" stroke-width="3.2" stroke-linecap="round"/><path d="M32 31L26 27M37 25L32 22" stroke="#16111C" stroke-width="2" stroke-linecap="round"/></svg>`
+const MOUNTAIN_FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="16" fill="#F5F8EE"/><circle cx="46" cy="18" r="6" fill="#F1C95C"/><path d="M12 48L30 20L48 48H12Z" fill="#4A6B33"/><path d="M24 29.3L30 20L36 29.3L32.8 27.6L30 30.5L27.2 27.6L24 29.3Z" fill="#FFFFFF"/><path d="M33 48L44 31L55 48H33Z" fill="#6D846C"/></svg>`
+
+const SAKURA_FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none"><rect width="64" height="64" rx="16" fill="#FDF5F5"/><circle cx="32" cy="19" r="9.5" fill="#E27A9B"/><circle cx="44.4" cy="28" r="9.5" fill="#E27A9B"/><circle cx="39.6" cy="42.5" r="9.5" fill="#E27A9B"/><circle cx="24.4" cy="42.5" r="9.5" fill="#E27A9B"/><circle cx="19.6" cy="28" r="9.5" fill="#E27A9B"/><circle cx="32" cy="32" r="6.5" fill="#A63A63"/><circle cx="32" cy="32" r="2.5" fill="#F8CAD7"/></svg>`
 
 export const APP_THEMES: Readonly<Record<AppThemeId, AppThemeDefinition>> = {
   forest: {
     id: 'forest',
     name: 'Forest Study',
+    shortLabel: 'Forest',
+    isDark: true,
     tagline: 'Your quiet corner to read',
     emptyHeading: 'Plant your first book',
     progressSuffix: 'grown',
@@ -58,6 +64,8 @@ export const APP_THEMES: Readonly<Record<AppThemeId, AppThemeDefinition>> = {
   ember: {
     id: 'ember',
     name: 'Library Ember',
+    shortLabel: 'Ember',
+    isDark: true,
     tagline: 'Your late-night library',
     emptyHeading: 'Place your first book on the shelf',
     progressSuffix: 'read',
@@ -76,37 +84,68 @@ export const APP_THEMES: Readonly<Record<AppThemeId, AppThemeDefinition>> = {
     },
     faviconSvg: CANDLE_FAVICON_SVG,
   },
-  plum: {
-    id: 'plum',
-    name: 'Plum Ink',
-    tagline: 'Stories after dark',
-    emptyHeading: 'Begin your first story',
+  meadow: {
+    id: 'meadow',
+    name: 'Open Air',
+    shortLabel: 'Open Air',
+    isDark: false,
+    tagline: 'Read in the open air',
+    emptyHeading: 'Open your first book in the fresh air',
     progressSuffix: 'read',
     colors: {
-      bg: '#16111C',
-      surface: '#221B2B',
-      elevated: '#2C2337',
-      border: '#392E47',
-      track: '#332940',
-      text: '#EEE8F4',
-      muted: '#ADA2BA',
-      accent: '#E58FA3',
-      accentHover: '#EEA3B4',
-      onAccent: '#16111C',
-      glow: '#F3E8C8',
+      bg: '#F5F8EE',
+      surface: '#FFFFFF',
+      elevated: '#EDF3E3',
+      border: '#DCE5D0',
+      track: '#DCE5D0',
+      text: '#23301E',
+      muted: '#5D6F52',
+      accent: '#4A6B33',
+      accentHover: '#3D5A29',
+      onAccent: '#FFFFFF',
+      glow: '#F1C95C',
     },
-    faviconSvg: QUILL_FAVICON_SVG,
+    faviconSvg: MOUNTAIN_FAVICON_SVG,
+  },
+  sakura: {
+    id: 'sakura',
+    name: 'Sakura',
+    shortLabel: 'Sakura',
+    isDark: false,
+    tagline: 'A quiet place to read',
+    emptyHeading: 'Begin a quiet read',
+    progressSuffix: 'read',
+    colors: {
+      bg: '#FDF5F5',
+      surface: '#FFFFFF',
+      elevated: '#F9ECEF',
+      border: '#F0DCE1',
+      track: '#F5E1E6',
+      text: '#332428',
+      muted: '#7D6369',
+      accent: '#A63A63',
+      accentHover: '#8F2F54',
+      onAccent: '#FFFFFF',
+      glow: '#E27A9B',
+    },
+    faviconSvg: SAKURA_FAVICON_SVG,
   },
 }
 
 export const APP_THEME_LIST: readonly AppThemeDefinition[] = [
   APP_THEMES.forest,
   APP_THEMES.ember,
-  APP_THEMES.plum,
+  APP_THEMES.meadow,
+  APP_THEMES.sakura,
 ]
 
 export function isValidAppThemeId(value: unknown): value is AppThemeId {
-  return value === 'forest' || value === 'ember' || value === 'plum'
+  return (
+    value === 'forest' ||
+    value === 'ember' ||
+    value === 'meadow' ||
+    value === 'sakura'
+  )
 }
 
 export function buildFaviconDataUri(themeId: AppThemeId): string {
@@ -196,7 +235,8 @@ export function applyAppTheme(themeId: AppThemeId, persist = true): void {
  * zero color flash and zero inline <script> in index.html (preserving strict CSP).
  */
 export function initAppTheme(): AppThemeId {
-  const stored = typeof window !== 'undefined' ? readStoredAppTheme() : DEFAULT_APP_THEME
+  const stored =
+    typeof window !== 'undefined' ? readStoredAppTheme() : DEFAULT_APP_THEME
   applyAppTheme(stored, false)
   return stored
 }

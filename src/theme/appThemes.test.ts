@@ -24,13 +24,21 @@ describe('appThemes', () => {
     vi.restoreAllMocks()
   })
 
-  it('defines three distinct themes with valid #RRGGBB hex tokens', () => {
+  it('defines two dark and two light distinct themes with valid #RRGGBB hex tokens', () => {
     const hexPattern = /^#[0-9A-Fa-f]{6}$/
     expect(APP_THEME_LIST.map((item) => item.id)).toEqual([
       'forest',
       'ember',
-      'plum',
+      'meadow',
+      'sakura',
     ])
+    expect(APP_THEME_LIST.filter((item) => item.isDark).map((i) => i.id)).toEqual([
+      'forest',
+      'ember',
+    ])
+    expect(
+      APP_THEME_LIST.filter((item) => !item.isDark).map((i) => i.id),
+    ).toEqual(['meadow', 'sakura'])
 
     const names = new Set<string>()
     const taglines = new Set<string>()
@@ -49,25 +57,31 @@ describe('appThemes', () => {
       ).not.toMatch(/https?:\/\//i)
     }
 
-    expect(names.size).toBe(3)
-    expect(taglines.size).toBe(3)
-    expect(emptyHeadings.size).toBe(3)
+    expect(names.size).toBe(4)
+    expect(taglines.size).toBe(4)
+    expect(emptyHeadings.size).toBe(4)
   })
 
-  it('validates theme IDs strictly', () => {
+  it('validates theme IDs strictly and rejects removed themes', () => {
     expect(isValidAppThemeId('forest')).toBe(true)
     expect(isValidAppThemeId('ember')).toBe(true)
-    expect(isValidAppThemeId('plum')).toBe(true)
+    expect(isValidAppThemeId('meadow')).toBe(true)
+    expect(isValidAppThemeId('sakura')).toBe(true)
+    expect(isValidAppThemeId('plum')).toBe(false)
     expect(isValidAppThemeId('sepia')).toBe(false)
     expect(isValidAppThemeId('')).toBe(false)
     expect(isValidAppThemeId(null)).toBe(false)
     expect(isValidAppThemeId(42)).toBe(false)
   })
 
-  it('falls back to forest when localStorage is empty or corrupted', () => {
+  it('falls back to forest when localStorage is empty, corrupted, or holds removed plum theme', () => {
     expect(readStoredAppTheme()).toBe('forest')
     window.localStorage.setItem(APP_THEME_STORAGE_KEY, 'unknown-theme')
     expect(readStoredAppTheme()).toBe('forest')
+    window.localStorage.setItem(APP_THEME_STORAGE_KEY, 'plum')
+    expect(readStoredAppTheme()).toBe('forest')
+    expect(initAppTheme()).toBe('forest')
+    expect(document.documentElement.dataset.theme).toBe('forest')
   })
 
   it('handles localStorage access errors gracefully', () => {
@@ -79,12 +93,12 @@ describe('appThemes', () => {
     })
 
     expect(readStoredAppTheme()).toBe('forest')
-    expect(() => applyAppTheme('plum', true)).not.toThrow()
-    expect(document.documentElement.dataset.theme).toBe('plum')
+    expect(() => applyAppTheme('sakura', true)).not.toThrow()
+    expect(document.documentElement.dataset.theme).toBe('sakura')
   })
 
-  it('updates dataset.theme, theme-color meta, favicon data URI, and localStorage', () => {
-    for (const id of ['ember', 'plum', 'forest'] as const) {
+  it('updates dataset.theme, theme-color meta, favicon data URI, and localStorage for all four themes', () => {
+    for (const id of ['ember', 'meadow', 'sakura', 'forest'] as const) {
       applyAppTheme(id, true)
 
       expect(document.documentElement.dataset.theme).toBe(id)
@@ -100,17 +114,21 @@ describe('appThemes', () => {
       const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
       expect(icon?.type).toBe('image/svg+xml')
       expect(icon?.getAttribute('href')).toBe(buildFaviconDataUri(id))
-      expect(icon?.getAttribute('href')?.startsWith('data:image/svg+xml;charset=utf-8,')).toBe(true)
+      expect(
+        icon
+          ?.getAttribute('href')
+          ?.startsWith('data:image/svg+xml;charset=utf-8,'),
+      ).toBe(true)
     }
   })
 
-  it('initializes saved theme synchronously without mutating localStorage', () => {
-    window.localStorage.setItem(APP_THEME_STORAGE_KEY, 'ember')
+  it('initializes saved light theme synchronously without mutating localStorage', () => {
+    window.localStorage.setItem(APP_THEME_STORAGE_KEY, 'meadow')
     const setItemSpy = vi.spyOn(Storage.prototype, 'setItem')
 
     const initialized = initAppTheme()
-    expect(initialized).toBe('ember')
-    expect(document.documentElement.dataset.theme).toBe('ember')
+    expect(initialized).toBe('meadow')
+    expect(document.documentElement.dataset.theme).toBe('meadow')
     expect(setItemSpy).not.toHaveBeenCalled()
   })
 })

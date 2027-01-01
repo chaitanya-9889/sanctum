@@ -180,7 +180,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
       <div className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-forest-border bg-forest-surface shadow-2xl">
         <div className="flex items-center justify-between border-b border-forest-border px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-status-ok-border bg-status-ok-bg text-status-ok">
               <Lock className="h-4 w-4" />
             </div>
             <div>
@@ -333,14 +333,14 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                   />
                 </label>
                 {confirmPass && exportPass !== confirmPass && (
-                  <p className="text-[11px] text-rose-300">
+                  <p className="text-[11px] text-status-danger">
                     Passphrases do not match.
                   </p>
                 )}
               </div>
 
-              <div className="flex items-start gap-2 rounded-xl border border-emerald-500/25 bg-emerald-950/20 p-3 text-[11px] text-emerald-100/90">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+              <div className="flex items-start gap-2 rounded-xl border border-status-ok-border bg-status-ok-bg p-3 text-[11px] text-status-ok">
+                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-status-ok" />
                 <p>
                   Encrypted locally with a non-extractable Web Crypto key
                   derived via <strong>PBKDF2 (SHA-256, 600,000 iterations)</strong>{' '}
@@ -359,9 +359,9 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               {exportError && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-100"
+                  className="flex items-start gap-2 rounded-xl border border-status-danger-border bg-status-danger-bg p-3 text-xs text-status-danger"
                 >
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-danger" />
                   <span>{exportError}</span>
                 </div>
               )}
@@ -369,13 +369,13 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               {exportStats && (
                 <div
                   role="status"
-                  className="rounded-xl border border-emerald-500/30 bg-emerald-950/25 p-3 text-xs text-emerald-100"
+                  className="rounded-xl border border-status-ok-border bg-status-ok-bg p-3 text-xs text-status-ok"
                 >
-                  <p className="inline-flex items-center gap-1.5 font-semibold text-emerald-200">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  <p className="inline-flex items-center gap-1.5 font-semibold text-status-ok">
+                    <CheckCircle2 className="h-4 w-4 text-status-ok" />
                     Encrypted archive downloaded ({formatBytes(exportStats.encryptedBytes)})
                   </p>
-                  <p className="mt-1 text-[11px] text-emerald-100/80">
+                  <p className="mt-1 text-[11px] text-status-ok opacity-90">
                     {exportStats.booksCount} books · {exportStats.binariesCount}{' '}
                     binaries · {exportStats.annotationsCount} annotations ·{' '}
                     {exportStats.vocabularyCount} vocab ·{' '}
@@ -472,7 +472,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                   <label
                     className={`flex cursor-pointer items-start gap-2 rounded-xl border p-2.5 ${
                       restoreMode === 'replace'
-                        ? 'border-amber-500/50 bg-amber-500/10'
+                        ? 'border-status-warn-border bg-status-warn-bg'
                         : 'border-forest-border bg-forest-bg/50'
                     }`}
                   >
@@ -487,7 +487,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                       <span className="block font-medium text-forest-text">
                         Replace
                       </span>
-                      <span className="block text-[10px] text-amber-200/80">
+                      <span className="block text-[10px] text-status-warn">
                         Wipes current library first (OCR packs kept).
                       </span>
                     </span>
@@ -496,8 +496,8 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               </div>
 
               {restoreMode === 'replace' && (
-                <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-950/25 p-2.5 text-[11px] text-amber-100">
-                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+                <div className="flex items-start gap-2 rounded-xl border border-status-warn-border bg-status-warn-bg p-2.5 text-[11px] text-status-warn">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-warn" />
                   <span>
                     Replace mode clears local books, notes, shelves, and
                     sessions after verifying your passphrase and archive integrity.
@@ -515,9 +515,9 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               {restoreError && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-950/30 p-3 text-xs text-red-100"
+                  className="flex items-start gap-2 rounded-xl border border-status-danger-border bg-status-danger-bg p-3 text-xs text-status-danger"
                 >
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-danger" />
                   <span>{restoreError}</span>
                 </div>
               )}
@@ -525,13 +525,13 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               {restoreSummary && (
                 <div
                   role="status"
-                  className="rounded-xl border border-emerald-500/30 bg-emerald-950/25 p-3 text-xs text-emerald-100"
+                  className="rounded-xl border border-status-ok-border bg-status-ok-bg p-3 text-xs text-status-ok"
                 >
-                  <p className="inline-flex items-center gap-1.5 font-semibold text-emerald-200">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  <p className="inline-flex items-center gap-1.5 font-semibold text-status-ok">
+                    <CheckCircle2 className="h-4 w-4 text-status-ok" />
                     Restore complete ({restoreSummary.mode})
                   </p>
-                  <p className="mt-1 text-[11px] text-emerald-100/80">
+                  <p className="mt-1 text-[11px] text-status-ok opacity-90">
                     {restoreSummary.booksRestored} books ·{' '}
                     {restoreSummary.binariesRestored} binaries ·{' '}
                     {restoreSummary.annotationsRestored} annotations ·{' '}
@@ -541,14 +541,14 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
                     {restoreSummary.readingSessionsRestored} sessions
                   </p>
                   {restoreSummary.opdsCatalogsRejected > 0 && (
-                    <p className="mt-1 text-[11px] text-amber-200">
+                    <p className="mt-1 text-[11px] text-status-warn">
                       {restoreSummary.opdsCatalogsRejected} custom catalog
                       {restoreSummary.opdsCatalogsRejected === 1 ? '' : 's'} with
                       unsafe URLs were rejected.
                     </p>
                   )}
                   {restoreSummary.folderBooksNeedingRelink > 0 && (
-                    <p className="mt-1 text-[11px] text-amber-200">
+                    <p className="mt-1 text-[11px] text-status-warn">
                       {restoreSummary.folderBooksNeedingRelink} folder-linked
                       entries need their local folder mounted again on this
                       device.
@@ -574,7 +574,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               type="button"
               disabled={!canExport}
               onClick={() => void handleExport()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-forest-accent px-4 py-2 text-xs font-semibold text-forest-bg transition-colors hover:bg-forest-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-forest-accent px-4 py-2 text-xs font-semibold text-forest-on-accent transition-colors hover:bg-forest-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
             >
               {exporting ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -588,7 +588,7 @@ export function BackupModal({ onRestored, onClose }: BackupModalProps) {
               type="button"
               disabled={!restoreFile || !restorePass || restoring}
               onClick={() => void handleRestore()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-forest-bg transition-colors hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {restoring ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

@@ -5,17 +5,17 @@ import {
   CheckCircle2,
   Clock,
   Compass,
-  FileOutput,
   FolderKey,
   FolderX,
   GraduationCap,
   Highlighter,
   List,
   Loader2,
+  Maximize2,
+  Minimize2,
   MoreVertical,
   Search,
   SlidersHorizontal,
-  Sparkles,
   X,
 } from 'lucide-react'
 import {
@@ -71,24 +71,25 @@ import {
 } from '../types/book'
 import { AnnotationsDrawer } from './AnnotationsDrawer'
 import type { EpubReaderHandle } from './EpubReader'
+import {
+  enterFullscreen,
+  exitFullscreen,
+  getFullscreenElement,
+  isFullscreenSupported,
+  subscribeFullscreenChange,
+} from './fullscreen'
 import type { PdfReaderHandle } from './PdfReader'
 import { ReaderSettingsDrawer } from './ReaderSettingsDrawer'
+
+const INITIAL_AUTOHIDE_MS = 2500
+const REVEAL_AUTOHIDE_MS = 2500
+const RESUME_AUTOHIDE_MS = 2500
 
 const EpubReader = lazy(() =>
   import('./EpubReader').then((module) => ({ default: module.EpubReader })),
 )
 const PdfReader = lazy(() =>
   import('./PdfReader').then((module) => ({ default: module.PdfReader })),
-)
-const ConverterModal = lazy(() =>
-  import('../converter/ConverterModal').then((module) => ({
-    default: module.ConverterModal,
-  })),
-)
-const EpubToPdfModal = lazy(() =>
-  import('../converter/EpubToPdfModal').then((module) => ({
-    default: module.EpubToPdfModal,
-  })),
 )
 
 interface ErrorBoundaryProps {
@@ -123,7 +124,7 @@ class ReaderErrorBoundary extends Component<
       return (
         <div className="flex h-full flex-col items-center justify-center bg-forest-bg p-6 text-center">
           <div className="max-w-md rounded-xl border border-red-500/30 bg-forest-surface p-6">
-            <AlertTriangle className="mx-auto h-8 w-8 text-red-400" />
+            <AlertTriangle className="mx-auto h-8 w-8 text-status-danger" />
             <h2 className="mt-3 text-base font-semibold text-forest-text">
               Reader encountered an error
             </h2>
@@ -131,7 +132,7 @@ class ReaderErrorBoundary extends Component<
             <button
               type="button"
               onClick={this.props.onBack}
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-forest-accent px-4 py-2 text-sm font-medium text-forest-bg transition-colors hover:bg-forest-accent-hover"
+              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-forest-accent px-4 py-2 text-sm font-medium text-forest-on-accent transition-colors hover:bg-forest-accent-hover"
             >
               <ArrowLeft className="h-4 w-4" />
               Back to Library
@@ -160,7 +161,6 @@ interface ReaderShellProps {
   initialTarget?: PendingJumpTarget | null
   onBookUpdated: (book: BookRecord) => void
   onProgressUpdated?: (fraction: number, page?: number) => void
-  onImportConverted?: (file: File) => Promise<BookRecord | undefined>
   onOpenBook?: (book: BookRecord) => void
   onBack: () => void
 }
@@ -172,7 +172,6 @@ export function ReaderShell({
   initialTarget,
   onBookUpdated,
   onProgressUpdated,
-  onImportConverted,
   onOpenBook,
   onBack,
 }: ReaderShellProps) {
@@ -189,8 +188,13 @@ export function ReaderShell({
   const [similarOpen, setSimilarOpen] = useState(false)
   const [toolsOpen, setToolsOpen] = useState(false)
   const [chromeVisible, setChromeVisible] = useState(true)
-  const [converterOpen, setConverterOpen] = useState(false)
-  const [epubExportOpen, setEpubExportOpen] = useState(false)
+  const [isFullscreen, setIsFullscreen] = useState(
+    () => getFullscreenElement() !== null,
+  )
+  const [headerHovered, setHeaderHovered] = useState(false)
+  const [footerHovered, setFooterHovered] = useState(false)
+  const [barFocused, setBarFocused] = useState(false)
+  const [readerOverlayOpen, setReaderOverlayOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(Boolean(initialTarget?.query))
   const [focusedAnnotationId, setFocusedAnnotationId] = useState<string | null>(
     null,
@@ -235,13 +239,127 @@ export function ReaderShell({
   const pdfRef = useRef<PdfReaderHandle | null>(null)
   const toolsMenuRef = useRef<HTMLDivElement | null>(null)
   const toastTimerRef = useRef<number | null>(null)
+  const autoHideTimerRef = useRef<number | null>(null)
+  const nextAutoHideDelayRef = useRef(INITIAL_AUTOHIDE_MS)
+  const chromeVisibleRef = useRef(chromeVisible)
+  const chromePausedRef = useRef(false)
   const defineGenRef = useRef(0)
 
-  const handleToggleChrome = useCallback(() => {
-    setChromeVisible((visible) => !visible)
+  const fullscreenSupported = useMemo(() => isFullscreenSupported(), [])
+  const bookReady =
+    !loading && !error && !permissionFolderName && Boolean(blob)
+  const chromePaused =
+    toolsOpen ||
+    settingsOpen ||
+    annotationsOpen ||
+    similarOpen ||
+    searchOpen ||
+    Boolean(defineDraft) ||
+    readerOverlayOpen ||
+    headerHovered ||
+    footerHovered ||
+    barFocused ||
+    !bookReady
+
+  const clearAutoHide = useCallback(() => {
+    if (autoHideTimerRef.current !== null) {
+      window.clearTimeout(autoHideTimerRef.current)
+      autoHideTimerRef.current = null
+    }
   }, [])
 
-  // Keyboard shortcut: H toggles reader chrome; Escape closes Tools menu or restores chrome
+  const resetBarInteraction = useCallback(() => {
+    setHeaderHovered(false)
+    setFooterHovered(false)
+    setBarFocused(false)
+  }, [])
+
+  useEffect(() => {
+    chromeVisibleRef.current = chromeVisible
+  }, [chromeVisible])
+
+  useEffect(() => {
+    chromePausedRef.current = chromePaused
+  }, [chromePaused])
+
+  // Sync fullscreen state with browser changes (e.g. Esc or Android back gesture)
+  useEffect(() => {
+    return subscribeFullscreenChange((active) => {
+      setIsFullscreen(active)
+    })
+  }, [])
+
+  // Exit fullscreen cleanly when leaving the reader
+  useEffect(() => {
+    return () => {
+      clearAutoHide()
+      if (getFullscreenElement()) {
+        void exitFullscreen()
+      }
+    }
+  }, [clearAutoHide])
+
+  // Auto-hide reader bars after opening, revealing, or leaving interaction
+  useEffect(() => {
+    if (!bookReady || !chromeVisible || chromePaused) {
+      clearAutoHide()
+      return
+    }
+    const delay = nextAutoHideDelayRef.current
+    nextAutoHideDelayRef.current = RESUME_AUTOHIDE_MS
+    autoHideTimerRef.current = window.setTimeout(() => {
+      autoHideTimerRef.current = null
+      setHeaderHovered(false)
+      setFooterHovered(false)
+      setBarFocused(false)
+      setChromeVisible(false)
+    }, delay)
+    return clearAutoHide
+  }, [bookReady, chromePaused, chromeVisible, clearAutoHide])
+
+  const handleToggleChrome = useCallback(() => {
+    if (chromeVisibleRef.current) {
+      clearAutoHide()
+      resetBarInteraction()
+      chromeVisibleRef.current = false
+      setChromeVisible(false)
+    } else {
+      nextAutoHideDelayRef.current = REVEAL_AUTOHIDE_MS
+      chromeVisibleRef.current = true
+      setChromeVisible(true)
+    }
+  }, [clearAutoHide, resetBarInteraction])
+
+  const handlePageTurn = useCallback(() => {
+    if (chromeVisibleRef.current && !chromePausedRef.current) {
+      clearAutoHide()
+      resetBarInteraction()
+      chromeVisibleRef.current = false
+      setChromeVisible(false)
+    }
+  }, [clearAutoHide, resetBarInteraction])
+
+  const handleToggleFullscreen = useCallback(async () => {
+    setToolsOpen(false)
+    if (!fullscreenSupported) {
+      handleToggleChrome()
+      return
+    }
+    if (!getFullscreenElement()) {
+      clearAutoHide()
+      resetBarInteraction()
+      chromeVisibleRef.current = false
+      setChromeVisible(false)
+      await enterFullscreen(document.documentElement)
+    } else {
+      nextAutoHideDelayRef.current = REVEAL_AUTOHIDE_MS
+      await exitFullscreen()
+      chromeVisibleRef.current = true
+      setChromeVisible(true)
+    }
+  }, [clearAutoHide, fullscreenSupported, handleToggleChrome, resetBarInteraction])
+
+  // Keyboard shortcuts: H toggles bars, F toggles fullscreen, Esc closes Tools or shows bars
   useEffect(() => {
     const onKeydown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null
@@ -249,15 +367,32 @@ export function ReaderShell({
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
         return
       }
-      if (event.key.toLowerCase() === 'h' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-        if (!converterOpen && !epubExportOpen && !defineDraft) {
+      const key = event.key.toLowerCase()
+      const modalOpen = Boolean(defineDraft)
+      if (!event.ctrlKey && !event.metaKey && !event.altKey && !modalOpen) {
+        if (key === 'h') {
           event.preventDefault()
-          setChromeVisible((visible) => !visible)
+          handleToggleChrome()
+          return
         }
-      } else if (event.key === 'Escape') {
+        if (key === 'f') {
+          event.preventDefault()
+          void handleToggleFullscreen()
+          return
+        }
+      }
+      if (event.key === 'Escape') {
         if (toolsOpen) {
           setToolsOpen(false)
-        } else if (!searchOpen && !annotationsOpen && !settingsOpen && !similarOpen && !defineDraft) {
+        } else if (
+          !searchOpen &&
+          !annotationsOpen &&
+          !settingsOpen &&
+          !similarOpen &&
+          !defineDraft &&
+          !readerOverlayOpen
+        ) {
+          nextAutoHideDelayRef.current = REVEAL_AUTOHIDE_MS
           setChromeVisible(true)
         }
       }
@@ -266,9 +401,10 @@ export function ReaderShell({
     return () => window.removeEventListener('keydown', onKeydown)
   }, [
     annotationsOpen,
-    converterOpen,
     defineDraft,
-    epubExportOpen,
+    handleToggleChrome,
+    handleToggleFullscreen,
+    readerOverlayOpen,
     searchOpen,
     settingsOpen,
     similarOpen,
@@ -335,9 +471,14 @@ export function ReaderShell({
       setPermissionFolderName(null)
       setFileMissing(false)
       setError(null)
+      nextAutoHideDelayRef.current = INITIAL_AUTOHIDE_MS
+      chromeVisibleRef.current = true
+      setChromeVisible(true)
+      resetBarInteraction()
+      setReaderOverlayOpen(false)
       setLoading(false)
     },
-    [book.id],
+    [book.id, resetBarInteraction],
   )
 
   useEffect(() => {
@@ -800,23 +941,26 @@ export function ReaderShell({
 
   return (
     <div
-      className="relative flex h-full w-full flex-col bg-forest-bg text-forest-text"
+      className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-forest-bg text-forest-text"
       onKeyDownCapture={recordActivity}
       onPointerDownCapture={recordActivity}
       onWheelCapture={recordActivity}
     >
-      {/* Desktop top hover strip restores hidden reader bars */}
-      {!chromeVisible && (
-        <div
-          aria-hidden="true"
-          onMouseEnter={() => setChromeVisible(true)}
-          className="absolute inset-x-0 top-0 z-30 hidden h-3 sm:block"
-        />
-      )}
-
       <header
         aria-hidden={!chromeVisible}
-        className={`absolute inset-x-0 top-0 z-20 flex h-[60px] items-center justify-between gap-2 border-b border-forest-border bg-forest-bg/95 px-2.5 backdrop-blur transition-all duration-200 sm:px-4 ${
+        onMouseEnter={() => {
+          if (chromeVisible) setHeaderHovered(true)
+        }}
+        onMouseLeave={() => setHeaderHovered(false)}
+        onFocusCapture={() => {
+          if (chromeVisible) setBarFocused(true)
+        }}
+        onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setBarFocused(false)
+          }
+        }}
+        className={`absolute inset-x-0 top-0 z-20 flex h-[calc(60px+env(safe-area-inset-top))] items-center justify-between gap-1.5 border-b border-forest-border/80 bg-forest-bg/85 px-2.5 pt-[env(safe-area-inset-top)] backdrop-blur-md transition-all duration-200 sm:gap-2 sm:px-4 ${
           chromeVisible
             ? 'translate-y-0 opacity-100'
             : 'pointer-events-none -translate-y-full opacity-0'
@@ -842,7 +986,7 @@ export function ReaderShell({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           <div
             className="hidden items-center gap-2 pr-1 text-xs tabular-nums text-forest-muted lg:flex"
             title={progressLabel || `${percent}% complete`}
@@ -857,6 +1001,38 @@ export function ReaderShell({
             )}
             <span className="min-w-[2.25rem] text-right">{percent}%</span>
           </div>
+
+          <button
+            type="button"
+            disabled={loading || Boolean(error)}
+            onClick={() => void handleToggleFullscreen()}
+            aria-label={
+              fullscreenSupported
+                ? isFullscreen
+                  ? 'Exit fullscreen (F)'
+                  : 'Enter fullscreen (F)'
+                : 'Immersive reading — hide bars (H)'
+            }
+            aria-pressed={fullscreenSupported ? isFullscreen : !chromeVisible}
+            title={
+              fullscreenSupported
+                ? isFullscreen
+                  ? 'Exit fullscreen (F)'
+                  : 'Enter fullscreen (F)'
+                : 'Immersive reading — hide bars (H)'
+            }
+            className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border px-2 text-xs font-medium transition-colors disabled:opacity-40 sm:px-2.5 ${
+              isFullscreen
+                ? 'border-forest-accent/60 bg-forest-accent/15 text-forest-text'
+                : 'border-forest-border bg-forest-surface text-forest-text hover:border-forest-border hover:bg-forest-elevated'
+            }`}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-4 w-4" />
+            ) : (
+              <Maximize2 className="h-4 w-4" />
+            )}
+          </button>
 
           {book.format !== 'pdf' && (
             <button
@@ -957,7 +1133,7 @@ export function ReaderShell({
                   className="flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-lg px-3 text-left font-medium text-forest-text hover:bg-forest-elevated"
                 >
                   <span className="inline-flex items-center gap-2.5">
-                    <Highlighter className="h-4 w-4 text-amber-300" />
+                    <Highlighter className="h-4 w-4 text-status-warn" />
                     Highlights &amp; Notes
                   </span>
                   {annotations.length > 0 && (
@@ -979,7 +1155,7 @@ export function ReaderShell({
                 >
                   <CheckCircle2
                     className={`h-4 w-4 ${
-                      isFinished ? 'text-emerald-400' : 'text-forest-muted'
+                      isFinished ? 'text-status-ok' : 'text-forest-muted'
                     }`}
                   />
                   {isFinished ? 'Mark as Reading' : 'Mark Finished'}
@@ -997,55 +1173,48 @@ export function ReaderShell({
                   </button>
                 )}
 
-                {book.format === 'pdf' &&
-                  !loading &&
-                  !error &&
-                  blob &&
-                  onImportConverted && (
+                <div className="my-1 border-t border-forest-border pt-1">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => void handleToggleFullscreen()}
+                    className="flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-lg px-3 text-left font-medium text-forest-text hover:bg-forest-elevated"
+                  >
+                    <span className="inline-flex items-center gap-2.5">
+                      {isFullscreen ? (
+                        <Minimize2 className="h-4 w-4 text-forest-accent" />
+                      ) : (
+                        <Maximize2 className="h-4 w-4 text-forest-accent" />
+                      )}
+                      {fullscreenSupported
+                        ? isFullscreen
+                          ? 'Exit Fullscreen'
+                          : 'Enter Fullscreen'
+                        : 'Immersive Reading (Hide Bars)'}
+                    </span>
+                    <kbd className="rounded border border-forest-border bg-forest-bg px-1.5 py-0.5 text-[10px] text-forest-muted">
+                      {fullscreenSupported ? 'F' : 'H'}
+                    </kbd>
+                  </button>
+
+                  {fullscreenSupported && (
                     <button
                       type="button"
                       role="menuitem"
                       onClick={() => {
                         setToolsOpen(false)
-                        setConverterOpen(true)
+                        clearAutoHide()
+                        resetBarInteraction()
+                        setChromeVisible(false)
                       }}
-                      className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-forest-text hover:bg-forest-elevated"
+                      className="flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-lg px-3 text-left text-forest-muted hover:bg-forest-elevated"
                     >
-                      <Sparkles className="h-4 w-4 text-forest-accent" />
-                      Convert to EPUB
+                      <span>Hide Bars</span>
+                      <kbd className="rounded border border-forest-border bg-forest-bg px-1.5 py-0.5 text-[10px] text-forest-muted">
+                        H
+                      </kbd>
                     </button>
                   )}
-
-                {book.format === 'epub' && !loading && !error && blob && (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setToolsOpen(false)
-                      setEpubExportOpen(true)
-                    }}
-                    className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left font-medium text-forest-text hover:bg-forest-elevated"
-                  >
-                    <FileOutput className="h-4 w-4 text-forest-accent" />
-                    Export PDF
-                  </button>
-                )}
-
-                <div className="my-1 border-t border-forest-border pt-1">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setToolsOpen(false)
-                      setChromeVisible(false)
-                    }}
-                    className="flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-lg px-3 text-left text-forest-muted hover:bg-forest-elevated"
-                  >
-                    <span>Hide Bars</span>
-                    <kbd className="rounded border border-forest-border bg-forest-bg px-1.5 py-0.5 text-[10px] text-forest-muted">
-                      H
-                    </kbd>
-                  </button>
                 </div>
               </div>
             )}
@@ -1053,7 +1222,7 @@ export function ReaderShell({
         </div>
       </header>
 
-      <main className="relative flex-1 overflow-hidden">
+      <main className="relative min-h-0 flex-1 overflow-hidden">
         <ReaderErrorBoundary onBack={onBack}>
           {loading ? (
             <ReaderChunkFallback label="Preparing reader…" />
@@ -1073,14 +1242,14 @@ export function ReaderShell({
                   continue reading.
                 </p>
                 {error && (
-                  <p className="mt-2 text-xs text-amber-300">{error}</p>
+                  <p className="mt-2 text-xs text-status-warn">{error}</p>
                 )}
                 <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                   <button
                     type="button"
                     disabled={grantingAccess}
                     onClick={() => void handleGrantFolderAccess()}
-                    className="inline-flex items-center gap-2 rounded-lg bg-forest-accent px-4 py-2 text-sm font-medium text-forest-bg transition-colors hover:bg-forest-accent-hover disabled:opacity-60"
+                    className="inline-flex items-center gap-2 rounded-lg bg-forest-accent px-4 py-2 text-sm font-medium text-forest-on-accent transition-colors hover:bg-forest-accent-hover disabled:opacity-60"
                   >
                     {grantingAccess ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -1104,9 +1273,9 @@ export function ReaderShell({
             <div className="flex h-full flex-col items-center justify-center p-6 text-center">
               <div className="max-w-md rounded-xl border border-forest-border bg-forest-surface p-6">
                 {fileMissing ? (
-                  <FolderX className="mx-auto h-8 w-8 text-amber-400" />
+                  <FolderX className="mx-auto h-8 w-8 text-status-warn" />
                 ) : (
-                  <AlertTriangle className="mx-auto h-8 w-8 text-amber-400" />
+                  <AlertTriangle className="mx-auto h-8 w-8 text-status-warn" />
                 )}
                 <h2 className="mt-3 text-base font-semibold text-forest-text">
                   {fileMissing ? 'Linked file not found' : 'Unable to open book'}
@@ -1123,7 +1292,7 @@ export function ReaderShell({
                 <button
                   type="button"
                   onClick={onBack}
-                  className="mt-5 inline-flex items-center gap-2 rounded-lg bg-forest-accent px-4 py-2 text-sm font-medium text-forest-bg transition-colors hover:bg-forest-accent-hover"
+                  className="mt-5 inline-flex items-center gap-2 rounded-lg bg-forest-accent px-4 py-2 text-sm font-medium text-forest-on-accent transition-colors hover:bg-forest-accent-hover"
                 >
                   <ArrowLeft className="h-4 w-4" />
                   Back to Library
@@ -1141,6 +1310,9 @@ export function ReaderShell({
                   searchOpen={searchOpen}
                   chromeVisible={chromeVisible}
                   onToggleChrome={handleToggleChrome}
+                  onPageTurn={handlePageTurn}
+                  onFooterHoverChange={setFooterHovered}
+                  onFooterFocusChange={setBarFocused}
                   onPdfThemeChange={(nextPdfTheme) =>
                     handlePreferencesChange({
                       ...preferences,
@@ -1163,6 +1335,11 @@ export function ReaderShell({
                   searchOpen={searchOpen}
                   chromeVisible={chromeVisible}
                   onToggleChrome={handleToggleChrome}
+                  onToggleFullscreen={() => void handleToggleFullscreen()}
+                  onPageTurn={handlePageTurn}
+                  onFooterHoverChange={setFooterHovered}
+                  onFooterFocusChange={setBarFocused}
+                  onOverlayChange={setReaderOverlayOpen}
                   initialProgress={initialProgress}
                   initialTarget={initialTarget}
                   onProgressChange={handleProgressChange}
@@ -1267,28 +1444,6 @@ export function ReaderShell({
           />
         )}
 
-        {converterOpen && book.format === 'pdf' && blob && onImportConverted && (
-          <Suspense fallback={null}>
-            <ConverterModal
-              preloadedBook={book}
-              preloadedBlob={blob}
-              onImportConverted={onImportConverted}
-              onOpenBook={onOpenBook}
-              onClose={() => setConverterOpen(false)}
-            />
-          </Suspense>
-        )}
-
-        {epubExportOpen && book.format === 'epub' && blob && (
-          <Suspense fallback={null}>
-            <EpubToPdfModal
-              book={book}
-              preloadedBlob={blob}
-              onClose={() => setEpubExportOpen(false)}
-            />
-          </Suspense>
-        )}
-
         {defineDraft && (
           <div
             role="dialog"
@@ -1299,7 +1454,7 @@ export function ReaderShell({
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <h2 className="inline-flex items-center gap-1.5 text-sm font-semibold text-forest-text">
-                    <GraduationCap className="h-4 w-4 shrink-0 text-emerald-400" />
+                    <GraduationCap className="h-4 w-4 shrink-0 text-status-ok" />
                     <span className="truncate">{defineDraft.word}</span>
                   </h2>
                   {defineDraft.ipa && (
@@ -1310,7 +1465,7 @@ export function ReaderShell({
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-forest-muted">
                   {defineDraft.sourceBadge ? (
-                    <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-medium text-emerald-200">
+                    <span className="rounded border border-status-ok-border bg-status-ok-bg px-1.5 py-0.5 font-medium text-status-ok">
                       {defineDraft.sourceBadge}
                     </span>
                   ) : (
@@ -1338,7 +1493,7 @@ export function ReaderShell({
 
             {defineDraft.loading ? (
               <div className="flex items-center gap-2 py-4 text-xs text-forest-muted">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-emerald-400" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-status-ok" />
                 <span>Looking up offline dictionary…</span>
               </div>
             ) : (
@@ -1369,7 +1524,7 @@ export function ReaderShell({
                             }
                             className={`rounded-lg border px-2 py-1 text-left text-[11px] leading-snug transition-colors ${
                               active
-                                ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-100'
+                                ? 'border-status-ok-border bg-status-ok-bg text-status-ok'
                                 : 'border-forest-border bg-forest-bg/70 text-forest-muted hover:border-forest-border'
                             }`}
                           >
@@ -1427,7 +1582,7 @@ export function ReaderShell({
                     type="button"
                     disabled={!defineDraft.definition.trim() || savingVocab}
                     onClick={() => void handleSaveDefinedCard()}
-                    className="rounded-lg bg-emerald-500 px-3 py-1.5 font-semibold text-forest-bg hover:bg-emerald-400 disabled:opacity-40"
+                    className="rounded-lg bg-forest-accent px-3 py-1.5 font-semibold text-forest-on-accent hover:bg-forest-accent-hover disabled:opacity-40"
                   >
                     {savingVocab ? 'Saving…' : 'Save to Flashcards'}
                   </button>

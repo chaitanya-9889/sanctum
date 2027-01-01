@@ -135,7 +135,7 @@ export function ImageLightbox({ visual, onClose }: ImageLightboxProps) {
             aria-pressed={lightMatte}
             className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-medium transition-colors ${
               lightMatte
-                ? 'border-amber-400/40 bg-amber-400/15 text-amber-200'
+                ? 'border-status-warn-border bg-status-warn-bg text-status-warn'
                 : 'border-forest-border bg-forest-surface text-forest-muted hover:bg-forest-elevated'
             }`}
           >

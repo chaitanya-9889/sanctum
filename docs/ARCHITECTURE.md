@@ -8,7 +8,7 @@ Sanctum is a 100% client-side, offline-first e-book library and reader website f
 | --- | --- | --- | --- |
 | **Phase 1** | Foundation & Offline Reader | **Completed** | Zero-trust sanitizer & DRM detector, SHA-256 dedup, OPFS + IndexedDB `bookBlobs` fallback, zero-copy local folder mounting, bulk importer, `foliate-js` reader, `pdfjs-dist` local-worker reader, lazy code-splitting, Vitest unit tests, offline SW caching (`manifest: false`). |
 | **Phase 2** | Library Management, Typography & Study | **Completed (Sprint 2.2)** | `sanctum-db` v4 (`shelves`, `by-folderId`, `searchIndex`), filters/sorting, metadata & cover editor, 4 themes + typography + Visual-Safe Dark Mode, inline footnote popovers (`DOMPurify`), click-to-zoom image/SVG lightbox, CFI highlights/notes/bookmarks via `foliate-js` overlayer, PDF bookmarks/notes, Markdown (`.md`) export, in-book search, and `Ctrl+K` cross-library full-text search. |
-| **Phase 3** | Client-Side Offline Converter | **Completed (Sprint 3.2)** | Worker-safe EPUB 3 packager (`fflate`, `mimetype` first & uncompressed), statistical PDF layout reconstruction engine in a dedicated module Web Worker, self-hosted zero-CDN Tesseract WASM OCR (`/ocr/`, Workbox `CacheFirst`, OPFS `ocr-models/` language pack store), Markdown (`marked`), DOCX (`mammoth`), & TXT importers, lazy `ConverterModal`, and zero-trust EPUB → Print-Ready PDF exporter (`@page` CSS + `sandbox="allow-same-origin allow-modals"` iframe) via lazy `EpubToPdfModal`. |
+| **Phase 3** | EPUB 3 Packager | **Streamlined** | Worker-safe EPUB 3 packager (`fflate`, `mimetype` first & uncompressed) retained to generate the offline sample tour (`src/library/sampleBook.ts`). PDF → EPUB, offline OCR, EPUB → PDF export, and the standalone document converter (`ConverterModal`, `docToEpub`, `mammoth`, `marked`) have been removed to keep Sanctum lean and focused on native EPUB/PDF reading. |
 | **Phase 4** | Analytics, Crypto, OPDS & Study | **Completed (Sprint 4.2)** | `sanctum-db` v6 (`readingSessions`, `vocabulary`, `opdsCatalogs`), active-session WPM/streak/heatmap analytics (`src/analytics/`), personalized reader ETA, local TF-IDF + cosine similarity recommender with `sharedTerms`, non-extractable Web Crypto PBKDF2 (`600k`, `SHA-256`) + `AES-256-GCM` `.sanctum` encrypted backups (`src/security/encryptedBackup.ts`), OPDS 1.2/2.0 & Gutendex catalog browser (`src/opds/`), offline vocabulary builder + SM-2 spaced-repetition flashcards (`src/study/`), and portfolio `README.md`. |
 
 ## Module Boundaries
@@ -23,9 +23,10 @@ Sanctum is a 100% client-side, offline-first e-book library and reader website f
 | `scripts/` | Offline dataset build tooling | `build-dictionary.mjs` (`npm run build:dict`): streaming pure-Node compiler converting Kaikki's English Wiktionary JSONL into gzipped 2-letter prefix `.bin` shards, `manifest.json`, and CC-BY-SA 4.0 / GFDL `LICENSE.txt` under `public/dict/`. |
 | `src/storage/` | Persistence & import | `sanctum-db` v6 schema (`idb`), `BinaryStorage` (OPFS `books/` + IDB `bookBlobs` fallback), persistence & estimate helper, bulk `bookImporter`, and zero-copy `folderMount`. |
 | `src/search/` | Full-text indexing & search | `searchEngine.ts` (pure multi-term matching, ranked snippets, safe React highlight ranges) and `textIndexer.ts` (bounded plain-text chunk extraction for EPUB/foliate and lazy `pdfjs-dist`). |
-| `src/converter/` | Local converter, OCR & print PDF export | Worker-safe `types.ts`, `epubPackager.ts` (`fflate`), and `pdfLayoutAnalyzer.ts`; dedicated module Web Worker `converter.worker.ts`; lazy `pdfToEpub.ts`, `docToEpub.ts` (`marked`/`mammoth`/TXT), `ocrModelStorage.ts` (OPFS `ocr-models/` + IDB fallback), `pdfOcr.ts` (self-hosted `/ocr/` Tesseract WASM), `epubToPdf.ts` (`@page` print HTML + sandboxed iframe), lazy `ConverterModal.tsx`, and lazy `EpubToPdfModal.tsx`. |
+| `src/converter/` | Worker-safe EPUB 3 packager | Minimal `types.ts` and `epubPackager.ts` (`fflate`), powering `src/library/sampleBook.ts`. (`ConverterModal`, `docToEpub`, `mammoth`, `marked`, PDF → EPUB, offline OCR, and EPUB → PDF have been removed.) |
 | `src/reader/` | Format routing, study tools & rendering | Lazy `ReaderShell`, `EpubReader` (highlights/overlayer, footnote popovers, image/SVG lightbox, in-book search, Visual-Safe Dark Mode), `PdfReader` (comfort modes, page notes/bookmarks, in-book search), `foliatePdfStub.ts`, `readerStyles.ts`, `visualSafeDark.ts`, `ReaderSettingsDrawer.tsx`, `FootnotePopover.tsx`, `ImageLightbox.tsx`, `AnnotationsDrawer.tsx`, `InBookSearchDrawer.tsx`, and `markdownExport.ts`. |
-| `src/library/` | Library management & UI | `LibraryView`, `libraryFilters.ts`, `MetadataEditorModal.tsx`, and `GlobalSearchModal.tsx` (`Ctrl+K` cross-library search + indexing progress). |
+| `src/library/` | Library management & UI | `LibraryView` (with inline `ThemeBar` inside the `⋮ More` menu), `libraryFilters.ts`, `MetadataEditorModal.tsx`, `ManageSeriesModal.tsx`, `sampleBook.ts`, and `GlobalSearchModal.tsx` (`Ctrl+K` cross-library search + indexing progress). |
+| `src/theme/` | App theme system | `appThemes.ts` (2 dark: Forest Study, Library Ember; 2 light: Open Air, Sakura — tokens & zero-flash persistence) and `ThemeSwitcher.tsx` (inline 2×2 `ThemeBar` rendered inside the `⋮ More` menu). |
 | `src/vendor/` | Vendored third-party code | `foliate-js/` tracked as plain files (excluded from ESLint) plus `foliate-js.d.ts` boundary declarations (`view.js` and `overlayer.js`). |
 
 ## IndexedDB Schema (`sanctum-db`, version 6)
@@ -48,8 +49,8 @@ Upgrade guards preserve all prior records cleanly (`oldVersion < 1`, `< 2`, `< 3
 
 ## Code-Splitting, Bundle Hygiene & Testing
 
-- **Code-splitting:** `App.tsx` lazy-loads `ReaderShell`, `ConverterModal`, `EpubToPdfModal`, `AnalyticsModal`, `BackupModal`, `OpdsCatalogModal`, and `VocabularyModal`; `ReaderShell.tsx` lazy-loads `EpubReader`, `PdfReader`, `ConverterModal`, and `EpubToPdfModal` inside `<Suspense>` and dynamically imports `offlineDictionary.ts` / `sm2.ts` on word lookup; `bookImporter.ts`, `textIndexer.ts`, `pdfToEpub.ts`, and `pdfOcr.ts` dynamically import `pdfjs-dist` only when processing PDFs; `pdfOcr.ts` dynamically imports `tesseract.js` only when OCR runs; `docToEpub.ts` dynamically imports `marked` and `mammoth` only when converting Markdown/DOCX files.
-- **Self-hosted offline OCR (`/ocr/`) & sharded dictionary (`/dict/`):** `vite.config.ts` serves and copies `worker.min.js` + the 3 `tesseract-core-*-lstm.wasm.js` files under `/ocr/` with CDN fallback defaults neutralized to `/ocr`. Workbox excludes `ocr/**`, `dict/**`, and `_headers` from initial precache (`globIgnores: ['ocr/**', 'dict/**', '_headers']`), caching `/ocr/` lazily (`CacheFirst`, `'sanctum-ocr-assets'`) and `/dict/` shards lazily or via 1-click preload (`CacheFirst`, `'sanctum-dict-assets'`, `maxEntries: 800`).
+- **Code-splitting:** `App.tsx` lazy-loads `ReaderShell`, `AnalyticsModal`, `BackupModal`, `OpdsCatalogModal`, and `VocabularyModal`; `ReaderShell.tsx` lazy-loads `EpubReader` and `PdfReader` inside `<Suspense>` and dynamically imports `offlineDictionary.ts` / `sm2.ts` on word lookup; `bookImporter.ts` and `textIndexer.ts` dynamically import `pdfjs-dist` only when processing PDFs.
+- **Sharded dictionary (`/dict/`):** Workbox excludes `dict/**` and `_headers` from initial precache (`globIgnores: ['dict/**', '_headers']`), caching `/dict/` shards lazily or via 1-click preload (`CacheFirst`, `'sanctum-dict-assets'`, `maxEntries: 800`).
 - **PDF.js deduplication:** `vite.config.ts` and `vitest.config.ts` intercept `./pdf.js` imported from `src/vendor/foliate-js/view.js` and route it to `src/reader/foliatePdfStub.ts`.
 - **Automated testing:** Vitest (`vitest.config.ts`, `jsdom`, `VitePWA` excluded) runs `npm test` covering:
   - `src/security/sanitizer.test.ts`
@@ -59,10 +60,6 @@ Upgrade guards preserve all prior records cleanly (`oldVersion < 1`, `< 2`, `< 3
   - `src/reader/markdownExport.test.ts`
   - `src/search/searchEngine.test.ts`
   - `src/converter/epubPackager.test.ts`
-  - `src/converter/pdfLayoutAnalyzer.test.ts`
-  - `src/converter/docToEpub.test.ts`
-  - `src/converter/epubToPdf.test.ts`
-  - `src/converter/pdfOcr.test.ts`
   - `src/analytics/readingAnalytics.test.ts`
   - `src/analytics/tfidfRecommender.test.ts`
   - `src/security/encryptedBackup.test.ts`
@@ -109,32 +106,13 @@ flowchart TD
     Shell --> Export["markdownExport.ts (.md Blob Download, Immediately Revoked)"]
 ```
 
-### 3. Client-Side Converter, Offline OCR & Print-Ready PDF Pipeline
+### 3. Offline Sample Book EPUB 3 Packaging Pipeline
 
 ```mermaid
 flowchart LR
-    Source["External File (.pdf, .md, .docx, .txt) or Library PDF"] --> Kind{"Input Format?"}
-    Kind -->|".md / .markdown"| Marked["Lazy marked.parse"]
-    Kind -->|".docx"| Mammoth["Lazy mammoth.convertToHtml"]
-    Kind -->|".txt"| TxtSplit["Normalize + Chapter/Paragraph Split"]
-    Marked --> Purify["DOMPurify sanitizeHtml"]
-    Mammoth --> Purify
-    Purify --> Xhtml["DOMParser -> XHTML XMLSerializer"]
-    Xhtml --> Pack["epubPackager.ts (fflate, mimetype first, level 0)"]
-    TxtSplit --> Pack
-    Kind -->|".pdf (Digital)"| PdfExtract["Lazy pdfjs-dist Local Worker (spans + outline, cleanup in finally)"]
-    Kind -->|".pdf (Scanned OCR)"| OcrModel["Self-Hosted /ocr/*.traineddata.gz or OPFS ocr-models/"]
-    OcrModel --> OcrRun["pdfOcr.ts (Self-Hosted /ocr/ Tesseract WASM, CacheFirst)"]
-    PdfExtract --> Worker["converter.worker.ts (Module Web Worker, AbortSignal cancel)"]
-    OcrRun --> Worker
-    Worker --> Margin["Strip Recurring Headers/Footers & Page Numbers"]
-    Margin --> Cols["Detect 2-Column Gutter & Reading Order"]
-    Cols --> Headings["Font-Size Mode + Outline Heading/Chapter Split"]
-    Headings --> Para["Paragraph Rebuild & Hyphenation Repair + Scanned Check"]
-    Para --> Pack
-    Pack --> Output["Transfer ArrayBuffer -> Report + Save to Library / Download .epub"]
-    EpubSrc["Library EPUB (OPFS or Folder Link)"] --> EpubPdf["epubToPdf.ts (DOMPurify + Inline Safe data: Images + Strip External URLs)"]
-    EpubPdf --> PrintFrame["Hidden iframe sandbox='allow-same-origin allow-modals' (No Scripts) -> @page Vector PDF"]
+    Tour["Try a sample book (sampleBook.ts)"] --> Pack["epubPackager.ts (fflate, mimetype first, level 0)"]
+    Pack --> Import["importBookFiles (SHA-256 + DRM Check + OPFS)"]
+    Import --> Reader["Open in ReaderShell / EpubReader"]
 ```
 
 ### 4. Analytics, TF-IDF, Crypto Backup, OPDS & SM-2 Study Pipeline
