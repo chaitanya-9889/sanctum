@@ -11,7 +11,20 @@
   --color-forest-dim: var(--sanctum-text-dim);
   --color-forest-accent: var(--sanctum-accent);
   --color-forest-accent-hover: var(--sanctum-accent-strong);
+  --color-forest-on-accent: var(--sanctum-on-accent);
   --color-forest-firefly: var(--sanctum-glow);
+
+  --color-status-ok: var(--sanctum-success-text);
+  --color-status-ok-bg: var(--sanctum-success-bg);
+  --color-status-ok-border: var(--sanctum-success-border);
+  --color-status-warn: var(--sanctum-warning-text);
+  --color-status-warn-bg: var(--sanctum-warning-bg);
+  --color-status-warn-border: var(--sanctum-warning-border);
+  --color-status-danger: var(--sanctum-danger-text);
+  --color-status-danger-bg: var(--sanctum-danger-bg);
+  --color-status-danger-border: var(--sanctum-danger-border);
+
+  --shadow-forest-card: var(--sanctum-card-shadow);
 }
 
 :root,
@@ -33,9 +46,17 @@
   --sanctum-accent-soft: rgba(139, 191, 140, 0.14);
   --sanctum-glow: #e8d58e;
   --sanctum-firefly: #e8d58e;
-  --sanctum-danger: #e58585;
-  --sanctum-success: #8bbf8c;
-  --sanctum-warning: #e0be78;
+  --sanctum-card-shadow: none;
+
+  --sanctum-success-text: #86efac;
+  --sanctum-success-bg: rgba(16, 185, 129, 0.14);
+  --sanctum-success-border: rgba(16, 185, 129, 0.32);
+  --sanctum-warning-text: #fcd34d;
+  --sanctum-warning-bg: rgba(245, 158, 11, 0.15);
+  --sanctum-warning-border: rgba(245, 158, 11, 0.34);
+  --sanctum-danger-text: #fca5a5;
+  --sanctum-danger-bg: rgba(239, 68, 68, 0.15);
+  --sanctum-danger-border: rgba(239, 68, 68, 0.34);
 
   /* Reader surface/text theming variables (book content themes stay untouched) */
   --reader-bg: #0f172a;
@@ -70,32 +91,79 @@
   --sanctum-accent-soft: rgba(224, 164, 88, 0.14);
   --sanctum-glow: #f2c97d;
   --sanctum-firefly: #f2c97d;
-  --sanctum-danger: #e58585;
-  --sanctum-success: #9bc48e;
-  --sanctum-warning: #e0a458;
+  --sanctum-card-shadow: none;
+
+  --sanctum-success-text: #86efac;
+  --sanctum-success-bg: rgba(16, 185, 129, 0.14);
+  --sanctum-success-border: rgba(16, 185, 129, 0.32);
+  --sanctum-warning-text: #fcd34d;
+  --sanctum-warning-bg: rgba(245, 158, 11, 0.15);
+  --sanctum-warning-border: rgba(245, 158, 11, 0.34);
+  --sanctum-danger-text: #fca5a5;
+  --sanctum-danger-bg: rgba(239, 68, 68, 0.15);
+  --sanctum-danger-border: rgba(239, 68, 68, 0.34);
 }
 
-:root[data-theme='plum'] {
-  color-scheme: dark;
+:root[data-theme='meadow'] {
+  color-scheme: light;
 
-  --sanctum-bg: #16111c;
-  --sanctum-surface: #221b2b;
-  --sanctum-surface-elevated: #2c2337;
-  --sanctum-border: #392e47;
-  --sanctum-border-subtle: #332940;
-  --sanctum-track: #332940;
-  --sanctum-text: #eee8f4;
-  --sanctum-text-muted: #ada2ba;
-  --sanctum-text-dim: #8c809a;
-  --sanctum-accent: #e58fa3;
-  --sanctum-accent-strong: #eea3b4;
-  --sanctum-on-accent: #16111c;
-  --sanctum-accent-soft: rgba(229, 143, 163, 0.14);
-  --sanctum-glow: #f3e8c8;
-  --sanctum-firefly: #f3e8c8;
-  --sanctum-danger: #ee8c9a;
-  --sanctum-success: #9ac4a7;
-  --sanctum-warning: #e5c488;
+  --sanctum-bg: #f5f8ee;
+  --sanctum-surface: #ffffff;
+  --sanctum-surface-elevated: #edf3e3;
+  --sanctum-border: #dce5d0;
+  --sanctum-border-subtle: #e5ecdb;
+  --sanctum-track: #dce5d0;
+  --sanctum-text: #23301e;
+  --sanctum-text-muted: #5d6f52;
+  --sanctum-text-dim: #6f8064;
+  --sanctum-accent: #4a6b33;
+  --sanctum-accent-strong: #3d5a29;
+  --sanctum-on-accent: #ffffff;
+  --sanctum-accent-soft: rgba(74, 107, 51, 0.11);
+  --sanctum-glow: #f1c95c;
+  --sanctum-firefly: #f1c95c;
+  --sanctum-card-shadow: 0 2px 12px rgba(35, 48, 30, 0.06);
+
+  --sanctum-success-text: #166534;
+  --sanctum-success-bg: rgba(22, 163, 74, 0.11);
+  --sanctum-success-border: rgba(22, 101, 52, 0.28);
+  --sanctum-warning-text: #92400e;
+  --sanctum-warning-bg: rgba(217, 119, 6, 0.12);
+  --sanctum-warning-border: rgba(146, 64, 14, 0.28);
+  --sanctum-danger-text: #991b1b;
+  --sanctum-danger-bg: rgba(220, 38, 38, 0.09);
+  --sanctum-danger-border: rgba(153, 27, 27, 0.26);
+}
+
+:root[data-theme='sakura'] {
+  color-scheme: light;
+
+  --sanctum-bg: #fdf5f5;
+  --sanctum-surface: #ffffff;
+  --sanctum-surface-elevated: #f9ecef;
+  --sanctum-border: #f0dce1;
+  --sanctum-border-subtle: #f5e1e6;
+  --sanctum-track: #f5e1e6;
+  --sanctum-text: #332428;
+  --sanctum-text-muted: #7d6369;
+  --sanctum-text-dim: #8f747a;
+  --sanctum-accent: #a63a63;
+  --sanctum-accent-strong: #8f2f54;
+  --sanctum-on-accent: #ffffff;
+  --sanctum-accent-soft: rgba(166, 58, 99, 0.1);
+  --sanctum-glow: #e27a9b;
+  --sanctum-firefly: #e27a9b;
+  --sanctum-card-shadow: 0 2px 12px rgba(51, 36, 40, 0.06);
+
+  --sanctum-success-text: #166534;
+  --sanctum-success-bg: rgba(22, 163, 74, 0.11);
+  --sanctum-success-border: rgba(22, 101, 52, 0.28);
+  --sanctum-warning-text: #92400e;
+  --sanctum-warning-bg: rgba(217, 119, 6, 0.12);
+  --sanctum-warning-border: rgba(146, 64, 14, 0.28);
+  --sanctum-danger-text: #991b1b;
+  --sanctum-danger-bg: rgba(220, 38, 38, 0.09);
+  --sanctum-danger-border: rgba(153, 27, 27, 0.26);
 }
 
 :root[data-reader-theme='sepia'] {
@@ -142,6 +210,7 @@ foliate-view {
   display: block;
   width: 100%;
   height: 100%;
+  overflow: hidden;
 }
 
 foliate-view::part(filter) {
@@ -155,75 +224,273 @@ foliate-view::part(foot) {
   font-size: 0.75rem;
 }
 
-@keyframes sanctum-firefly-drift {
-  0%,
-  100% {
-    opacity: 0.14;
-    transform: translate3d(0, 0, 0) scale(0.85);
+@keyframes sanctum-firefly-drift-a {
+  0% {
+    transform: translate3d(0, 0, 0);
   }
-  50% {
-    opacity: 0.72;
-    transform: translate3d(8px, -5px, 0) scale(1.18);
+  25% {
+    transform: translate3d(16px, -12px, 0);
+  }
+  55% {
+    transform: translate3d(26px, 8px, 0);
+  }
+  80% {
+    transform: translate3d(8px, 18px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
   }
 }
 
-@keyframes sanctum-star-twinkle {
+@keyframes sanctum-firefly-drift-b {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  30% {
+    transform: translate3d(-18px, -14px, 0);
+  }
+  60% {
+    transform: translate3d(-28px, 6px, 0);
+  }
+  85% {
+    transform: translate3d(-8px, 16px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sanctum-firefly-drift-c {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  28% {
+    transform: translate3d(14px, -20px, 0);
+  }
+  58% {
+    transform: translate3d(-12px, -26px, 0);
+  }
+  82% {
+    transform: translate3d(-18px, -8px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sanctum-firefly-drift-header {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  25% {
+    transform: translate3d(15px, -6px, 0);
+  }
+  55% {
+    transform: translate3d(6px, 7px, 0);
+  }
+  80% {
+    transform: translate3d(-16px, 2px, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sanctum-firefly-glow {
   0%,
   100% {
-    opacity: 0.25;
-    transform: scale(0.88);
+    opacity: 0.18;
+    transform: scale(0.85);
   }
-  50% {
+  28% {
     opacity: 0.9;
     transform: scale(1.15);
+  }
+  56% {
+    opacity: 0.35;
+    transform: scale(0.9);
+  }
+  78% {
+    opacity: 0.85;
+    transform: scale(1.1);
   }
 }
 
 @keyframes sanctum-lamp-breathe {
   0%,
   100% {
-    opacity: 0.24;
+    opacity: 0.32;
   }
   50% {
-    opacity: 0.36;
+    opacity: 0.95;
   }
 }
 
-.sanctum-firefly {
-  position: absolute;
-  border-radius: 9999px;
-  background-color: #e8d58e;
-  box-shadow: 0 0 8px 2px rgba(232, 213, 142, 0.52);
-  animation-name: sanctum-firefly-drift;
-  animation-timing-function: ease-in-out;
-  animation-iteration-count: infinite;
+@keyframes sanctum-bulb-pulse {
+  0%,
+  100% {
+    opacity: 0.78;
+    filter: brightness(0.92);
+  }
+  50% {
+    opacity: 1;
+    filter: brightness(1.08);
+  }
 }
 
-.sanctum-star {
+@keyframes sanctum-sun-breathe {
+  0%,
+  100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.96;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes sanctum-petal-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(var(--petal-rot, -22deg));
+  }
+  50% {
+    transform: translate3d(-14px, 12px, 0) rotate(calc(var(--petal-rot, -22deg) - 12deg));
+  }
+}
+
+.sanctum-firefly-drift {
   position: absolute;
-  border-radius: 9999px;
-  background-color: #f3e8c8;
-  box-shadow: 0 0 6px 1px rgba(243, 232, 200, 0.45);
-  animation-name: sanctum-star-twinkle;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.sanctum-firefly-path-a {
+  animation-name: sanctum-firefly-drift-a;
+}
+
+.sanctum-firefly-path-b {
+  animation-name: sanctum-firefly-drift-b;
+}
+
+.sanctum-firefly-path-c {
+  animation-name: sanctum-firefly-drift-c;
+}
+
+.sanctum-firefly-path-header {
+  animation-name: sanctum-firefly-drift-header;
+}
+
+.sanctum-firefly-core {
+  display: block;
+  border-radius: 9999px;
+  background-color: #e8d58e;
+  box-shadow:
+    0 0 8px 2px rgba(232, 213, 142, 0.55),
+    0 0 18px 5px rgba(232, 213, 142, 0.22);
+  animation-name: sanctum-firefly-glow;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
 }
 
 .sanctum-lamp-glow {
   animation: sanctum-lamp-breathe 6.5s ease-in-out infinite;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .sanctum-firefly {
-    display: none;
-    animation: none;
+@keyframes sanctum-cloud-drift {
+  from {
+    transform: translate3d(-220px, 0, 0);
   }
-  .sanctum-star {
-    animation: none;
-    opacity: 0.55;
+  to {
+    transform: translate3d(calc(100vw + 220px), 0, 0);
+  }
+}
+
+.sanctum-cloud {
+  position: absolute;
+  left: 0;
+  animation-name: sanctum-cloud-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.sanctum-lamp-bulb {
+  animation: sanctum-bulb-pulse 6.5s ease-in-out infinite;
+}
+
+@keyframes sanctum-sun-rays-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.sanctum-sun-rays {
+  transform-origin: 100px 100px;
+  animation: sanctum-sun-rays-spin 60s linear infinite;
+}
+
+.sanctum-sun-glow {
+  transform-origin: 100px 100px;
+  animation: sanctum-sun-breathe 8s ease-in-out infinite;
+}
+
+.sanctum-petal {
+  position: absolute;
+  animation-name: sanctum-petal-drift;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sanctum-firefly-drift,
+  .sanctum-firefly-core {
+    animation: none !important;
+    will-change: auto;
+  }
+  .sanctum-firefly-drift {
+    display: none;
   }
   .sanctum-lamp-glow {
     animation: none;
-    opacity: 0.28;
+    opacity: 0.65;
+  }
+  .sanctum-lamp-bulb {
+    animation: none;
+    opacity: 0.95;
+    filter: none;
+  }
+  .sanctum-cloud {
+    animation: none !important;
+    transform: none;
+    will-change: auto;
+  }
+  .sanctum-cloud-1 {
+    left: 8%;
+  }
+  .sanctum-cloud-2 {
+    left: 30%;
+  }
+  .sanctum-cloud-3 {
+    left: 62%;
+  }
+  .sanctum-sun-rays {
+    animation: none !important;
+    transform: none;
+  }
+  .sanctum-sun-glow {
+    animation: none !important;
+    opacity: 0.88;
+    transform: none;
+  }
+  .sanctum-petal {
+    animation: none;
+    transform: rotate(var(--petal-rot, -22deg));
   }
 }

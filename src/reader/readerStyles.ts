@@ -152,6 +152,11 @@ export function buildReaderCss(preferences: ReaderPreferences): string {
     text-align: ${align};
     -webkit-hyphens: ${hyphens};
     hyphens: ${hyphens};
+    orphans: 2;
+    widows: 2;
+  }
+  sup, sub {
+    line-height: 0;
   }
   p {
     margin-block: 0.7em;

@@ -90,6 +90,11 @@ interface EpubReaderProps {
   searchOpen: boolean
   chromeVisible?: boolean
   onToggleChrome?: () => void
+  onToggleFullscreen?: () => void
+  onPageTurn?: () => void
+  onFooterHoverChange?: (hovered: boolean) => void
+  onFooterFocusChange?: (focused: boolean) => void
+  onOverlayChange?: (open: boolean) => void
   initialProgress?: ReadingProgress
   initialTarget?: PendingJumpTarget | null
   onProgressChange: (fraction: number, label: string) => void
@@ -115,9 +120,33 @@ interface AttachedDocEntry {
   keydownHandler: (event: KeyboardEvent) => void
   mouseupHandler: () => void
   selectionHandler: () => void
-  centerClickHandler: (event: MouseEvent) => void
+  pointerdownHandler: (event: PointerEvent) => void
+  pointerupHandler: (event: PointerEvent) => void
+  pointercancelHandler: () => void
   imageCleanups: Array<() => void>
   cleanupVisuals: () => void
+}
+
+const TAP_MAX_MOVEMENT_PX = 6
+
+function hasNonCollapsedSelection(win: Window | null | undefined): boolean {
+  const sel = win?.getSelection()
+  return Boolean(sel && !sel.isCollapsed && sel.toString().trim().length > 0)
+}
+
+function isInteractiveClickTarget(target: EventTarget | null): boolean {
+  if (!target || typeof (target as Element).closest !== 'function') return false
+  const el = target as Element
+  if (
+    el.closest(
+      'a, button, input, textarea, select, label, summary, [role="button"], [role="dialog"], [role="toolbar"], img, svg, [role="doc-noteref"]',
+    )
+  ) {
+    return true
+  }
+  const typed = el.closest('[*|type]')
+  const epubTypes = typed?.getAttributeNS(EPUB_OPS_NS, 'type')?.split(/\s+/) ?? []
+  return epubTypes.includes('noteref')
 }
 
 interface SelectionToolbarState {
@@ -178,13 +207,16 @@ function stripResidualScripts(doc: Document): void {
 }
 
 function isTypingTarget(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  const tag = target.tagName.toLowerCase()
+  if (!target || typeof (target as HTMLElement).tagName !== 'string') {
+    return false
+  }
+  const el = target as HTMLElement
+  const tag = el.tagName.toLowerCase()
   return (
     tag === 'input' ||
     tag === 'textarea' ||
     tag === 'select' ||
-    target.isContentEditable
+    el.isContentEditable
   )
 }
 
@@ -338,6 +370,11 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
       searchOpen,
       chromeVisible = true,
       onToggleChrome,
+      onToggleFullscreen,
+      onPageTurn,
+      onFooterHoverChange,
+      onFooterFocusChange,
+      onOverlayChange,
       initialProgress,
       initialTarget,
       onProgressChange,
@@ -357,6 +394,8 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
     const onProgressChangeRef = useRef(onProgressChange)
     const onOpenAnnotationRef = useRef(onOpenAnnotation)
     const onToggleChromeRef = useRef(onToggleChrome)
+    const onToggleFullscreenRef = useRef(onToggleFullscreen)
+    const onPageTurnRef = useRef(onPageTurn)
     const annotationsRef = useRef<AnnotationRecord[]>(annotations)
     const initialCfiRef = useRef(initialTarget?.cfi ?? initialProgress?.cfi)
     const initialHrefRef = useRef(initialTarget?.href)
@@ -365,6 +404,14 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
     const preferencesRef = useRef(preferences)
     const prevFlowRef = useRef(preferences.flow)
     const searchGenRef = useRef(0)
+    const initialRelocateDoneRef = useRef(false)
+    const programmaticJumpUntilRef = useRef(0)
+    const outerPointerStartRef = useRef<{
+      x: number
+      y: number
+      pointerId: number
+      hadSelection: boolean
+    } | null>(null)
 
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
@@ -396,6 +443,26 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
     }, [onToggleChrome])
 
     useEffect(() => {
+      onToggleFullscreenRef.current = onToggleFullscreen
+    }, [onToggleFullscreen])
+
+    useEffect(() => {
+      onPageTurnRef.current = onPageTurn
+    }, [onPageTurn])
+
+    useEffect(() => {
+      onOverlayChange?.(
+        tocOpen || Boolean(footnote) || Boolean(lightbox) || Boolean(selectionBar),
+      )
+    }, [footnote, lightbox, onOverlayChange, selectionBar, tocOpen])
+
+    useEffect(() => {
+      return () => {
+        onOverlayChange?.(false)
+      }
+    }, [onOverlayChange])
+
+    useEffect(() => {
       annotationsRef.current = annotations
     }, [annotations])
 
@@ -413,6 +480,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
       async goToTarget(target) {
         const view = viewRef.current
         if (!view) return
+        programmaticJumpUntilRef.current = Date.now() + 800
         if (target.cfi) {
           await view.goTo(target.cfi).catch(() => undefined)
         } else if (target.href) {
@@ -443,7 +511,9 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           entry.doc.removeEventListener('keydown', entry.keydownHandler)
           entry.doc.removeEventListener('mouseup', entry.mouseupHandler)
           entry.doc.removeEventListener('selectionchange', entry.selectionHandler)
-          entry.doc.removeEventListener('click', entry.centerClickHandler)
+          entry.doc.removeEventListener('pointerdown', entry.pointerdownHandler)
+          entry.doc.removeEventListener('pointerup', entry.pointerupHandler)
+          entry.doc.removeEventListener('pointercancel', entry.pointercancelHandler)
           for (const cleanup of entry.imageCleanups) cleanup()
           entry.cleanupVisuals()
         } else {
@@ -499,17 +569,20 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
 
     const goPrev = useCallback(() => {
       setSelectionBar(null)
+      onPageTurnRef.current?.()
       void viewRef.current?.goLeft().catch(() => undefined)
     }, [])
 
     const goNext = useCallback(() => {
       setSelectionBar(null)
+      onPageTurnRef.current?.()
       void viewRef.current?.goRight().catch(() => undefined)
     }, [])
 
     const handleSelectToc = useCallback((href: string) => {
       setTocOpen(false)
       setSelectionBar(null)
+      programmaticJumpUntilRef.current = Date.now() + 800
       void viewRef.current?.goTo(href).catch((err: unknown) => {
         console.warn('Failed to jump to TOC item:', err)
       })
@@ -588,16 +661,20 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
 
       let cancelled = false
       let mountedView: FoliateViewElement | null = null
+      initialRelocateDoneRef.current = false
+      programmaticJumpUntilRef.current = Date.now() + 800
 
       const handleKeydown = (event: KeyboardEvent) => {
         if (isTypingTarget(event.target)) return
         if (event.key === 'ArrowLeft') {
           event.preventDefault()
           setSelectionBar(null)
+          onPageTurnRef.current?.()
           void mountedView?.goLeft().catch(() => undefined)
         } else if (event.key === 'ArrowRight') {
           event.preventDefault()
           setSelectionBar(null)
+          onPageTurnRef.current?.()
           void mountedView?.goRight().catch(() => undefined)
         } else if (event.key === 'Escape') {
           setTocOpen(false)
@@ -605,11 +682,35 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
         }
       }
 
+      const handleIframeKeydown = (event: KeyboardEvent) => {
+        handleKeydown(event)
+        if (event.defaultPrevented || isTypingTarget(event.target)) return
+        if (event.ctrlKey || event.metaKey || event.altKey) return
+        const lower = event.key.toLowerCase()
+        if (lower === 'h') {
+          event.preventDefault()
+          onToggleChromeRef.current?.()
+        } else if (lower === 'f') {
+          event.preventDefault()
+          onToggleFullscreenRef.current?.()
+        }
+      }
+
       const handleRelocate = (event: Event) => {
         const detail = (event as CustomEvent<FoliateRelocateDetail>).detail
         if (!detail) return
+        const prevCfi = lastCfiRef.current
         if (detail.cfi) {
           lastCfiRef.current = detail.cfi
+        }
+        if (!initialRelocateDoneRef.current) {
+          initialRelocateDoneRef.current = true
+        } else if (
+          Date.now() > programmaticJumpUntilRef.current &&
+          detail.cfi &&
+          detail.cfi !== prevCfi
+        ) {
+          onPageTurnRef.current?.()
         }
         if (detail.tocItem?.label) {
           lastChapterRef.current = sanitizeText(detail.tocItem.label)
@@ -821,50 +922,61 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           imageCleanups.push(() => svg.removeEventListener('click', onClick))
         }
 
-        const centerClickHandler = (ev: MouseEvent) => {
-          if (ev.defaultPrevented || !onToggleChromeRef.current) return
-          const target = ev.target as Element | null
-          if (
-            target?.closest(
-              'a, button, input, textarea, select, img, svg, [role="button"]',
-            )
-          ) {
+        let pointerStart: {
+          x: number
+          y: number
+          pointerId: number
+          hadSelection: boolean
+        } | null = null
+
+        const pointerdownHandler = (ev: PointerEvent) => {
+          if (ev.button !== 0) {
+            pointerStart = null
             return
           }
-          const sel = doc.defaultView?.getSelection()
-          if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
-            return
-          }
-          const frameEl = doc.defaultView?.frameElement
-          const frameRect = frameEl?.getBoundingClientRect()
-          const viewportX = frameRect
-            ? (frameRect.left + ev.clientX) / Math.max(1, window.innerWidth)
-            : ev.clientX / Math.max(1, doc.defaultView?.innerWidth || 1)
-          const viewportY = frameRect
-            ? (frameRect.top + ev.clientY) / Math.max(1, window.innerHeight)
-            : ev.clientY / Math.max(1, doc.defaultView?.innerHeight || 1)
-          if (
-            viewportX >= 0.25 &&
-            viewportX <= 0.75 &&
-            viewportY >= 0.15 &&
-            viewportY <= 0.85
-          ) {
-            onToggleChromeRef.current()
+          pointerStart = {
+            x: ev.clientX,
+            y: ev.clientY,
+            pointerId: ev.pointerId,
+            hadSelection: hasNonCollapsedSelection(doc.defaultView),
           }
         }
 
-        doc.addEventListener('keydown', handleKeydown)
+        const pointerupHandler = (ev: PointerEvent) => {
+          const start = pointerStart
+          pointerStart = null
+          if (!start || start.pointerId !== ev.pointerId) return
+          if (ev.defaultPrevented || !onToggleChromeRef.current) return
+          if (ev.pointerType === 'mouse' && ev.detail >= 2) return
+          const distance = Math.hypot(ev.clientX - start.x, ev.clientY - start.y)
+          if (distance > TAP_MAX_MOVEMENT_PX) return
+          if (start.hadSelection || hasNonCollapsedSelection(doc.defaultView)) {
+            return
+          }
+          if (isInteractiveClickTarget(ev.target)) return
+          onToggleChromeRef.current()
+        }
+
+        const pointercancelHandler = () => {
+          pointerStart = null
+        }
+
+        doc.addEventListener('keydown', handleIframeKeydown)
         doc.addEventListener('mouseup', mouseupHandler)
         doc.addEventListener('selectionchange', selectionHandler)
-        doc.addEventListener('click', centerClickHandler)
+        doc.addEventListener('pointerdown', pointerdownHandler)
+        doc.addEventListener('pointerup', pointerupHandler)
+        doc.addEventListener('pointercancel', pointercancelHandler)
 
         docEntriesRef.current.push({
           doc,
           index,
-          keydownHandler: handleKeydown,
+          keydownHandler: handleIframeKeydown,
           mouseupHandler,
           selectionHandler,
-          centerClickHandler,
+          pointerdownHandler,
+          pointerupHandler,
+          pointercancelHandler,
           imageCleanups,
           cleanupVisuals,
         })
@@ -913,6 +1025,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           view.style.width = '100%'
           view.style.height = '100%'
           view.style.display = 'block'
+          view.style.overflow = 'hidden'
 
           container.replaceChildren(view)
           mountedView = view
@@ -942,6 +1055,11 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           prevFlowRef.current = initialPrefs.flow
           view.renderer?.setAttribute('flow', initialPrefs.flow)
           view.renderer?.setAttribute('gap', '5%')
+          view.renderer?.setAttribute(
+            'margin',
+            window.innerWidth < 640 ? '16px' : '22px',
+          )
+          view.renderer?.setAttribute('max-block-size', '2000px')
           view.renderer?.setAttribute(
             'max-inline-size',
             `${initialPrefs.maxWidth}px`,
@@ -980,12 +1098,24 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
         }
       }
 
+      const narrowQuery =
+        typeof window.matchMedia === 'function'
+          ? window.matchMedia('(max-width: 639px)')
+          : null
+      const syncMargin = () => {
+        mountedView?.renderer?.setAttribute(
+          'margin',
+          (narrowQuery?.matches ?? window.innerWidth < 640) ? '16px' : '22px',
+        )
+      }
+      narrowQuery?.addEventListener('change', syncMargin)
       window.addEventListener('keydown', handleKeydown)
       void mount()
 
       return () => {
         cancelled = true
         searchGenRef.current += 1
+        narrowQuery?.removeEventListener('change', syncMargin)
         window.removeEventListener('keydown', handleKeydown)
         if (selectionTimerRef.current !== null) {
           window.clearTimeout(selectionTimerRef.current)
@@ -997,7 +1127,9 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           entry.doc.removeEventListener('keydown', entry.keydownHandler)
           entry.doc.removeEventListener('mouseup', entry.mouseupHandler)
           entry.doc.removeEventListener('selectionchange', entry.selectionHandler)
-          entry.doc.removeEventListener('click', entry.centerClickHandler)
+          entry.doc.removeEventListener('pointerdown', entry.pointerdownHandler)
+          entry.doc.removeEventListener('pointerup', entry.pointerupHandler)
+          entry.doc.removeEventListener('pointercancel', entry.pointercancelHandler)
           for (const cleanup of entry.imageCleanups) cleanup()
           entry.cleanupVisuals()
         }
@@ -1073,6 +1205,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
       }
 
       if (flowChanged && savedCfi) {
+        programmaticJumpUntilRef.current = Date.now() + 800
         void view.goTo(savedCfi).catch(() => undefined)
       }
 
@@ -1129,16 +1262,50 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
 
     return (
       <div
-        className="relative flex h-full w-full flex-col overflow-hidden transition-colors duration-200"
+        className="relative h-full w-full overflow-hidden transition-colors duration-200"
         style={{ backgroundColor: palette.pageBg }}
       >
         <div
-          className="relative flex-1 overflow-hidden pb-[68px] pt-[68px]"
-          style={{ backgroundColor: palette.pageBg }}
+          className="absolute inset-0 h-full w-full overflow-hidden"
+          style={{
+            backgroundColor: palette.pageBg,
+            paddingTop: 'env(safe-area-inset-top, 0px)',
+            paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+          }}
+          onPointerDown={(ev) => {
+            if (ev.button !== 0) {
+              outerPointerStartRef.current = null
+              return
+            }
+            outerPointerStartRef.current = {
+              x: ev.clientX,
+              y: ev.clientY,
+              pointerId: ev.pointerId,
+              hadSelection: hasNonCollapsedSelection(window),
+            }
+          }}
+          onPointerUp={(ev) => {
+            const start = outerPointerStartRef.current
+            outerPointerStartRef.current = null
+            if (!start || start.pointerId !== ev.pointerId) return
+            if (ev.defaultPrevented || !onToggleChromeRef.current) return
+            if (ev.pointerType === 'mouse' && ev.detail >= 2) return
+            const distance = Math.hypot(
+              ev.clientX - start.x,
+              ev.clientY - start.y,
+            )
+            if (distance > TAP_MAX_MOVEMENT_PX) return
+            if (start.hadSelection || hasNonCollapsedSelection(window)) return
+            if (isInteractiveClickTarget(ev.target)) return
+            onToggleChromeRef.current()
+          }}
+          onPointerCancel={() => {
+            outerPointerStartRef.current = null
+          }}
         >
           <div
             ref={containerRef}
-            className="h-full w-full"
+            className="h-full w-full overflow-hidden"
             aria-label={book.title}
           />
 
@@ -1185,7 +1352,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
                 onClick={() => void handleHighlightSelection('amber', true)}
                 className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-forest-text hover:bg-forest-elevated"
               >
-                <StickyNote className="h-3.5 w-3.5 text-amber-300" />
+                <StickyNote className="h-3.5 w-3.5 text-status-warn" />
                 Note
               </button>
               <button
@@ -1209,9 +1376,9 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
                     })
                     setSelectionBar(null)
                   }}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-emerald-200 hover:bg-forest-elevated"
+                  className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-status-ok hover:bg-forest-elevated"
                 >
-                  <BookOpen className="h-3.5 w-3.5 text-emerald-300" />
+                  <BookOpen className="h-3.5 w-3.5 text-status-ok" />
                   Define
                 </button>
               )}
@@ -1219,7 +1386,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           )}
 
           {tocOpen && (
-            <div className="absolute inset-x-0 bottom-[60px] top-[60px] z-20 flex">
+            <div className="absolute inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] top-[calc(60px+env(safe-area-inset-top))] z-20 flex">
               <div
                 className="flex h-full w-80 max-w-[85vw] flex-col border-r border-forest-border bg-forest-bg/95 shadow-2xl backdrop-blur"
                 role="dialog"
@@ -1272,6 +1439,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
               onCancel={cancelInBookSearch}
               onSelect={(res) => {
                 if (res.cfi) {
+                  programmaticJumpUntilRef.current = Date.now() + 800
                   void viewRef.current?.goTo(res.cfi).catch(() => undefined)
                 }
               }}
@@ -1297,7 +1465,19 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
 
         <footer
           aria-hidden={!chromeVisible}
-          className={`absolute inset-x-0 bottom-0 z-10 flex h-[60px] items-center justify-between border-t border-forest-border bg-forest-bg/95 px-3 text-xs text-forest-muted backdrop-blur transition-all duration-200 sm:px-4 ${
+          onMouseEnter={() => {
+            if (chromeVisible) onFooterHoverChange?.(true)
+          }}
+          onMouseLeave={() => onFooterHoverChange?.(false)}
+          onFocusCapture={() => {
+            if (chromeVisible) onFooterFocusChange?.(true)
+          }}
+          onBlurCapture={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+              onFooterFocusChange?.(false)
+            }
+          }}
+          className={`absolute inset-x-0 bottom-0 z-10 flex h-[calc(60px+env(safe-area-inset-bottom))] items-center justify-between border-t border-forest-border/80 bg-forest-bg/85 px-3 pb-[env(safe-area-inset-bottom)] text-xs text-forest-muted backdrop-blur-md transition-all duration-200 sm:px-4 ${
             chromeVisible
               ? 'translate-y-0 opacity-100'
               : 'pointer-events-none translate-y-full opacity-0'

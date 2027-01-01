@@ -138,7 +138,7 @@ export function AnalyticsModal({
               <span>Computing local insights…</span>
             </div>
           ) : error ? (
-            <div className="rounded-xl border border-red-500/30 bg-red-950/30 p-4 text-xs text-red-200">
+            <div className="rounded-xl border border-status-danger-border bg-status-danger-bg p-4 text-xs text-status-danger">
               {error}
             </div>
           ) : (
@@ -161,7 +161,7 @@ export function AnalyticsModal({
 
                 <div className="rounded-xl border border-forest-border bg-forest-bg/70 p-3.5">
                   <div className="flex items-center gap-1.5 text-[11px] font-medium text-forest-muted">
-                    <Flame className="h-3.5 w-3.5 text-amber-400" />
+                    <Flame className="h-3.5 w-3.5 text-status-warn" />
                     Streak
                   </div>
                   <p className="mt-1.5 text-xl font-semibold tabular-nums text-forest-text">
@@ -178,7 +178,7 @@ export function AnalyticsModal({
 
                 <div className="rounded-xl border border-forest-border bg-forest-bg/70 p-3.5">
                   <div className="flex items-center gap-1.5 text-[11px] font-medium text-forest-muted">
-                    <Clock className="h-3.5 w-3.5 text-emerald-400" />
+                    <Clock className="h-3.5 w-3.5 text-status-ok" />
                     Total Time Read
                   </div>
                   <p className="mt-1.5 text-xl font-semibold tabular-nums text-forest-text">

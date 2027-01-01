@@ -44,7 +44,7 @@ export function InBookSearchDrawer({
   }
 
   return (
-    <div className="absolute inset-x-0 bottom-[60px] top-[60px] z-30 flex justify-end">
+    <div className="absolute inset-x-0 bottom-[calc(60px+env(safe-area-inset-bottom))] top-[calc(60px+env(safe-area-inset-top))] z-30 flex justify-end">
       <button
         type="button"
         aria-label="Close in-book search"
@@ -97,7 +97,7 @@ export function InBookSearchDrawer({
             ) : (
               <button
                 type="submit"
-                className="rounded-lg bg-forest-accent px-3 py-1.5 text-xs font-semibold text-forest-bg hover:bg-forest-accent-hover"
+                className="rounded-lg bg-forest-accent px-3 py-1.5 text-xs font-semibold text-forest-on-accent hover:bg-forest-accent-hover"
               >
                 Find
               </button>
@@ -158,7 +158,7 @@ export function InBookSearchDrawer({
               </div>
               <p className="leading-relaxed text-forest-muted">
                 <span>{item.pre}</span>
-                <mark className="rounded bg-amber-400/30 px-0.5 text-amber-100">
+                <mark className="rounded bg-status-warn-bg px-0.5 text-status-warn">
                   {item.match}
                 </mark>
                 <span>{item.post}</span>

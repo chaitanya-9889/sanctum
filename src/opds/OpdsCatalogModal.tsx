@@ -553,7 +553,7 @@ export function OpdsCatalogModal({
                   className="w-full rounded-md border border-forest-border bg-forest-bg px-2 py-1 text-forest-text outline-none focus:border-forest-accent"
                 />
                 {addError && (
-                  <p className="text-[11px] text-red-300">{addError}</p>
+                  <p className="text-[11px] text-status-danger">{addError}</p>
                 )}
                 <div className="flex justify-end gap-1.5">
                   <button
@@ -568,7 +568,7 @@ export function OpdsCatalogModal({
                   </button>
                   <button
                     type="submit"
-                    className="rounded bg-forest-accent px-2.5 py-1 font-medium text-forest-bg hover:bg-forest-accent-hover"
+                    className="rounded bg-forest-accent px-2.5 py-1 font-medium text-forest-on-accent hover:bg-forest-accent-hover"
                   >
                     Save
                   </button>
@@ -606,7 +606,7 @@ export function OpdsCatalogModal({
                         onClick={() => void handleDeleteCustomCatalog(cat.id)}
                         aria-label={`Remove ${cat.name}`}
                         title="Remove custom catalog"
-                        className="rounded p-1 text-forest-dim hover:bg-red-500/15 hover:text-red-300"
+                        className="rounded p-1 text-forest-dim hover:bg-status-danger-bg hover:text-status-danger"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -665,7 +665,7 @@ export function OpdsCatalogModal({
                   <button
                     type="submit"
                     disabled={loading || !searchQuery.trim()}
-                    className="rounded-lg bg-forest-accent px-3 py-1.5 text-xs font-medium text-forest-bg hover:bg-forest-accent-hover disabled:opacity-40"
+                    className="rounded-lg bg-forest-accent px-3 py-1.5 text-xs font-medium text-forest-on-accent hover:bg-forest-accent-hover disabled:opacity-40"
                   >
                     Search
                   </button>
@@ -680,16 +680,16 @@ export function OpdsCatalogModal({
                   <span>Loading catalog feed…</span>
                 </div>
               ) : error ? (
-                <div className="mx-auto max-w-lg rounded-xl border border-amber-500/30 bg-amber-950/25 p-5 text-sm text-amber-100">
+                <div className="mx-auto max-w-lg rounded-xl border border-status-warn-border bg-status-warn-bg p-5 text-sm text-status-warn">
                   <div className="flex items-start gap-2.5">
-                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
+                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-status-warn" />
                     <div className="space-y-2">
-                      <h3 className="font-semibold text-amber-200">
+                      <h3 className="font-semibold text-status-warn">
                         {error.isCorsOrNetwork
                           ? 'Catalog blocked by browser CORS or offline'
                           : 'Could not load catalog'}
                       </h3>
-                      <p className="text-xs leading-relaxed text-amber-100/85">
+                      <p className="text-xs leading-relaxed text-status-warn">
                         {error.message}
                       </p>
                       {error.isCorsOrNetwork && (
@@ -793,7 +793,7 @@ export function OpdsCatalogModal({
                               <div className="flex flex-wrap items-center gap-1.5">
                                 {action?.status === 'imported' ? (
                                   <>
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-300">
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-status-ok">
                                       <CheckCircle2 className="h-3.5 w-3.5" />
                                       Imported
                                     </span>
@@ -803,7 +803,7 @@ export function OpdsCatalogModal({
                                         onClose()
                                         onOpenBook(action.book)
                                       }}
-                                      className="inline-flex items-center gap-1 rounded-md bg-forest-accent px-2.5 py-1 text-[11px] font-medium text-forest-bg hover:bg-forest-accent-hover"
+                                      className="inline-flex items-center gap-1 rounded-md bg-forest-accent px-2.5 py-1 text-[11px] font-medium text-forest-on-accent hover:bg-forest-accent-hover"
                                     >
                                       <BookOpen className="h-3 w-3" />
                                       Open Book
@@ -825,7 +825,7 @@ export function OpdsCatalogModal({
                                             primaryLink,
                                           )
                                         }
-                                        className="rounded-md bg-forest-accent px-2.5 py-1 text-[11px] font-semibold text-forest-bg hover:bg-forest-accent-hover"
+                                        className="rounded-md bg-forest-accent px-2.5 py-1 text-[11px] font-semibold text-forest-on-accent hover:bg-forest-accent-hover"
                                       >
                                         Import {primaryLink.formatLabel}
                                       </button>
@@ -850,7 +850,7 @@ export function OpdsCatalogModal({
                                       </span>
                                     )}
                                     {action?.status === 'error' && (
-                                      <span className="text-[11px] text-amber-300">
+                                      <span className="text-[11px] text-status-warn">
                                         {action.message}
                                       </span>
                                     )}
