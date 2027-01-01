@@ -35,6 +35,7 @@ import {
   sanitizeText,
 } from '../security/sanitizer'
 import { saveProgress } from '../storage/db'
+import { useAppTheme } from '../theme/appThemes'
 import type {
   AnnotationRecord,
   BookRecord,
@@ -54,7 +55,8 @@ import {
 import {
   buildReaderCss,
   isDarkReaderTheme,
-  READER_THEME_PALETTES,
+  resolveEffectiveReaderTheme,
+  resolveReaderPalette,
 } from './readerStyles'
 import {
   applyVisualSafeDarkMode,
@@ -466,6 +468,13 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
       annotationsRef.current = annotations
     }, [annotations])
 
+    const { themeId: appThemeId } = useAppTheme()
+    const appThemeIdRef = useRef(appThemeId)
+
+    useEffect(() => {
+      appThemeIdRef.current = appThemeId
+    }, [appThemeId])
+
     useEffect(() => {
       preferencesRef.current = preferences
     }, [preferences])
@@ -818,10 +827,13 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
         stripResidualScripts(doc)
 
         const currentPrefs = preferencesRef.current
+        const currentAppTheme = appThemeIdRef.current
         const enableVisualSafe =
-          isDarkReaderTheme(currentPrefs.theme) && currentPrefs.visualSafeDark
+          isDarkReaderTheme(
+            resolveEffectiveReaderTheme(currentPrefs, currentAppTheme),
+          ) && currentPrefs.visualSafeDark
         const cleanupVisuals = applyVisualSafeDarkMode(doc, enableVisualSafe)
-        enforceThemeContrast(doc, currentPrefs)
+        enforceThemeContrast(doc, currentPrefs, currentAppTheme)
 
         const updateSelection = () => {
           const sel = doc.defaultView?.getSelection()
@@ -1190,17 +1202,19 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
 
       renderer.setAttribute('flow', preferences.flow)
       renderer.setAttribute('max-inline-size', `${preferences.maxWidth}px`)
-      renderer.setStyles?.(buildReaderCss(preferences))
+      renderer.setStyles?.(buildReaderCss(preferences, appThemeId))
 
       const enableVisualSafe =
-        isDarkReaderTheme(preferences.theme) && preferences.visualSafeDark
+        isDarkReaderTheme(
+          resolveEffectiveReaderTheme(preferences, appThemeId),
+        ) && preferences.visualSafeDark
       pruneDetachedDocs()
       const tempCleanups: Array<() => void> = []
       const contents = renderer.getContents?.() ?? []
       for (const item of contents) {
         if (item.doc && item.doc.isConnected) {
           tempCleanups.push(applyVisualSafeDarkMode(item.doc, enableVisualSafe))
-          enforceThemeContrast(item.doc, preferences)
+          enforceThemeContrast(item.doc, preferences, appThemeId)
         }
       }
 
@@ -1214,7 +1228,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
           cleanup()
         }
       }
-    }, [error, loading, preferences, pruneDetachedDocs])
+    }, [appThemeId, error, loading, preferences, pruneDetachedDocs])
 
     const handleHighlightSelection = async (
       color: HighlightColor,
@@ -1258,7 +1272,7 @@ export const EpubReader = forwardRef<EpubReaderHandle, EpubReaderProps>(
       setSelectionBar(null)
     }
 
-    const palette = READER_THEME_PALETTES[preferences.theme]
+    const palette = resolveReaderPalette(preferences, appThemeId)
 
     return (
       <div

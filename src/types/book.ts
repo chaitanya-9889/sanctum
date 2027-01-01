@@ -57,6 +57,7 @@ export type PdfTheme = 'original' | 'sepia' | 'dark'
 
 export interface ReaderPreferences {
   theme: ReaderTheme
+  followAppTheme?: boolean
   fontFamily: ReaderFontFamily
   fontSize: number
   lineHeight: number
@@ -70,6 +71,7 @@ export interface ReaderPreferences {
 
 export const DEFAULT_READER_PREFERENCES: ReaderPreferences = {
   theme: 'dark',
+  followAppTheme: true,
   fontFamily: 'literary',
   fontSize: 105,
   lineHeight: 1.65,

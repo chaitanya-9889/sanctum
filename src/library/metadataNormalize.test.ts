@@ -3,6 +3,7 @@ import type { BookRecord, ReadingProgress } from '../types/book'
 import {
   getBookMetadataBackfillPatch,
   normalizeAuthorName,
+  parseFilenameMetadata,
   resolveAutoReadingStatus,
   shouldAutoPromoteToReading,
   splitTitleSubtitle,
@@ -84,6 +85,65 @@ describe('metadataNormalize', () => {
       expect(splitTitleSubtitle('12:30 from Croydon')).toEqual({
         title: '12:30 from Croydon',
         subtitle: null,
+      })
+    })
+  })
+
+  describe('parseFilenameMetadata', () => {
+    it('parses hyphenated and underscored "by <author>" filenames with smart title casing', () => {
+      expect(
+        parseFilenameMetadata('the-psychology-of-money-by-morgan-housel.epub'),
+      ).toEqual({
+        title: 'The Psychology of Money',
+        author: 'Morgan Housel',
+      })
+      expect(
+        parseFilenameMetadata('atomic_habits_by_james_clear.pdf'),
+      ).toEqual({
+        title: 'Atomic Habits',
+        author: 'James Clear',
+      })
+      expect(
+        parseFilenameMetadata('THE-MYTHICAL-MAN-MONTH-BY-FRED-BROOKS.EPUB'),
+      ).toEqual({
+        title: 'The Mythical Man Month',
+        author: 'Fred Brooks',
+      })
+    })
+
+    it('splits on the last " by " separator when the title contains "by"', () => {
+      expect(
+        parseFilenameMetadata('step-by-step-guide-by-jane-doe.epub'),
+      ).toEqual({
+        title: 'Step by Step Guide',
+        author: 'Jane Doe',
+      })
+      const leadingBy = parseFilenameMetadata('by-the-river.pdf')
+      expect(leadingBy.title).toBe('By the River')
+      expect(leadingBy.author).toBeUndefined()
+    })
+
+    it('returns undefined author when no " by " separator exists', () => {
+      const parsed = parseFilenameMetadata('deep-work.pdf')
+      expect(parsed.title).toBe('Deep Work')
+      expect(parsed.author).toBeUndefined()
+    })
+
+    it('preserves intentional mixed-case titles and authors', () => {
+      expect(
+        parseFilenameMetadata('iOS Programming by Matt Neuburg.epub'),
+      ).toEqual({
+        title: 'iOS Programming',
+        author: 'Matt Neuburg',
+      })
+    })
+
+    it('normalizes parsed author names and strips only supported book extensions', () => {
+      expect(
+        parseFilenameMetadata('dr.jekyll-by-stevenson, robert.epub'),
+      ).toEqual({
+        title: 'Dr.jekyll',
+        author: 'Robert Stevenson',
       })
     })
   })
