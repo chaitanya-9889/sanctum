@@ -42,7 +42,6 @@ import { sanitizeText } from '../security/sanitizer'
 import { getSetting, setSetting } from '../storage/db'
 import {
   SUPPORTED_EXTENSIONS,
-  type BookFormat,
   type BookMetadataPatch,
   type BookRecord,
   type BookStatus,
@@ -73,6 +72,7 @@ import {
   EmberCardRibbon,
   ThemeBrandLogo,
   ThemeEmptyIllustration,
+  ThemeFallbackCover,
   ThemeHeaderAmbient,
   ThemeLibraryBackdrop,
   ThemeReadingProgress,
@@ -123,15 +123,6 @@ interface LibraryViewProps {
   vocabDueCount: number
   onOpenBook: (book: BookRecord) => void
   onDeleteBook: (book: BookRecord) => Promise<void>
-}
-
-const COVER_GRADIENTS: Record<BookFormat, string> = {
-  epub: 'from-forest-elevated via-forest-accent/12 to-forest-surface',
-  pdf: 'from-forest-elevated via-status-danger-bg to-forest-surface',
-  mobi: 'from-forest-elevated via-status-ok-bg to-forest-surface',
-  azw3: 'from-forest-elevated via-forest-accent/16 to-forest-surface',
-  fb2: 'from-forest-elevated via-forest-surface to-forest-bg',
-  cbz: 'from-forest-elevated via-status-warn-bg to-forest-surface',
 }
 
 const STATUS_BADGE_STYLES: Record<BookStatus, string> = {
@@ -188,24 +179,32 @@ function ImportToast({
       ? `Imported ${result.imported.length} book${result.imported.length === 1 ? '' : 's'}`
       : 'No new books imported'
 
+  const hasErrors = result.errors.length > 0
+
   return (
     <div
       role="status"
-      className={`fixed bottom-4 left-1/2 z-50 w-[min(92vw,30rem)] -translate-x-1/2 rounded-xl border px-4 py-3 text-sm shadow-2xl backdrop-blur ${
-        hasIssues
-          ? 'border-status-warn-border bg-forest-surface/95 text-status-warn'
-          : 'border-status-ok-border bg-forest-surface/95 text-status-ok'
+      className={`fixed bottom-4 left-1/2 z-50 flex w-[min(92vw,30rem)] -translate-x-1/2 items-center justify-between gap-3 rounded-xl border border-l-[3px] py-1.5 pl-4 pr-1.5 text-sm shadow-xl backdrop-blur ${
+        hasErrors
+          ? 'border-status-danger-border border-l-status-danger bg-forest-surface/95 text-forest-text'
+          : hasIssues
+            ? 'border-status-warn-border border-l-status-warn bg-forest-surface/95 text-forest-text'
+            : 'border-forest-border border-l-forest-accent bg-forest-surface/95 text-forest-text'
       }`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+        {hasErrors ? (
+          <ShieldAlert className="h-4 w-4 shrink-0 text-status-danger" />
+        ) : hasIssues ? (
+          <ShieldAlert className="h-4 w-4 shrink-0 text-status-warn" />
+        ) : (
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-forest-accent" />
+        )}
+        <div className="min-w-0 flex-1 space-y-0.5 leading-snug">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            {hasIssues ? (
-              <ShieldAlert className="h-4 w-4 shrink-0 text-status-warn" />
-            ) : (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-status-ok" />
-            )}
-            <span className="font-medium">{primaryMessage}</span>
+            <span className="font-medium text-forest-text">
+              {primaryMessage}
+            </span>
             {result.duplicates.length > 0 && (
               <span className="rounded bg-forest-elevated px-1.5 py-0.5 text-[11px] text-forest-muted">
                 {result.duplicates.length} duplicate
@@ -225,7 +224,7 @@ function ImportToast({
           </div>
 
           {totalSkipped > 0 && hasIssues && (
-            <p className="truncate pl-6 text-xs text-forest-muted/90">
+            <p className="truncate text-xs leading-snug text-forest-muted">
               {result.items
                 .filter((item) => item.status !== 'imported')
                 .slice(0, 2)
@@ -234,16 +233,16 @@ function ImportToast({
             </p>
           )}
         </div>
-
-        <button
-          type="button"
-          onClick={onDismiss}
-          aria-label="Dismiss notification"
-          className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text -my-1.5 -mr-2"
-        >
-          <X className="h-4 w-4" />
-        </button>
       </div>
+
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss notification"
+        className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text"
+      >
+        <X className="h-4 w-4" />
+      </button>
     </div>
   )
 }
@@ -288,7 +287,14 @@ export function LibraryView({
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const moreMenuRef = useRef<HTMLDivElement | null>(null)
   const storagePopoverRef = useRef<HTMLDivElement | null>(null)
+  const statusTabsRef = useRef<HTMLDivElement | null>(null)
   const dragDepthRef = useRef(0)
+
+  const [statusScrollState, setStatusScrollState] = useState({
+    canScrollLeft: false,
+    canScrollRight: false,
+    isScrollable: false,
+  })
 
   const [isDragging, setIsDragging] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -312,6 +318,41 @@ export function LibraryView({
   const [filters, setFilters] = useState<LibraryFilterState>(
     DEFAULT_LIBRARY_FILTER_STATE,
   )
+
+  const updateStatusScrollState = useCallback(() => {
+    const el = statusTabsRef.current
+    if (!el) return
+    const isScrollable = el.scrollWidth > el.clientWidth + 2
+    const canScrollLeft = isScrollable && el.scrollLeft > 2
+    const canScrollRight =
+      isScrollable && el.scrollLeft + el.clientWidth < el.scrollWidth - 2
+    setStatusScrollState((prev) =>
+      prev.canScrollLeft === canScrollLeft &&
+      prev.canScrollRight === canScrollRight &&
+      prev.isScrollable === isScrollable
+        ? prev
+        : { canScrollLeft, canScrollRight, isScrollable },
+    )
+  }, [])
+
+  useEffect(() => {
+    if (books.length === 0) return
+    const el = statusTabsRef.current
+    if (!el) return
+    updateStatusScrollState()
+    el.addEventListener('scroll', updateStatusScrollState, { passive: true })
+    window.addEventListener('resize', updateStatusScrollState)
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => updateStatusScrollState())
+        : null
+    observer?.observe(el)
+    return () => {
+      el.removeEventListener('scroll', updateStatusScrollState)
+      window.removeEventListener('resize', updateStatusScrollState)
+      observer?.disconnect()
+    }
+  }, [books.length, updateStatusScrollState])
 
   useEffect(() => {
     let cancelled = false
@@ -943,7 +984,10 @@ export function LibraryView({
 
         {books.length === 0 ? (
           <div className="flex flex-1 items-center justify-center py-12">
-            <div className="flex w-full max-w-xl flex-col items-center rounded-2xl border border-dashed border-forest-border bg-forest-surface/85 px-6 py-12 text-center backdrop-blur sm:px-8">
+            <div
+              data-dragging={isDragging ? 'true' : undefined}
+              className="sanctum-empty-dropzone flex w-full max-w-xl flex-col items-center rounded-2xl border border-dashed border-forest-border bg-forest-surface/85 px-6 py-12 text-center backdrop-blur transition-colors sm:px-8"
+            >
               <ThemeEmptyIllustration themeId={themeId} />
               <h2 className="mt-4 text-lg font-semibold text-forest-text">
                 {theme.emptyHeading}
@@ -966,7 +1010,7 @@ export function LibraryView({
                   type="button"
                   disabled={anyBusy}
                   onClick={() => void onTrySampleBook()}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-forest-border bg-forest-bg/70 px-4 text-sm font-medium text-forest-accent-hover transition-colors hover:border-forest-accent/50 hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-60"
+                  className="sanctum-empty-sample-btn inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-forest-border bg-forest-bg/70 px-4 text-sm font-medium text-forest-accent-hover transition-colors hover:border-forest-accent/50 hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Sparkles className="h-4 w-4" />
                   Try a sample book
@@ -1013,35 +1057,65 @@ export function LibraryView({
                 </button>
               </div>
 
-              <div
-                className="flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap"
-                role="tablist"
-                aria-label="Reading status"
-              >
-                {STATUS_TABS.map((tab) => {
-                  const active = filters.status === tab.id
-                  return (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={active}
-                      onClick={() =>
-                        setFilters((prev) => ({ ...prev, status: tab.id }))
-                      }
-                      className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors ${
-                        active
-                          ? 'border-forest-accent bg-forest-elevated text-forest-text'
-                          : 'border-forest-border bg-forest-surface text-forest-muted hover:bg-forest-elevated hover:text-forest-text'
-                      }`}
-                    >
-                      <span>{tab.label}</span>
-                      <span className="tabular-nums text-[11px] opacity-75">
-                        {statusCounts[tab.id]}
-                      </span>
-                    </button>
-                  )
-                })}
+              <div className="relative min-w-0">
+                <div
+                  ref={statusTabsRef}
+                  className={`flex flex-nowrap gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap ${
+                    statusScrollState.isScrollable ? 'pr-6' : ''
+                  }`}
+                  style={
+                    statusScrollState.canScrollLeft &&
+                    statusScrollState.canScrollRight
+                      ? {
+                          maskImage:
+                            'linear-gradient(to right, transparent 0px, black 28px, black calc(100% - 34px), transparent 100%)',
+                          WebkitMaskImage:
+                            'linear-gradient(to right, transparent 0px, black 28px, black calc(100% - 34px), transparent 100%)',
+                        }
+                      : statusScrollState.canScrollLeft
+                        ? {
+                            maskImage:
+                              'linear-gradient(to right, transparent 0px, black 28px, black 100%)',
+                            WebkitMaskImage:
+                              'linear-gradient(to right, transparent 0px, black 28px, black 100%)',
+                          }
+                        : statusScrollState.canScrollRight
+                          ? {
+                              maskImage:
+                                'linear-gradient(to right, black 0px, black calc(100% - 34px), transparent 100%)',
+                              WebkitMaskImage:
+                                'linear-gradient(to right, black 0px, black calc(100% - 34px), transparent 100%)',
+                            }
+                          : undefined
+                  }
+                  role="tablist"
+                  aria-label="Reading status"
+                >
+                  {STATUS_TABS.map((tab) => {
+                    const active = filters.status === tab.id
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() =>
+                          setFilters((prev) => ({ ...prev, status: tab.id }))
+                        }
+                        className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors ${
+                          active
+                            ? 'border-forest-accent bg-forest-elevated text-forest-text'
+                            : 'border-forest-border bg-forest-surface text-forest-muted hover:bg-forest-elevated hover:text-forest-text'
+                        }`}
+                      >
+                        <span>{tab.label}</span>
+                        <span className="tabular-nums text-[11px] opacity-75">
+                          {statusCounts[tab.id]}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
 
               {filtersOpen && (
@@ -1300,19 +1374,10 @@ export function LibraryView({
                               loading="lazy"
                             />
                           ) : (
-                            <div
-                              className={`flex h-full w-full flex-col justify-between bg-gradient-to-br p-4 ${COVER_GRADIENTS[book.format]}`}
-                            >
-                              <div className="space-y-1.5">
-                                <p className="line-clamp-4 text-sm font-semibold leading-snug text-forest-text">
-                                  {mainTitle}
-                                </p>
-                                <p className="line-clamp-2 text-xs text-forest-muted">
-                                  {displayAuthor}
-                                </p>
-                              </div>
-                              <div className="h-px w-8 bg-forest-accent-hover/50" />
-                            </div>
+                            <ThemeFallbackCover
+                              themeId={themeId}
+                              title={mainTitle}
+                            />
                           )}
 
                           {isLinked && (
@@ -1637,9 +1702,9 @@ export function LibraryView({
       {!lastImportResult && coverRefreshMessage && (
         <div
           role="status"
-          className="fixed bottom-4 left-1/2 z-50 flex w-[min(92vw,28rem)] -translate-x-1/2 items-center justify-between gap-3 rounded-xl border border-forest-accent/40 bg-forest-bg/95 px-4 py-2.5 text-sm text-forest-text shadow-2xl backdrop-blur"
+          className="fixed bottom-4 left-1/2 z-50 flex w-[min(92vw,28rem)] -translate-x-1/2 items-center justify-between gap-3 rounded-xl border border-l-[3px] border-forest-border border-l-forest-accent bg-forest-surface/95 py-1.5 pl-4 pr-1.5 text-sm text-forest-text shadow-xl backdrop-blur"
         >
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5 leading-snug">
             <ImagePlus className="h-4 w-4 shrink-0 text-forest-accent" />
             <span>{coverRefreshMessage}</span>
           </div>
@@ -1647,7 +1712,7 @@ export function LibraryView({
             type="button"
             onClick={onDismissCoverRefreshMessage}
             aria-label="Dismiss cover scan notification"
-            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-forest-accent-hover/80 transition-colors hover:bg-forest-elevated hover:text-forest-text -my-1.5 -mr-2"
+            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-forest-muted transition-colors hover:bg-forest-elevated hover:text-forest-text"
           >
             <X className="h-4 w-4" />
           </button>

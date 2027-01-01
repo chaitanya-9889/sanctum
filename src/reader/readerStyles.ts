@@ -124,6 +124,17 @@ export function resolveEffectiveReaderTheme(
   return APP_THEMES[appThemeId].isDark ? 'dark' : 'light'
 }
 
+export function resolveEffectivePdfTheme(
+  preferences: Pick<ReaderPreferences, 'pdfTheme' | 'followAppTheme'>,
+  appThemeId?: AppThemeId,
+): ReaderPreferences['pdfTheme'] {
+  const followApp = preferences.followAppTheme !== false
+  if (followApp && appThemeId) {
+    return APP_THEMES[appThemeId].isDark ? 'dark' : 'original'
+  }
+  return preferences.pdfTheme
+}
+
 export function resolveReaderPalette(
   preferences: Pick<ReaderPreferences, 'theme' | 'followAppTheme'>,
   appThemeId: AppThemeId,

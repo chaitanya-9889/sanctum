@@ -141,7 +141,7 @@
   --sanctum-bg: #fdf5f5;
   --sanctum-surface: #ffffff;
   --sanctum-surface-elevated: #f9ecef;
-  --sanctum-border: #f0dce1;
+  --sanctum-border: #e6c9d2;
   --sanctum-border-subtle: #f5e1e6;
   --sanctum-track: #f5e1e6;
   --sanctum-text: #332428;
@@ -164,6 +164,26 @@
   --sanctum-danger-text: #991b1b;
   --sanctum-danger-bg: rgba(220, 38, 38, 0.09);
   --sanctum-danger-border: rgba(153, 27, 27, 0.26);
+}
+
+:root[data-theme='sakura'] .sanctum-empty-dropzone {
+  background-color: rgba(250, 236, 240, 0.86);
+  border-color: #ebd4dc;
+  box-shadow: 0 4px 20px rgba(51, 36, 40, 0.05);
+}
+
+:root[data-theme='sakura'] .sanctum-empty-dropzone[data-dragging='true'] {
+  border-color: #a63a63;
+}
+
+:root[data-theme='sakura'] .sanctum-empty-sample-btn {
+  background-color: #ffffff;
+  border-color: #e8cfd7;
+}
+
+:root[data-theme='sakura'] .sanctum-empty-sample-btn:hover {
+  background-color: #fdf5f7;
+  border-color: #a63a63;
 }
 
 :root[data-reader-theme='sepia'] {
@@ -332,7 +352,22 @@ foliate-view::part(foot) {
     opacity: 0.15;
   }
   50% {
-    opacity: 0.95;
+    opacity: 0.55;
+  }
+}
+
+@keyframes sanctum-steam-rise {
+  0% {
+    opacity: 0.12;
+    transform: translate3d(0, 2px, 0);
+  }
+  45% {
+    opacity: 0.42;
+    transform: translate3d(0, -2px, 0);
+  }
+  100% {
+    opacity: 0.12;
+    transform: translate3d(0, -6px, 0);
   }
 }
 
@@ -487,6 +522,13 @@ foliate-view::part(foot) {
 
 .sanctum-lamp-bulb {
   animation: sanctum-bulb-pulse 6.5s ease-in-out infinite;
+}
+
+.sanctum-steam-wisp {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: sanctum-steam-rise 7s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 .sanctum-sun-shine-outer {
@@ -660,7 +702,13 @@ foliate-view::part(foot) {
   }
   .sanctum-lamp-bulb {
     animation: none;
-    opacity: 0.55;
+    opacity: 0.35;
+  }
+  .sanctum-steam-wisp {
+    animation: none !important;
+    opacity: 0.36;
+    transform: none;
+    will-change: auto;
   }
   .sanctum-cloud {
     animation: none !important;

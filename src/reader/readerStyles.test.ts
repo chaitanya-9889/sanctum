@@ -7,6 +7,7 @@ import {
   AUTO_DARK_READER_PALETTES,
   buildReaderCss,
   READER_THEME_PALETTES,
+  resolveEffectivePdfTheme,
   resolveEffectiveReaderTheme,
   resolveReaderPalette,
 } from './readerStyles'
@@ -249,6 +250,31 @@ describe('app-theme matched reader page resolution', () => {
       expect(buildReaderCss(manualMidnight, appTheme)).toContain(
         READER_THEME_PALETTES.midnight.pageBg,
       )
+    }
+  })
+
+  it('auto-matches PDF display theme to the active app theme and preserves manual overrides', () => {
+    const autoPrefs = { ...DEFAULT_READER_PREFERENCES, followAppTheme: true }
+    expect(resolveEffectivePdfTheme(autoPrefs, 'sakura')).toBe('original')
+    expect(resolveEffectivePdfTheme(autoPrefs, 'meadow')).toBe('original')
+    expect(resolveEffectivePdfTheme(autoPrefs, 'forest')).toBe('dark')
+    expect(resolveEffectivePdfTheme(autoPrefs, 'ember')).toBe('dark')
+
+    const autoUnset = { ...DEFAULT_READER_PREFERENCES, followAppTheme: undefined }
+    expect(resolveEffectivePdfTheme(autoUnset, 'sakura')).toBe('original')
+    expect(resolveEffectivePdfTheme(autoUnset, 'forest')).toBe('dark')
+
+    for (const manualPdfTheme of ['sepia', 'original', 'dark'] as const) {
+      const manualPrefs = {
+        ...DEFAULT_READER_PREFERENCES,
+        pdfTheme: manualPdfTheme,
+        followAppTheme: false,
+      }
+      for (const appTheme of ['forest', 'ember', 'meadow', 'sakura'] as const) {
+        expect(resolveEffectivePdfTheme(manualPrefs, appTheme)).toBe(
+          manualPdfTheme,
+        )
+      }
     }
   })
 })

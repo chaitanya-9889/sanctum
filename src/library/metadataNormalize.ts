@@ -217,6 +217,55 @@ export function parseFilenameMetadata(
   return author ? { title, author } : { title }
 }
 
+const LEADING_ARTICLES = new Set(['a', 'an', 'the'])
+const INITIALS_SKIP_WORDS = new Set([
+  'a',
+  'an',
+  'the',
+  'of',
+  'and',
+  'or',
+  'in',
+  'on',
+  'at',
+  'to',
+  'for',
+  'by',
+  'with',
+])
+
+/**
+ * Derives a compact 1–2 character uppercase monogram from a book's main title,
+ * skipping leading articles (a/an/the) when additional words exist and favoring
+ * significant words for the second initial.
+ */
+export function getBookInitials(title: string): string {
+  const tokens = title.match(/[\p{L}\p{N}]+/gu) ?? []
+  const rawFirst = tokens[0]
+  if (!rawFirst) return ''
+
+  const withoutLeading =
+    tokens.length > 1 && LEADING_ARTICLES.has(rawFirst.toLowerCase())
+      ? tokens.slice(1)
+      : tokens
+
+  const first = withoutLeading[0]
+  if (!first) return ''
+  if (withoutLeading.length === 1) {
+    return Array.from(first)[0]?.toUpperCase() ?? ''
+  }
+
+  const second =
+    withoutLeading
+      .slice(1)
+      .find((word) => !INITIALS_SKIP_WORDS.has(word.toLowerCase())) ??
+    withoutLeading[1]
+
+  const firstChar = Array.from(first)[0]?.toUpperCase() ?? ''
+  const secondChar = second ? (Array.from(second)[0]?.toUpperCase() ?? '') : ''
+  return `${firstChar}${secondChar}`
+}
+
 export function getBookMetadataBackfillPatch(
   book: BookRecord,
   progress: ReadingProgress | undefined,

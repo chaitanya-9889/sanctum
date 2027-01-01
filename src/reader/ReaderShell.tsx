@@ -9,7 +9,6 @@ import {
   FolderX,
   GraduationCap,
   Highlighter,
-  List,
   Loader2,
   Maximize2,
   Minimize2,
@@ -1041,22 +1040,6 @@ export function ReaderShell({
             )}
           </button>
 
-          {book.format !== 'pdf' && (
-            <button
-              type="button"
-              disabled={loading || Boolean(error)}
-              onClick={() => {
-                setChromeVisible(true)
-                epubRef.current?.toggleToc()
-              }}
-              aria-label="Table of contents"
-              title="Table of contents"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-forest-border bg-forest-surface px-2.5 text-xs font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:opacity-40"
-            >
-              <List className="h-4 w-4" />
-            </button>
-          )}
-
           <button
             type="button"
             onClick={() => togglePanel('settings')}
@@ -1317,6 +1300,7 @@ export function ReaderShell({
                   book={book}
                   blob={blob}
                   pdfTheme={preferences.pdfTheme}
+                  followAppTheme={preferences.followAppTheme}
                   backgroundColor={effectivePalette.outerBg}
                   searchOpen={searchOpen}
                   chromeVisible={chromeVisible}
@@ -1324,12 +1308,6 @@ export function ReaderShell({
                   onPageTurn={handlePageTurn}
                   onFooterHoverChange={setFooterHovered}
                   onFooterFocusChange={setBarFocused}
-                  onPdfThemeChange={(nextPdfTheme) =>
-                    handlePreferencesChange({
-                      ...preferences,
-                      pdfTheme: nextPdfTheme,
-                    })
-                  }
                   onAddPageNote={(page) => void handleAddPdfPageNote(page)}
                   onCloseSearch={() => setSearchOpen(false)}
                   initialProgress={initialProgress}

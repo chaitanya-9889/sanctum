@@ -18,6 +18,7 @@ import type {
 import {
   isDarkReaderTheme,
   READER_THEME_PALETTES,
+  resolveEffectivePdfTheme,
   resolveEffectiveReaderTheme,
   resolveReaderPalette,
 } from './readerStyles'
@@ -53,6 +54,7 @@ export function ReaderSettingsDrawer({
   const isPdf = format === 'pdf'
   const followAppTheme = preferences.followAppTheme !== false
   const effectiveTheme = resolveEffectiveReaderTheme(preferences, appThemeId)
+  const effectivePdfTheme = resolveEffectivePdfTheme(preferences, appThemeId)
   const effectivePalette = resolveReaderPalette(preferences, appThemeId)
   const update = <K extends keyof ReaderPreferences>(
     key: K,
@@ -91,18 +93,57 @@ export function ReaderSettingsDrawer({
         <div className="flex-1 space-y-5 overflow-y-auto p-4 text-xs">
           {isPdf ? (
             <section className="space-y-2.5">
-              <h3 className="font-semibold uppercase tracking-wider text-forest-muted">
-                PDF Display Mode
-              </h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-semibold uppercase tracking-wider text-forest-muted">
+                  PDF Display Mode
+                </h3>
+                <button
+                  type="button"
+                  aria-pressed={followAppTheme}
+                  onClick={() => update('followAppTheme', true)}
+                  className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
+                    followAppTheme
+                      ? 'border-forest-accent bg-forest-accent/15 text-forest-text'
+                      : 'border-forest-border bg-forest-surface text-forest-muted hover:bg-forest-elevated hover:text-forest-text'
+                  }`}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`h-2.5 w-2.5 rounded-full border ${
+                      effectivePdfTheme === 'original'
+                        ? 'border-slate-400 bg-white'
+                        : effectivePdfTheme === 'sepia'
+                          ? 'border-amber-700/60 bg-[#f4ebd6]'
+                          : 'border-forest-border bg-forest-surface'
+                    }`}
+                  />
+                  Match App
+                </button>
+              </div>
+              {followAppTheme && (
+                <p className="text-[11px] text-forest-dim">
+                  Auto-matched to {appTheme.name} (
+                  {effectivePdfTheme === 'dark' ? 'dark' : 'original'} page).
+                  Pick a mode below to override.
+                </p>
+              )}
               <div className="grid grid-cols-1 gap-2">
                 {PDF_THEME_OPTIONS.map((opt) => {
-                  const active = preferences.pdfTheme === opt.id
+                  const active =
+                    !followAppTheme && preferences.pdfTheme === opt.id
                   return (
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => update('pdfTheme', opt.id)}
-                      className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+                      aria-pressed={active}
+                      onClick={() =>
+                        onChange({
+                          ...preferences,
+                          pdfTheme: opt.id,
+                          followAppTheme: false,
+                        })
+                      }
+                      className={`flex min-h-[44px] items-center justify-between rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
                         active
                           ? 'border-forest-accent/60 bg-forest-accent/15 text-forest-text'
                           : 'border-forest-border bg-forest-surface text-forest-muted hover:border-forest-border hover:bg-forest-elevated'
@@ -123,8 +164,9 @@ export function ReaderSettingsDrawer({
                 })}
               </div>
               <p className="text-[11px] leading-relaxed text-forest-dim">
-                Use the quick &ldquo;Original colors&rdquo; button in the PDF
-                toolbar anytime you want unaltered diagram or photo colors.
+                When viewing in dark mode, use &ldquo;Original colors&rdquo; in
+                the PDF toolbar to temporarily view unaltered diagram or photo
+                colors.
               </p>
             </section>
           ) : (
