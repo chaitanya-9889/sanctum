@@ -946,9 +946,8 @@ export function LibraryView({
                 {theme.emptyHeading}
               </h2>
               <p className="mt-2 max-w-md text-sm text-forest-muted">
-                Drop e-books anywhere on this page or import files. Books are
-                checked for DRM, deduplicated with SHA-256, and never leave this
-                device.
+                Drop a book anywhere here, or import from your device.
+                Everything stays offline.
               </p>
               <div className="mt-6 flex flex-col items-center gap-2.5 sm:flex-row">
                 <button
@@ -969,16 +968,6 @@ export function LibraryView({
                   <Sparkles className="h-4 w-4" />
                   Try a sample book
                 </button>
-              </div>
-              <div className="mt-6 flex flex-wrap justify-center gap-1.5">
-                {SUPPORTED_EXTENSIONS.map((ext) => (
-                  <span
-                    key={ext}
-                    className="rounded border border-forest-border/80 bg-forest-bg/60 px-2 py-0.5 font-mono text-[11px] uppercase text-forest-muted"
-                  >
-                    {ext.slice(1)}
-                  </span>
-                ))}
               </div>
             </div>
           </div>

@@ -329,34 +329,101 @@ foliate-view::part(foot) {
 @keyframes sanctum-bulb-pulse {
   0%,
   100% {
-    opacity: 0.78;
-    filter: brightness(0.92);
+    opacity: 0.15;
   }
   50% {
-    opacity: 1;
-    filter: brightness(1.08);
+    opacity: 0.95;
   }
 }
 
-@keyframes sanctum-sun-breathe {
+@keyframes sanctum-sun-shine-outer {
   0%,
   100% {
-    opacity: 0.78;
-    transform: scale(1);
+    opacity: 0.34;
+    transform: scale(0.96);
   }
   50% {
-    opacity: 0.96;
-    transform: scale(1.04);
+    opacity: 0.62;
+    transform: scale(1.06);
   }
 }
 
-@keyframes sanctum-petal-drift {
+@keyframes sanctum-sun-shine-mid {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) rotate(var(--petal-rot, -22deg));
+    opacity: 0.5;
+    transform: scale(0.98);
   }
   50% {
-    transform: translate3d(-14px, 12px, 0) rotate(calc(var(--petal-rot, -22deg) - 12deg));
+    opacity: 0.72;
+    transform: scale(1.035);
+  }
+}
+
+@keyframes sanctum-petal-fall-left {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--petal-opacity, 0.78);
+  }
+  88% {
+    opacity: var(--petal-opacity, 0.78);
+  }
+  100% {
+    transform: translate3d(var(--petal-drift-x, -16vw), 112vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes sanctum-petal-fall-gentle {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+    opacity: 0;
+  }
+  8% {
+    opacity: var(--petal-opacity, 0.78);
+  }
+  88% {
+    opacity: var(--petal-opacity, 0.78);
+  }
+  100% {
+    transform: translate3d(var(--petal-drift-x, -6vw), 112vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes sanctum-petal-sway-a {
+  from {
+    transform: translateX(calc(var(--petal-sway, 28px) * -1)) rotate(-26deg)
+      rotateX(18deg) rotateY(-25deg);
+  }
+  to {
+    transform: translateX(var(--petal-sway, 28px)) rotate(34deg) rotateX(-24deg)
+      rotateY(42deg);
+  }
+}
+
+@keyframes sanctum-petal-sway-b {
+  from {
+    transform: translateX(calc(var(--petal-sway, 28px) * -1)) rotate(42deg)
+      rotateX(-16deg) rotateY(62deg);
+  }
+  to {
+    transform: translateX(var(--petal-sway, 28px)) rotate(-18deg) rotateX(22deg)
+      rotateY(-35deg);
+  }
+}
+
+@keyframes sanctum-petal-sway-c {
+  from {
+    transform: translateX(calc(var(--petal-sway, 28px) * -1)) rotate(-15deg)
+      rotateX(32deg) rotateY(-12deg);
+  }
+  to {
+    transform: translateX(var(--petal-sway, 28px)) rotate(24deg) rotateX(-18deg)
+      rotateY(22deg);
   }
 }
 
@@ -422,30 +489,160 @@ foliate-view::part(foot) {
   animation: sanctum-bulb-pulse 6.5s ease-in-out infinite;
 }
 
-@keyframes sanctum-sun-rays-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+.sanctum-sun-shine-outer {
+  transform-origin: 110px 110px;
+  animation: sanctum-sun-shine-outer 6s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
-.sanctum-sun-rays {
-  transform-origin: 100px 100px;
-  animation: sanctum-sun-rays-spin 60s linear infinite;
+.sanctum-sun-shine-mid {
+  transform-origin: 110px 110px;
+  animation: sanctum-sun-shine-mid 6s ease-in-out -1.2s infinite;
+  will-change: transform, opacity;
 }
 
-.sanctum-sun-glow {
-  transform-origin: 100px 100px;
-  animation: sanctum-sun-breathe 8s ease-in-out infinite;
-}
-
-.sanctum-petal {
+.sanctum-petal-fall {
   position: absolute;
-  animation-name: sanctum-petal-drift;
+  top: 0;
+  perspective: 260px;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+.sanctum-petal-fall-left {
+  animation-name: sanctum-petal-fall-left;
+}
+
+.sanctum-petal-fall-gentle {
+  animation-name: sanctum-petal-fall-gentle;
+}
+
+.sanctum-petal-sway {
+  display: block;
+  transform-origin: center center;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
+  animation-direction: alternate;
+  will-change: transform;
+}
+
+.sanctum-petal-sway-a {
+  animation-name: sanctum-petal-sway-a;
+}
+
+.sanctum-petal-sway-b {
+  animation-name: sanctum-petal-sway-b;
+}
+
+@keyframes sanctum-tree-sway-a {
+  from {
+    transform: rotate(-0.9deg);
+  }
+  to {
+    transform: rotate(1.1deg);
+  }
+}
+
+@keyframes sanctum-tree-sway-b {
+  from {
+    transform: rotate(0.7deg);
+  }
+  to {
+    transform: rotate(-1deg);
+  }
+}
+
+@keyframes sanctum-tree-sway-distant {
+  from {
+    transform: rotate(-0.35deg);
+  }
+  to {
+    transform: rotate(0.35deg);
+  }
+}
+
+@keyframes sanctum-foliage-rustle {
+  from {
+    transform: rotate(-0.65deg) translate3d(-0.5px, 0, 0);
+  }
+  to {
+    transform: rotate(0.75deg) translate3d(0.6px, 0, 0);
+  }
+}
+
+@keyframes sanctum-branch-sway {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  38% {
+    transform: rotate(-0.85deg);
+  }
+  72% {
+    transform: rotate(0.45deg);
+  }
+}
+
+@keyframes sanctum-blossom-rustle {
+  from {
+    transform: rotate(-1.4deg) translate3d(-0.6px, 0.5px, 0);
+  }
+  to {
+    transform: rotate(1.6deg) translate3d(0.7px, -0.4px, 0);
+  }
+}
+
+.sanctum-tree-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  will-change: transform;
+}
+
+.sanctum-tree-sway-a {
+  animation-name: sanctum-tree-sway-a;
+}
+
+.sanctum-tree-sway-b {
+  animation-name: sanctum-tree-sway-b;
+}
+
+.sanctum-tree-sway-distant {
+  animation-name: sanctum-tree-sway-distant;
+}
+
+.sanctum-foliage-rustle {
+  transform-box: fill-box;
+  transform-origin: 50% 85%;
+  animation-name: sanctum-foliage-rustle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  will-change: transform;
+}
+
+.sanctum-branch-sway {
+  transform-box: fill-box;
+  transform-origin: 100% 20%;
+  animation: sanctum-branch-sway 9.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.sanctum-blossom-rustle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-name: sanctum-blossom-rustle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+  will-change: transform;
+}
+
+.sanctum-petal-sway-c {
+  animation-name: sanctum-petal-sway-c;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -463,8 +660,7 @@ foliate-view::part(foot) {
   }
   .sanctum-lamp-bulb {
     animation: none;
-    opacity: 0.95;
-    filter: none;
+    opacity: 0.55;
   }
   .sanctum-cloud {
     animation: none !important;
@@ -480,17 +676,33 @@ foliate-view::part(foot) {
   .sanctum-cloud-3 {
     left: 62%;
   }
-  .sanctum-sun-rays {
+  .sanctum-sun-shine-outer {
+    animation: none !important;
+    opacity: 0.42;
+    transform: none;
+    will-change: auto;
+  }
+  .sanctum-sun-shine-mid {
+    animation: none !important;
+    opacity: 0.58;
+    transform: none;
+    will-change: auto;
+  }
+  .sanctum-petal-fall {
+    display: none;
+    animation: none !important;
+    will-change: auto;
+  }
+  .sanctum-petal-sway {
+    animation: none !important;
+    will-change: auto;
+  }
+  .sanctum-tree-sway,
+  .sanctum-foliage-rustle,
+  .sanctum-branch-sway,
+  .sanctum-blossom-rustle {
     animation: none !important;
     transform: none;
-  }
-  .sanctum-sun-glow {
-    animation: none !important;
-    opacity: 0.88;
-    transform: none;
-  }
-  .sanctum-petal {
-    animation: none;
-    transform: rotate(var(--petal-rot, -22deg));
+    will-change: auto;
   }
 }
