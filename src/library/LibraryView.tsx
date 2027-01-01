@@ -142,6 +142,46 @@ const STATUS_TABS: Array<{ id: StatusFilter; label: string }> = [
 
 const TOAST_AUTO_DISMISS_MS = 4500
 
+interface FloatingMenuPosition {
+  left: number
+  width: number
+  top?: number
+  bottom?: number
+  maxHeight: number
+}
+
+function computeCardMenuPosition(rect: DOMRect): FloatingMenuPosition {
+  const margin = 12
+  const gap = 6
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const width = Math.min(224, Math.max(160, vw - margin * 2))
+  const left = Math.max(
+    margin,
+    Math.min(rect.right - width, vw - width - margin),
+  )
+  const spaceAbove = Math.max(0, rect.top - margin - gap)
+  const spaceBelow = Math.max(0, vh - rect.bottom - margin - gap)
+  const estimatedHeight = 360
+  const maxAllowedHeight = Math.max(140, vh - margin * 2)
+  const openAbove = spaceAbove >= estimatedHeight || spaceAbove > spaceBelow
+
+  if (openAbove) {
+    return {
+      left,
+      width,
+      bottom: Math.max(margin, vh - rect.top + gap),
+      maxHeight: Math.min(Math.max(140, spaceAbove), maxAllowedHeight),
+    }
+  }
+  return {
+    left,
+    width,
+    top: Math.max(margin, rect.bottom + gap),
+    maxHeight: Math.min(Math.max(140, spaceBelow), maxAllowedHeight),
+  }
+}
+
 function formatMegabytes(bytes: number): string {
   const mb = bytes / (1024 * 1024)
   if (mb < 0.1 && bytes > 0) return '<0.1 MB'
@@ -301,6 +341,9 @@ export function LibraryView({
   const [storageOpen, setStorageOpen] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [openCardMenuId, setOpenCardMenuId] = useState<string | null>(null)
+  const [cardMenuPos, setCardMenuPos] = useState<FloatingMenuPosition | null>(
+    null,
+  )
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   const [confirmUnmountId, setConfirmUnmountId] = useState<string | null>(null)
@@ -405,6 +448,7 @@ export function LibraryView({
         setMoreOpen(false)
         setStorageOpen(false)
         setOpenCardMenuId(null)
+        setCardMenuPos(null)
         setConfirmDeleteId(null)
       }
     }
@@ -430,16 +474,38 @@ export function LibraryView({
         const el = target instanceof Element ? target : target.parentElement
         if (!el?.closest('[data-card-menu-root]')) {
           setOpenCardMenuId(null)
+          setCardMenuPos(null)
           setConfirmDeleteId(null)
         }
       }
     }
 
+    const onScrollOrResize = (event: Event) => {
+      if (!openCardMenuId) return
+      if (
+        event.type === 'scroll' &&
+        event.target instanceof Element &&
+        event.target.closest('[data-card-floating-menu]')
+      ) {
+        return
+      }
+      setOpenCardMenuId(null)
+      setCardMenuPos(null)
+      setConfirmDeleteId(null)
+    }
+
     window.addEventListener('keydown', onKeydown)
     document.addEventListener('mousedown', onPointerDown)
+    window.addEventListener('scroll', onScrollOrResize, {
+      passive: true,
+      capture: true,
+    })
+    window.addEventListener('resize', onScrollOrResize)
     return () => {
       window.removeEventListener('keydown', onKeydown)
       document.removeEventListener('mousedown', onPointerDown)
+      window.removeEventListener('scroll', onScrollOrResize, true)
+      window.removeEventListener('resize', onScrollOrResize)
     }
   }, [moreOpen, openCardMenuId, storageOpen])
 
@@ -1476,11 +1542,19 @@ export function LibraryView({
 
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={(event) => {
                             setConfirmDeleteId(null)
-                            setOpenCardMenuId((prev) =>
-                              prev === book.id ? null : book.id,
-                            )
+                            if (openCardMenuId === book.id) {
+                              setOpenCardMenuId(null)
+                              setCardMenuPos(null)
+                            } else {
+                              setCardMenuPos(
+                                computeCardMenuPosition(
+                                  event.currentTarget.getBoundingClientRect(),
+                                ),
+                              )
+                              setOpenCardMenuId(book.id)
+                            }
                           }}
                           aria-label={`Actions for ${mainTitle}`}
                           aria-haspopup="menu"
@@ -1490,11 +1564,19 @@ export function LibraryView({
                           <MoreVertical className="h-4 w-4" />
                         </button>
 
-                        {isMenuOpen && (
+                        {isMenuOpen && cardMenuPos && (
                           <div
                             role="menu"
+                            data-card-floating-menu
                             aria-label={`Actions for ${mainTitle}`}
-                            className="absolute bottom-full right-1 z-30 mb-1.5 w-56 rounded-xl border border-forest-border bg-forest-surface p-1.5 shadow-2xl"
+                            style={{
+                              left: cardMenuPos.left,
+                              width: cardMenuPos.width,
+                              top: cardMenuPos.top,
+                              bottom: cardMenuPos.bottom,
+                              maxHeight: cardMenuPos.maxHeight,
+                            }}
+                            className="fixed z-50 overflow-y-auto rounded-xl border border-forest-border bg-forest-surface p-1.5 shadow-2xl"
                           >
                             <button
                               type="button"

@@ -2,7 +2,11 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { AppThemeId } from '../theme/appThemes'
 import { getBookInitials } from './metadataNormalize'
-import { ThemeFallbackCover, ThemeReadingProgress } from './ThemeMotifs'
+import {
+  ThemeFallbackCover,
+  ThemeLibraryBackdrop,
+  ThemeReadingProgress,
+} from './ThemeMotifs'
 
 afterEach(() => {
   cleanup()
@@ -96,5 +100,34 @@ describe('ThemeReadingProgress (sakura)', () => {
     )
     expect(fullDot).not.toBeNull()
     expect(fullDot?.style.left).toBe('100%')
+  })
+})
+
+describe('ThemeLibraryBackdrop mobile visibility', () => {
+  it('keeps both ember shadowed left books and lit right books/cup visible on phones', () => {
+    const { container } = render(<ThemeLibraryBackdrop themeId="ember" />)
+    const leftBooks = container.querySelector('svg[viewBox="0 0 210 150"]')
+    const rightBooks = container.querySelector('svg[viewBox="0 0 560 150"]')
+
+    expect(leftBooks).not.toBeNull()
+    expect(rightBooks).not.toBeNull()
+    expect(leftBooks?.getAttribute('class')).not.toContain('hidden')
+    expect(rightBooks?.getAttribute('class')).not.toContain('hidden')
+  })
+
+  it('positions the meadow sun high above the empty card and lower when filters are shown', () => {
+    const { container, rerender } = render(
+      <ThemeLibraryBackdrop themeId="meadow" hasFiltersRow={false} />,
+    )
+    const emptySun = container.querySelector('svg[viewBox="0 0 220 220"]')
+    expect(emptySun).not.toBeNull()
+    expect(emptySun?.getAttribute('class')).toContain('top-[78px]')
+    expect(emptySun?.getAttribute('class')).toContain('sm:top-[92px]')
+
+    rerender(<ThemeLibraryBackdrop themeId="meadow" hasFiltersRow />)
+    const filteredSun = container.querySelector('svg[viewBox="0 0 220 220"]')
+    expect(filteredSun).not.toBeNull()
+    expect(filteredSun?.getAttribute('class')).toContain('top-[190px]')
+    expect(filteredSun?.getAttribute('class')).toContain('sm:top-[140px]')
   })
 })
