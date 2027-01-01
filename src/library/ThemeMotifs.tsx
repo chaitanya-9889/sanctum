@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { AppThemeId } from '../theme/appThemes'
+import { getBookInitials } from './metadataNormalize'
 
 /**
  * Pure inline SVG / CSS decorative motifs for Sanctum's Library view across
@@ -527,14 +528,14 @@ const FOREST_DISTANT_PINES: ReadonlyArray<{
   duration: string
   delay: string
 }> = [
-  { cx: 250, baseY: 164, height: 72, width: 22, opacity: 0.54, duration: '14.2s', delay: '-3.1s' },
-  { cx: 286, baseY: 164, height: 58, width: 18, opacity: 0.5, duration: '15.8s', delay: '-9.4s' },
-  { cx: 495, baseY: 170, height: 62, width: 19, opacity: 0.52, duration: '13.4s', delay: '-5.7s' },
-  { cx: 696, baseY: 172, height: 54, width: 17, opacity: 0.5, duration: '15.1s', delay: '-11.2s' },
-  { cx: 726, baseY: 172, height: 66, width: 20, opacity: 0.58, duration: '13.9s', delay: '-2.6s' },
-  { cx: 1016, baseY: 168, height: 58, width: 18, opacity: 0.54, duration: '16s', delay: '-7.8s' },
-  { cx: 1288, baseY: 164, height: 74, width: 22, opacity: 0.58, duration: '14.6s', delay: '-4.3s' },
-  { cx: 1326, baseY: 164, height: 58, width: 18, opacity: 0.5, duration: '13.1s', delay: '-10.5s' },
+  { cx: 250, baseY: 164, height: 72, width: 22, opacity: 0.72, duration: '14.2s', delay: '-3.1s' },
+  { cx: 286, baseY: 164, height: 58, width: 18, opacity: 0.66, duration: '15.8s', delay: '-9.4s' },
+  { cx: 495, baseY: 170, height: 62, width: 19, opacity: 0.7, duration: '13.4s', delay: '-5.7s' },
+  { cx: 696, baseY: 172, height: 54, width: 17, opacity: 0.66, duration: '15.1s', delay: '-11.2s' },
+  { cx: 726, baseY: 172, height: 66, width: 20, opacity: 0.76, duration: '13.9s', delay: '-2.6s' },
+  { cx: 1016, baseY: 168, height: 58, width: 18, opacity: 0.72, duration: '16s', delay: '-7.8s' },
+  { cx: 1288, baseY: 164, height: 74, width: 22, opacity: 0.76, duration: '14.6s', delay: '-4.3s' },
+  { cx: 1326, baseY: 164, height: 58, width: 18, opacity: 0.68, duration: '13.1s', delay: '-10.5s' },
 ]
 
 const FOREST_FOREGROUND_PINES: ReadonlyArray<{
@@ -549,13 +550,13 @@ const FOREST_FOREGROUND_PINES: ReadonlyArray<{
   foliageDuration: string
   foliageDelay: string
 }> = [
-  { cx: 184, baseY: 200, height: 118, width: 38, opacity: 0.84, sway: 'a', trunkDuration: '8.7s', trunkDelay: '-2.3s', foliageDuration: '4.9s', foliageDelay: '-1.6s' },
-  { cx: 226, baseY: 200, height: 88, width: 29, opacity: 0.76, sway: 'b', trunkDuration: '10.4s', trunkDelay: '-6.1s', foliageDuration: '5.8s', foliageDelay: '-3.4s' },
-  { cx: 596, baseY: 200, height: 76, width: 25, opacity: 0.76, sway: 'a', trunkDuration: '11.8s', trunkDelay: '-8.9s', foliageDuration: '6.4s', foliageDelay: '-2.2s' },
-  { cx: 1086, baseY: 200, height: 82, width: 27, opacity: 0.78, sway: 'b', trunkDuration: '9.3s', trunkDelay: '-4.7s', foliageDuration: '4.5s', foliageDelay: '-3.8s' },
-  { cx: 1408, baseY: 200, height: 98, width: 32, opacity: 0.78, sway: 'a', trunkDuration: '7.5s', trunkDelay: '-3.2s', foliageDuration: '5.3s', foliageDelay: '-0.9s' },
-  { cx: 1454, baseY: 200, height: 124, width: 40, opacity: 0.85, sway: 'b', trunkDuration: '11.1s', trunkDelay: '-7.4s', foliageDuration: '4.2s', foliageDelay: '-2.7s' },
-  { cx: 1498, baseY: 200, height: 88, width: 29, opacity: 0.76, sway: 'a', trunkDuration: '9.8s', trunkDelay: '-5.5s', foliageDuration: '6.1s', foliageDelay: '-4.1s' },
+  { cx: 184, baseY: 200, height: 118, width: 38, opacity: 0.94, sway: 'a', trunkDuration: '8.7s', trunkDelay: '-2.3s', foliageDuration: '4.9s', foliageDelay: '-1.6s' },
+  { cx: 226, baseY: 200, height: 88, width: 29, opacity: 0.88, sway: 'b', trunkDuration: '10.4s', trunkDelay: '-6.1s', foliageDuration: '5.8s', foliageDelay: '-3.4s' },
+  { cx: 596, baseY: 200, height: 76, width: 25, opacity: 0.86, sway: 'a', trunkDuration: '11.8s', trunkDelay: '-8.9s', foliageDuration: '6.4s', foliageDelay: '-2.2s' },
+  { cx: 1086, baseY: 200, height: 82, width: 27, opacity: 0.88, sway: 'b', trunkDuration: '9.3s', trunkDelay: '-4.7s', foliageDuration: '4.5s', foliageDelay: '-3.8s' },
+  { cx: 1408, baseY: 200, height: 98, width: 32, opacity: 0.88, sway: 'a', trunkDuration: '7.5s', trunkDelay: '-3.2s', foliageDuration: '5.3s', foliageDelay: '-0.9s' },
+  { cx: 1454, baseY: 200, height: 124, width: 40, opacity: 0.95, sway: 'b', trunkDuration: '11.1s', trunkDelay: '-7.4s', foliageDuration: '4.2s', foliageDelay: '-2.7s' },
+  { cx: 1498, baseY: 200, height: 88, width: 29, opacity: 0.86, sway: 'a', trunkDuration: '9.8s', trunkDelay: '-5.5s', foliageDuration: '6.1s', foliageDelay: '-4.1s' },
 ]
 
 const SAKURA_PETAL_CLASSIC =
@@ -885,19 +886,36 @@ const DRIFTING_PETALS: ReadonlyArray<SakuraPetalSpec> = [
   },
 ]
 
-export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
+export function ThemeLibraryBackdrop({
+  themeId,
+  hasFiltersRow = false,
+}: {
+  themeId: AppThemeId
+  hasFiltersRow?: boolean
+}) {
   if (themeId === 'ember') {
     return (
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
       >
-        {/* Longer hanging pendant lamp anchored clear of the centered empty-state card */}
+        {/* Wide ambient warm pool reaching down the right side onto the shelf */}
+        <div
+          className="sanctum-lamp-glow pointer-events-none absolute inset-y-0 right-0 w-[62vw] sm:w-[56vw]"
+          style={{
+            background:
+              'radial-gradient(ellipse 84% 76% at 78% 28%, rgba(242, 184, 99, 0.2) 0%, rgba(224, 164, 88, 0.11) 36%, rgba(224, 164, 88, 0.045) 68%, rgba(224, 164, 88, 0) 100%)',
+          }}
+        />
+
+        {/* Flat-vector hanging pendant lamp: compact & clear of Filters/Finished on phones */}
         <svg
           viewBox="0 0 260 390"
           preserveAspectRatio="xMidYMin meet"
           fill="none"
-          className="absolute right-[4%] top-[64px] h-auto w-[clamp(140px,18vw,250px)] overflow-visible sm:right-[7%] sm:top-[72px] lg:right-[10%]"
+          className={`absolute right-2 h-auto w-[78px] overflow-visible sm:right-[7%] sm:top-[72px] sm:w-[clamp(140px,18vw,250px)] lg:right-[10%] ${
+            hasFiltersRow ? 'top-[178px]' : 'top-[64px]'
+          }`}
         >
           <defs>
             <linearGradient
@@ -907,9 +925,10 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
               x2="0"
               y2="1"
             >
-              <stop offset="0%" stopColor="#F0B860" stopOpacity="0.24" />
-              <stop offset="48%" stopColor="#F0B860" stopOpacity="0.1" />
-              <stop offset="100%" stopColor="#F0B860" stopOpacity="0" />
+              <stop offset="0%" stopColor="#F2B863" stopOpacity="0.22" />
+              <stop offset="35%" stopColor="#E0A458" stopOpacity="0.12" />
+              <stop offset="72%" stopColor="#E0A458" stopOpacity="0.05" />
+              <stop offset="100%" stopColor="#E0A458" stopOpacity="0" />
             </linearGradient>
             <radialGradient
               id="ember-bulb-halo"
@@ -918,108 +937,374 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
               r="50%"
               gradientUnits="objectBoundingBox"
             >
-              <stop offset="0%" stopColor="#F7D188" stopOpacity="0.38" />
-              <stop offset="55%" stopColor="#E0A458" stopOpacity="0.14" />
+              <stop offset="0%" stopColor="#F2B863" stopOpacity="0.34" />
+              <stop offset="55%" stopColor="#E0A458" stopOpacity="0.13" />
               <stop offset="100%" stopColor="#E0A458" stopOpacity="0" />
             </radialGradient>
           </defs>
 
-          {/* Cord extends slightly past y=0 to tuck seamlessly behind the ~61px header border */}
+          {/* Slim vertical cord extending behind the sticky header border */}
           <line
             x1="130"
             y1="-24"
             x2="130"
-            y2="142"
+            y2="140"
             stroke="#9E9384"
             strokeWidth="3"
           />
 
-          {/* Breathing warm downward light cone and bulb halo */}
+          {/* Wide soft breathing downward light pool and bulb halo */}
           <g className="sanctum-lamp-glow">
             <polygon
-              points="76,194 184,194 252,386 8,386"
+              points="74,196 186,196 340,760 -80,760"
               fill="url(#ember-lamp-cone)"
             />
             <ellipse
               cx="130"
               cy="208"
-              rx="66"
-              ry="46"
+              rx="82"
+              ry="56"
               fill="url(#ember-bulb-halo)"
             />
           </g>
 
-          {/* Metallic cord cap / socket */}
-          <rect x="122" y="131" width="16" height="12" rx="3" fill="#B98A49" />
-          <rect x="118" y="140" width="24" height="5" rx="2" fill="#8E6733" />
+          {/* Flat minimalist socket cap */}
+          <rect x="122" y="131" width="16" height="10" rx="2" fill="#B98A49" />
+          <rect x="118" y="140" width="24" height="4" rx="1.5" fill="#9B7038" />
 
-          {/* Warm amber dome shade with dimensional inner rim */}
+          {/* Flat semi-circular amber dome with simple clean inner rim */}
           <path
             d="M72 196C72 162 96 140 130 140C164 140 188 162 188 196H72Z"
             fill="#E0A458"
           />
-          <ellipse cx="130" cy="196" rx="58" ry="8" fill="#B97D38" />
-          <ellipse
-            cx="130"
-            cy="196"
-            rx="51"
-            ry="4.5"
-            fill="#7D4E20"
-            opacity="0.45"
-          />
+          <ellipse cx="130" cy="196" rx="58" ry="8" fill="#B87D38" />
 
-          {/* Permanent 100% opaque bulb base + synced brightening overlay */}
-          <ellipse cx="130" cy="205" rx="22" ry="10" fill="#EFD293" />
+          {/* Permanent opaque flat cream oval bulb + soft breathing overlay */}
+          <ellipse cx="130" cy="204" rx="21" ry="9.5" fill="#FBE4B0" />
           <ellipse
             cx="130"
-            cy="205"
-            rx="22"
-            ry="10"
-            fill="#FFF2CC"
+            cy="204"
+            rx="21"
+            ry="9.5"
+            fill="#FFF3D1"
             className="sanctum-lamp-bulb"
           />
         </svg>
 
-        {/* Shadowed minimalist flat books on the bottom-left (hidden on narrow phones) */}
+        {/* Bottom-left shadowed flat-vector books outside the lamp pool (hidden on phones) */}
         <svg
-          viewBox="0 0 180 130"
+          viewBox="0 0 210 150"
           preserveAspectRatio="xMinYMax meet"
           fill="none"
-          className="absolute bottom-[22px] left-[4%] hidden h-auto w-[clamp(115px,15vw,185px)] opacity-45 sm:bottom-[28px] sm:left-[6%] sm:block"
+          className="absolute bottom-[27px] left-[4%] hidden h-auto w-[clamp(120px,17.25vw,210px)] opacity-60 sm:left-[6%] sm:block"
         >
-          <rect x="6" y="48" width="28" height="82" rx="1" fill="#3A2E24" />
-          <rect x="40" y="30" width="30" height="100" rx="1" fill="#464530" />
-          <rect x="76" y="58" width="26" height="72" rx="1" fill="#593225" />
-          <rect x="108" y="42" width="32" height="88" rx="1" fill="#634828" />
+          {/* Book L1: upright deep shadow brown */}
+          <rect x="16" y="46" width="26" height="104" rx="1" fill="#2B221A" />
+          <rect
+            x="16"
+            y="60"
+            width="26"
+            height="1.8"
+            fill="#7A6852"
+            opacity="0.22"
+          />
+          <rect
+            x="16"
+            y="134"
+            width="26"
+            height="1.8"
+            fill="#7A6852"
+            opacity="0.2"
+          />
+
+          {/* Book L2: shorter upright shadowed olive */}
+          <rect x="45" y="64" width="23" height="86" rx="1" fill="#2F3325" />
+          <rect
+            x="45"
+            y="76"
+            width="23"
+            height="1.5"
+            fill="#7A6852"
+            opacity="0.2"
+          />
+
+          {/* Book L3: tall upright shadowed mahogany */}
+          <rect x="71" y="38" width="29" height="112" rx="1" fill="#3A241E" />
+          <rect
+            x="71"
+            y="52"
+            width="29"
+            height="1.8"
+            fill="#7A6852"
+            opacity="0.24"
+          />
+          <rect
+            x="71"
+            y="57"
+            width="29"
+            height="1.5"
+            fill="#7A6852"
+            opacity="0.18"
+          />
+          <rect
+            x="71"
+            y="133"
+            width="29"
+            height="1.8"
+            fill="#7A6852"
+            opacity="0.22"
+          />
+
+          {/* Book L4: upright dark espresso */}
+          <rect x="103" y="54" width="25" height="96" rx="1" fill="#281F18" />
+          <rect
+            x="103"
+            y="134"
+            width="25"
+            height="1.8"
+            fill="#7A6852"
+            opacity="0.18"
+          />
+
+          {/* Book L5: gently leaning left (-10°) against Book L4 */}
+          <g transform="rotate(-10 144 150)">
+            <rect x="144" y="58" width="22" height="92" rx="1" fill="#2B221A" />
+            <rect
+              x="144"
+              y="72"
+              width="22"
+              height="1.6"
+              fill="#7A6852"
+              opacity="0.2"
+            />
+            <rect
+              x="144"
+              y="135"
+              width="22"
+              height="1.6"
+              fill="#7A6852"
+              opacity="0.18"
+            />
+          </g>
         </svg>
 
-        {/* Minimalist flat solid book blocks anchored flush on the right shelf */}
+        {/* Bottom-right minimalist books + steaming cup (hidden on narrow phones) */}
         <svg
-          viewBox="0 0 460 130"
+          viewBox="0 0 560 150"
           preserveAspectRatio="xMaxYMax meet"
           fill="none"
-          className="absolute bottom-[22px] right-[4%] h-auto w-[clamp(240px,42vw,520px)] sm:bottom-[28px] sm:right-[6%]"
+          className="absolute bottom-[27px] right-[5%] hidden h-auto w-[clamp(320px,46vw,560px)] sm:block"
         >
-          {/* Group 1: 5 upright flat blocks */}
-          <rect x="10" y="34" width="32" height="96" rx="1" fill="#8E4A32" />
-          <rect x="48" y="54" width="26" height="76" rx="1" fill="#6E6C47" />
-          <rect x="80" y="18" width="36" height="112" rx="1" fill="#AE7A3C" />
-          <rect x="122" y="42" width="28" height="88" rx="1" fill="#4B3C2E" />
-          <rect x="156" y="50" width="24" height="80" rx="1" fill="#8E4A32" />
+          {/* Book 1: gently leaning right (+10°) against Book 2 */}
+          <g transform="rotate(10 48 150)">
+            <rect x="26" y="58" width="22" height="92" rx="1" fill="#C98C47" />
+            <rect
+              x="26"
+              y="70"
+              width="22"
+              height="1.8"
+              fill="#E6B972"
+              opacity="0.62"
+            />
+            <rect
+              x="26"
+              y="135"
+              width="22"
+              height="1.8"
+              fill="#E6B972"
+              opacity="0.58"
+            />
+          </g>
 
-          {/* Group 2: 3 upright flat blocks */}
-          <rect x="244" y="42" width="28" height="88" rx="1" fill="#6E6C47" />
-          <rect x="278" y="62" width="30" height="68" rx="1" fill="#AE7A3C" />
-          <rect x="314" y="24" width="32" height="106" rx="1" fill="#8E4A32" />
+          {/* Book 2: tall upright deep mahogany */}
+          <rect x="64" y="42" width="28" height="108" rx="1" fill="#7A3A2E" />
+          <rect
+            x="64"
+            y="56"
+            width="28"
+            height="2"
+            fill="#E6B972"
+            opacity="0.62"
+          />
+          <rect
+            x="64"
+            y="133"
+            width="28"
+            height="2"
+            fill="#E6B972"
+            opacity="0.6"
+          />
 
-          {/* Group 3: horizontal stack of 3 flat solid blocks */}
-          <rect x="362" y="112" width="84" height="18" rx="1" fill="#4B3C2E" />
-          <rect x="366" y="94" width="76" height="17" rx="1" fill="#AE7A3C" />
-          <rect x="374" y="77" width="60" height="16" rx="1" fill="#A17036" />
+          {/* Book 3: shorter upright warm olive */}
+          <rect x="95" y="62" width="25" height="88" rx="1" fill="#667046" />
+          <rect
+            x="95"
+            y="74"
+            width="25"
+            height="1.8"
+            fill="#E6B972"
+            opacity="0.58"
+          />
+
+          {/* Book 4: wide upright espresso umber */}
+          <rect x="123" y="34" width="31" height="116" rx="1" fill="#5A493A" />
+          <rect
+            x="123"
+            y="49"
+            width="31"
+            height="2"
+            fill="#E6B972"
+            opacity="0.65"
+          />
+          <rect
+            x="123"
+            y="54"
+            width="31"
+            height="1.5"
+            fill="#E6B972"
+            opacity="0.55"
+          />
+          <rect
+            x="123"
+            y="133"
+            width="31"
+            height="2"
+            fill="#E6B972"
+            opacity="0.62"
+          />
+
+          {/* Book 5: upright terracotta */}
+          <rect x="157" y="48" width="28" height="102" rx="1" fill="#8E4732" />
+          <rect
+            x="157"
+            y="62"
+            width="28"
+            height="2"
+            fill="#E6B972"
+            opacity="0.66"
+          />
+          <rect
+            x="157"
+            y="134"
+            width="28"
+            height="1.8"
+            fill="#E6B972"
+            opacity="0.6"
+          />
+
+          {/* Book 6: gently leaning left (-11°) against Book 5 */}
+          <g transform="rotate(-11 202 150)">
+            <rect x="202" y="60" width="22" height="90" rx="1" fill="#B87C3B" />
+            <rect
+              x="202"
+              y="72"
+              width="22"
+              height="1.8"
+              fill="#E6B972"
+              opacity="0.62"
+            />
+            <rect
+              x="202"
+              y="135"
+              width="22"
+              height="1.8"
+              fill="#E6B972"
+              opacity="0.58"
+            />
+          </g>
+
+          {/* Small horizontal stack of 2 flat-vector books */}
+          <g>
+            {/* Bottom horizontal book */}
+            <rect
+              x="278"
+              y="126"
+              width="112"
+              height="24"
+              rx="2"
+              fill="#8E4732"
+            />
+            <rect x="286" y="130" width="100" height="16" fill="#DDD0B8" />
+            <polygon
+              points="368,130 374,130 374,150 371,147 368,150"
+              fill="#E0A458"
+            />
+            {/* Top horizontal book */}
+            <rect
+              x="288"
+              y="104"
+              width="94"
+              height="22"
+              rx="2"
+              fill="#524031"
+            />
+            <rect x="295" y="108" width="83" height="14" fill="#DDD0B8" />
+          </g>
+
+          {/* Single minimalist flat-vector mug on a flat saucer + 2 gentle steam wisps */}
+          <g>
+            <path
+              d="M469 98C465 89 473 82 469 72C466 65 470 59 469 54"
+              stroke="#E2D3BC"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              fill="none"
+              className="sanctum-steam-wisp"
+            />
+            <path
+              d="M484 96C488 88 480 80 484 71C487 64 483 59 484 55"
+              stroke="#E2D3BC"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              fill="none"
+              className="sanctum-steam-wisp"
+              style={{ animationDelay: '-3.5s' }}
+            />
+            <path
+              d="M500 113H508C515 113 519 117 519 124C519 131 515 135 508 135H500"
+              stroke="#C8B69F"
+              strokeWidth="5"
+              strokeLinecap="round"
+              fill="none"
+            />
+            <rect x="451" y="106" width="50" height="38" rx="4" fill="#C8B69F" />
+            <rect x="451" y="106" width="50" height="4" rx="2" fill="#9E8C76" />
+            <rect x="434" y="144" width="84" height="6" rx="3" fill="#9E8C76" />
+          </g>
         </svg>
 
-        {/* Minimalist flat horizontal shelf bar */}
-        <div className="absolute inset-x-4 bottom-3 h-[10px] rounded-sm bg-[#4D3D2E] sm:inset-x-6 sm:bottom-4 sm:h-[12px]" />
+        {/* Minimalist flat shelf with left-to-right shadow-to-light gradients and soft underside shadow */}
+        <div className="absolute inset-x-4 bottom-[12px] h-[12px] sm:inset-x-6 sm:bottom-[15px]">
+          <div
+            className="absolute inset-0 overflow-hidden rounded-sm"
+            style={{
+              background:
+                'linear-gradient(90deg, #1E1712 0%, #1E1712 40%, #32261C 60%, #523D2C 80%, #523D2C 92%, #413123 100%)',
+            }}
+          >
+            <div
+              className="absolute inset-x-0 top-0 h-[3px]"
+              style={{
+                background:
+                  'linear-gradient(90deg, #2A2018 0%, #2A2018 38%, #443326 58%, #7D5E43 78%, #7D5E43 92%, #5D4735 100%)',
+              }}
+            />
+            <div
+              className="sanctum-lamp-glow absolute inset-x-0 top-0 h-[3px]"
+              style={{
+                background:
+                  'linear-gradient(90deg, rgba(242, 184, 99, 0) 62%, rgba(242, 184, 99, 0.5) 84%, rgba(242, 184, 99, 0.12) 100%)',
+              }}
+            />
+          </div>
+          <div
+            className="absolute inset-x-0 top-full h-[12px] sm:h-[15px]"
+            style={{
+              background:
+                'linear-gradient(180deg, rgba(10, 7, 5, 0.58) 0%, rgba(10, 7, 5, 0) 100%)',
+            }}
+          />
+        </div>
       </div>
     )
   }
@@ -1030,6 +1315,15 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
       >
+        {/* Soft morning sky gradient + wide sunlit glow around the upper-right sun */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 68% 54% at 88% 26%, rgba(255, 240, 185, 0.28) 0%, rgba(255, 240, 185, 0) 70%), linear-gradient(180deg, #D9ECF4 0%, #E9F3F0 38%, #F4F7EB 70%, #FAF8EC 100%)',
+          }}
+        />
+
         {/* Slowly drifting flat white pill clouds across the upper sky */}
         <svg
           viewBox="0 0 140 60"
@@ -1059,11 +1353,13 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
           <circle cx="58" cy="28" r="24" fill="#FFFFFF" />
         </svg>
 
-        {/* Stationary shining concentric sun clear of the search/filter bar */}
+        {/* Stationary shining concentric sun clear of the search/filter/status bar */}
         <svg
           viewBox="0 0 220 220"
           fill="none"
-          className="absolute right-[3.5%] top-[128px] h-auto w-[clamp(112px,13vw,172px)] overflow-visible sm:right-[5.5%] sm:top-[138px]"
+          className={`absolute right-[3.5%] h-auto w-[104px] overflow-visible sm:right-[5.5%] sm:top-[138px] sm:w-[clamp(112px,13vw,172px)] ${
+            hasFiltersRow ? 'top-[182px]' : 'top-[128px]'
+          }`}
         >
           <defs>
             <radialGradient
@@ -1116,9 +1412,12 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
             className="hidden sm:block"
           />
           <polygon points="-20,420 190,95 430,420" fill="#D6E2D1" />
-          <polygon points="-10,420 115,245 245,420" fill="#7B9377" />
           <polygon
-            points="115,245 79,296 99,288 115,305 132,288 152,296"
+            points="-10,420 79.64,294.5 99,286.5 115,303.5 132,286.5 151.77,294.5 245,420"
+            fill="#7B9377"
+          />
+          <polygon
+            points="115,245 78.57,296 99,288 115,305 132,288 152.89,296"
             fill="#FFFFFF"
           />
         </svg>
@@ -1136,14 +1435,20 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
             className="hidden sm:block"
           />
           <polygon points="462,500 610,185 758,500" fill="#D6E2D1" />
-          <polygon points="35,500 295,120 555,500" fill="#849B7F" />
           <polygon
-            points="295,120 227,219 266,204 295,232 325,205 363,219"
+            points="35,500 228.29,217.5 266,202.5 295,230.5 325,203.5 361.71,217.5 555,500"
+            fill="#849B7F"
+          />
+          <polygon
+            points="295,120 227.26,219 266,204 295,232 325,205 362.74,219"
             fill="#FFFFFF"
           />
-          <polygon points="265,500 505,215 745,500" fill="#6F886B" />
           <polygon
-            points="505,215 449,281 482,270 505,296 528,270 561,281"
+            points="265,500 450.68,279.5 482,268.5 505,294.5 528,268.5 559.32,279.5 745,500"
+            fill="#6F886B"
+          />
+          <polygon
+            points="505,215 449.42,281 482,270 505,296 528,270 560.58,281"
             fill="#FFFFFF"
           />
         </svg>
@@ -1174,12 +1479,16 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
       >
-        {/* Bold tapered cherry branch starting just below the header bar (locked ratio) */}
+        {/* Bold tapered cherry branch: scaled down below mobile filter/status bar */}
         <svg
           viewBox="0 0 520 340"
           preserveAspectRatio="xMaxYMin meet"
           fill="none"
-          className="absolute right-0 top-[64px] h-auto w-[clamp(280px,42vw,620px)] opacity-95 sm:top-[72px]"
+          className={`absolute right-0 h-auto w-[185px] opacity-95 sm:w-[clamp(280px,42vw,620px)] ${
+            hasFiltersRow
+              ? 'top-[184px] sm:top-[142px]'
+              : 'top-[74px] sm:top-[84px]'
+          }`}
         >
           <g className="sanctum-branch-sway">
             {/* Back layer blush circles nestled softly behind branches */}
@@ -1209,24 +1518,15 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
               <circle cx="490" cy="56" r="22" fill="#F7CBD7" />
             </g>
 
-            {/* Main tapered organic branch entering flush from right edge */}
+            {/* Continuous tapered organic branch, lower-left fork, and downward-right twig */}
             <path
-              d="M520 52C448 58 388 82 324 88C252 95 190 82 122 82C190 87 252 106 326 102C390 98 448 80 520 76Z"
+              d="M520 52C448 58 388 82 324 88C252 95 190 82 122 82C190 87 252 106 326 102C344 101 360 99 370 98.5C382 97 380 101 368 108C334 131 294 159 252 184C224 200 206 214 186 224C208 216 230 204 260 190C316 162 370 127 404 97C412 90 419 90 426 98C439 112 453 125 468 138C455 119 445 101 440 92C438 88 446 84 466 81.5C486 79 503 77 520 76Z"
               fill="#8A6D5E"
+              fillRule="nonzero"
             />
-            {/* Prominent curved lower-left forked sub-branch */}
+            {/* Delicate upward spur seated deeply inside the main branch */}
             <path
-              d="M396 86C350 120 302 154 252 184C224 200 206 214 186 224C208 216 230 204 260 190C316 162 368 128 412 92Z"
-              fill="#8A6D5E"
-            />
-            {/* Short downward twig on lower-right side of fork */}
-            <path
-              d="M416 80C432 100 448 118 468 138C452 116 438 96 426 78Z"
-              fill="#8A6D5E"
-            />
-            {/* Delicate upward spur */}
-            <path
-              d="M298 92C282 74 270 60 256 46C268 62 278 76 289 93Z"
+              d="M300 97C284 78 271 62 256 46C267 64 276 78 286 98Z"
               fill="#8A6D5E"
             />
 
@@ -1351,8 +1651,8 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
         <defs>
           <linearGradient id="sanctum-forest-mist" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#0F1714" stopOpacity="0" />
-            <stop offset="52%" stopColor="#141F1A" stopOpacity="0.24" />
-            <stop offset="100%" stopColor="#141F1A" stopOpacity="0.54" />
+            <stop offset="50%" stopColor="#1A2C24" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#1A2C24" stopOpacity="0.46" />
           </linearGradient>
           <linearGradient
             id="sanctum-forest-back-hill"
@@ -1361,9 +1661,9 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
             x2="0"
             y2="1"
           >
-            <stop offset="0%" stopColor="#16241D" stopOpacity="0.62" />
-            <stop offset="68%" stopColor="#121D18" stopOpacity="0.86" />
-            <stop offset="100%" stopColor="#0F1714" stopOpacity="0.96" />
+            <stop offset="0%" stopColor="#243A30" stopOpacity="0.78" />
+            <stop offset="68%" stopColor="#182720" stopOpacity="0.9" />
+            <stop offset="100%" stopColor="#0F1714" stopOpacity="0.98" />
           </linearGradient>
           <linearGradient
             id="sanctum-forest-front-hill"
@@ -1372,9 +1672,9 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
             x2="0"
             y2="1"
           >
-            <stop offset="0%" stopColor="#1A2821" stopOpacity="0.86" />
-            <stop offset="65%" stopColor="#131F19" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#0F1714" stopOpacity="0.99" />
+            <stop offset="0%" stopColor="#2D483A" stopOpacity="0.94" />
+            <stop offset="65%" stopColor="#1B2D24" stopOpacity="0.97" />
+            <stop offset="100%" stopColor="#0F1714" stopOpacity="1" />
           </linearGradient>
         </defs>
 
@@ -1384,8 +1684,14 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
           d="M0 130C210 106 410 116 610 134C810 152 1030 114 1260 110C1450 106 1575 120 1680 128V200H0V130Z"
           fill="url(#sanctum-forest-back-hill)"
         />
+        <path
+          d="M0 130C210 106 410 116 610 134C810 152 1030 114 1260 110C1450 106 1575 120 1680 128"
+          stroke="#5D856B"
+          strokeWidth="1.2"
+          strokeOpacity="0.28"
+        />
 
-        <g fill="#15221C">
+        <g fill="#274135">
           {FOREST_DISTANT_PINES.map((tree) => (
             <g
               key={tree.cx}
@@ -1407,8 +1713,14 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
           d="M0 156C200 142 410 166 660 156C900 146 1120 138 1360 150C1500 157 1600 152 1680 146V200H0V156Z"
           fill="url(#sanctum-forest-front-hill)"
         />
+        <path
+          d="M0 156C200 142 410 166 660 156C900 146 1120 138 1360 150C1500 157 1600 152 1680 146"
+          stroke="#76A37E"
+          strokeWidth="1.4"
+          strokeOpacity="0.34"
+        />
 
-        <g fill="#1C2E25">
+        <g fill="#345746">
           {FOREST_FOREGROUND_PINES.map((tree) => (
             <g
               key={tree.cx}
@@ -1484,12 +1796,18 @@ export function ThemeEmptyIllustration({ themeId }: { themeId: AppThemeId }) {
         className="h-24 w-28 pointer-events-none"
       >
         <circle cx="88" cy="24" r="11" fill="#F1C95C" />
-        <path d="M12 80L48 26L84 80H12Z" fill="#7A9178" />
+        <path
+          d="M12 80L36.67 43L42.5 39.5L48 45.5L53.5 39.5L59.33 43L84 80H12Z"
+          fill="#7A9178"
+        />
         <path
           d="M36 44L48 26L60 44L53.5 40.5L48 46.5L42.5 40.5L36 44Z"
           fill="#FFFFFF"
         />
-        <path d="M52 80L80 40L108 80H52Z" fill="#6D846C" />
+        <path
+          d="M52 80L70.69 53.3L75.5 50.5L80 55L84.5 50.5L89.31 53.3L108 80H52Z"
+          fill="#6D846C"
+        />
         <path
           d="M70 54.3L80 40L90 54.3L84.5 51.5L80 56L75.5 51.5L70 54.3Z"
           fill="#FFFFFF"
@@ -1629,6 +1947,171 @@ const VINE_LEAF_POSITIONS: ReadonlyArray<{ x: number; side: 'up' | 'down' }> = [
   { x: 82, side: 'up' },
 ]
 
+interface FallbackCoverPalette {
+  bg: string
+  spine: string
+  crease: string
+  border: string
+  monogram: string
+  divider: string
+  motif: string
+}
+
+const FALLBACK_COVER_PALETTES: Record<AppThemeId, FallbackCoverPalette> = {
+  forest: {
+    bg: 'linear-gradient(155deg, #1b2c25 0%, #121c18 100%)',
+    spine: '#243a30',
+    crease: '#0f1714',
+    border: 'rgba(139, 191, 140, 0.2)',
+    monogram: '#e2efe5',
+    divider: 'rgba(139, 191, 140, 0.45)',
+    motif: '#8bbf8c',
+  },
+  ember: {
+    bg: 'linear-gradient(155deg, #2b2219 0%, #1c1611 100%)',
+    spine: '#3b2e21',
+    crease: '#14100c',
+    border: 'rgba(224, 164, 88, 0.22)',
+    monogram: '#f3e7d2',
+    divider: 'rgba(224, 164, 88, 0.45)',
+    motif: '#e0a458',
+  },
+  meadow: {
+    bg: 'linear-gradient(155deg, #edf3e3 0%, #dfe8cf 100%)',
+    spine: '#d3dfc1',
+    crease: 'rgba(74, 107, 51, 0.18)',
+    border: 'rgba(74, 107, 51, 0.2)',
+    monogram: '#2a3d20',
+    divider: 'rgba(74, 107, 51, 0.35)',
+    motif: '#4a6b33',
+  },
+  sakura: {
+    bg: 'linear-gradient(155deg, #fbecef 0%, #f4dde4 100%)',
+    spine: '#efccd7',
+    crease: 'rgba(166, 58, 99, 0.16)',
+    border: 'rgba(166, 58, 99, 0.2)',
+    monogram: '#562738',
+    divider: 'rgba(166, 58, 99, 0.35)',
+    motif: '#a63a63',
+  },
+}
+
+function FallbackCoverMotifIcon({
+  themeId,
+  color,
+}: {
+  themeId: AppThemeId
+  color: string
+}) {
+  if (themeId === 'ember') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5 opacity-75">
+        <path
+          d="M12 3C15.2 7.4 17 9.9 17 12.8C17 15.8 14.8 18 12 18C9.2 18 7 15.8 7 12.8C7 9.9 8.8 7.4 12 3Z"
+          fill={color}
+        />
+        <rect
+          x="8.5"
+          y="19"
+          width="7"
+          height="2.5"
+          rx="1"
+          fill={color}
+          opacity="0.7"
+        />
+      </svg>
+    )
+  }
+
+  if (themeId === 'meadow') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5 opacity-70">
+        <path d="M2.5 18L9.5 7L16.5 18H2.5Z" fill={color} />
+        <path d="M12 18L16.5 11L21.5 18H12Z" fill={color} opacity="0.65" />
+      </svg>
+    )
+  }
+
+  if (themeId === 'sakura') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5 opacity-70">
+        <circle cx="12" cy="7" r="3.4" fill={color} />
+        <circle cx="16.8" cy="10.5" r="3.4" fill={color} />
+        <circle cx="15" cy="16.2" r="3.4" fill={color} />
+        <circle cx="9" cy="16.2" r="3.4" fill={color} />
+        <circle cx="7.2" cy="10.5" r="3.4" fill={color} />
+        <circle cx="12" cy="12" r="2.1" fill="#FDF5F5" />
+      </svg>
+    )
+  }
+
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5 opacity-75">
+      <path
+        d="M19 5C11.5 5 5.5 9.2 5 19C14.8 18.5 19 12.5 19 5Z"
+        fill={color}
+      />
+      <path
+        d="M6.5 17.5L15.5 8.5"
+        stroke="#121c18"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+    </svg>
+  )
+}
+
+/**
+ * Minimalist themed hardcover placeholder displaying only a 1–2 letter monogram
+ * and subtle theme motif so the card title and author below are never duplicated.
+ */
+export function ThemeFallbackCover({
+  themeId,
+  title,
+}: {
+  themeId: AppThemeId
+  title: string
+}) {
+  const palette = FALLBACK_COVER_PALETTES[themeId]
+  const initials = getBookInitials(title)
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none relative flex h-full w-full select-none flex-col items-center justify-center overflow-hidden"
+      style={{ background: palette.bg }}
+    >
+      <div
+        className="absolute inset-y-0 left-0 w-[9px]"
+        style={{ backgroundColor: palette.spine }}
+      />
+      <div
+        className="absolute inset-y-0 left-[9px] w-px opacity-55"
+        style={{ backgroundColor: palette.crease }}
+      />
+      <div
+        className="absolute inset-[10px] left-[16px] rounded-[4px] border"
+        style={{ borderColor: palette.border }}
+      />
+      <div className="relative flex flex-col items-center justify-center gap-2.5 pl-[6px]">
+        {initials && (
+          <span
+            className="font-serif text-3xl font-semibold tracking-[0.12em] sm:text-4xl"
+            style={{ color: palette.monogram }}
+          >
+            {initials}
+          </span>
+        )}
+        <span
+          className="h-px w-7 rounded-full"
+          style={{ backgroundColor: palette.divider }}
+        />
+        <FallbackCoverMotifIcon themeId={themeId} color={palette.motif} />
+      </div>
+    </div>
+  )
+}
+
 export function ThemeReadingProgress({
   themeId,
   percent,
@@ -1695,15 +2178,16 @@ export function ThemeReadingProgress({
             className="h-full rounded-full bg-[#A63A63] transition-[width] duration-300"
             style={{ width: `${clamped}%` }}
           />
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 h-[9px] w-[9px] rounded-full bg-[#E27A9B] shadow-[0_0_0_2px_rgba(255,255,255,0.9)]"
-            style={{
-              left: clamped === 0 ? '0px' : `${clamped}%`,
-              transform:
-                clamped === 0 ? 'translateY(-50%)' : 'translate(-50%, -50%)',
-            }}
-          />
+          {clamped > 0 && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 h-[9px] w-[9px] rounded-full bg-[#E27A9B] shadow-[0_0_0_2px_rgba(255,255,255,0.9)]"
+              style={{
+                left: `${clamped}%`,
+                transform: 'translate(-50%, -50%)',
+              }}
+            />
+          )}
         </div>
       </div>
     )

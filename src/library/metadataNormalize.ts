@@ -128,6 +128,144 @@ export function resolveAutoReadingStatus(
   return currentStatus ?? 'want_to_read'
 }
 
+const SUPPORTED_EXT_RE = /\.(?:epub|pdf|mobi|azw3|fb2|cbz)$/i
+
+const MINOR_TITLE_WORDS = new Set([
+  'a',
+  'an',
+  'and',
+  'at',
+  'by',
+  'for',
+  'from',
+  'in',
+  'of',
+  'on',
+  'or',
+  'the',
+  'to',
+  'with',
+])
+
+function isSlugLikeCase(value: string): boolean {
+  return value === value.toLowerCase() || value === value.toUpperCase()
+}
+
+function capitalizeWord(word: string): string {
+  if (!word) return word
+  return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
+}
+
+function smartTitleCase(raw: string, keepMinorWordsLower: boolean): string {
+  const cleaned = raw.replace(/\s+/g, ' ').trim()
+  if (!cleaned) return ''
+  if (!isSlugLikeCase(cleaned)) return cleaned
+
+  const words = cleaned.split(' ')
+  return words
+    .map((word, index) => {
+      const lower = word.toLowerCase()
+      const isEdge = index === 0 || index === words.length - 1
+      if (keepMinorWordsLower && !isEdge && MINOR_TITLE_WORDS.has(lower)) {
+        return lower
+      }
+      return capitalizeWord(word)
+    })
+    .join(' ')
+}
+
+export interface ParsedFilenameMetadata {
+  title: string
+  author?: string
+}
+
+/**
+ * Extracts a clean display title and optional author from book filenames such as
+ * "the-psychology-of-money-by-morgan-housel.epub" or "atomic_habits_by_james_clear.pdf".
+ * Uses the last " by " separator when both sides are non-empty, applies smart
+ * title-casing only to slug-like (all-lower / all-upper) strings, and preserves
+ * intentional mixed casing.
+ */
+export function parseFilenameMetadata(
+  filename: string,
+): ParsedFilenameMetadata {
+  const withoutExt = filename.replace(SUPPORTED_EXT_RE, '').trim()
+  const spaced = withoutExt.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim()
+  if (!spaced) return { title: 'Untitled Book' }
+
+  const matches = Array.from(spaced.matchAll(/\s+by\s+/gi))
+  let rawTitle = spaced
+  let rawAuthor: string | undefined
+
+  if (matches.length > 0) {
+    const last = matches[matches.length - 1]
+    const splitStart = last.index ?? -1
+    const splitEnd = splitStart + last[0].length
+    const candidateTitle = splitStart > 0 ? spaced.slice(0, splitStart).trim() : ''
+    const candidateAuthor = spaced.slice(splitEnd).trim()
+    if (candidateTitle && candidateAuthor) {
+      rawTitle = candidateTitle
+      rawAuthor = candidateAuthor
+    }
+  }
+
+  const title = smartTitleCase(rawTitle, true) || 'Untitled Book'
+  const author = rawAuthor
+    ? normalizeAuthorName(smartTitleCase(rawAuthor, false)) || undefined
+    : undefined
+
+  return author ? { title, author } : { title }
+}
+
+const LEADING_ARTICLES = new Set(['a', 'an', 'the'])
+const INITIALS_SKIP_WORDS = new Set([
+  'a',
+  'an',
+  'the',
+  'of',
+  'and',
+  'or',
+  'in',
+  'on',
+  'at',
+  'to',
+  'for',
+  'by',
+  'with',
+])
+
+/**
+ * Derives a compact 1–2 character uppercase monogram from a book's main title,
+ * skipping leading articles (a/an/the) when additional words exist and favoring
+ * significant words for the second initial.
+ */
+export function getBookInitials(title: string): string {
+  const tokens = title.match(/[\p{L}\p{N}]+/gu) ?? []
+  const rawFirst = tokens[0]
+  if (!rawFirst) return ''
+
+  const withoutLeading =
+    tokens.length > 1 && LEADING_ARTICLES.has(rawFirst.toLowerCase())
+      ? tokens.slice(1)
+      : tokens
+
+  const first = withoutLeading[0]
+  if (!first) return ''
+  if (withoutLeading.length === 1) {
+    return Array.from(first)[0]?.toUpperCase() ?? ''
+  }
+
+  const second =
+    withoutLeading
+      .slice(1)
+      .find((word) => !INITIALS_SKIP_WORDS.has(word.toLowerCase())) ??
+    withoutLeading[1]
+
+  const firstChar = Array.from(first)[0]?.toUpperCase() ?? ''
+  const secondChar = second ? (Array.from(second)[0]?.toUpperCase() ?? '') : ''
+  return `${firstChar}${secondChar}`
+}
+
 export function getBookMetadataBackfillPatch(
   book: BookRecord,
   progress: ReadingProgress | undefined,

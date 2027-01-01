@@ -1,4 +1,7 @@
-import { normalizeAuthorName } from '../library/metadataNormalize'
+import {
+  normalizeAuthorName,
+  parseFilenameMetadata,
+} from '../library/metadataNormalize'
 import {
   computeSha256,
   detectDrm,
@@ -131,10 +134,48 @@ export function getBookFormat(fileName: string): BookFormat | null {
   return null
 }
 
-function fallbackTitleFromFileName(fileName: string): string {
-  const withoutExt = fileName.replace(/\.[^/.]+$/, '')
-  const cleaned = withoutExt.replace(/[_]+/g, ' ').trim()
-  return sanitizeText(cleaned) || 'Untitled Book'
+function stripBookExtension(fileName: string): string {
+  return fileName.replace(/\.(?:epub|pdf|mobi|azw3|fb2|cbz)$/i, '').trim()
+}
+
+function isRawFilenameTitle(embeddedTitle: string, fileName: string): boolean {
+  const cleaned = embeddedTitle.trim()
+  if (!cleaned) return true
+  const lowerEmbedded = cleaned.toLowerCase()
+  const stem = stripBookExtension(fileName)
+  const lowerStem = stem.toLowerCase()
+  const lowerFileName = fileName.trim().toLowerCase()
+  if (lowerEmbedded === lowerStem || lowerEmbedded === lowerFileName) {
+    return true
+  }
+  const normalizedEmbedded = lowerEmbedded.replace(/[-_\s]+/g, ' ').trim()
+  const normalizedStem = lowerStem.replace(/[-_\s]+/g, ' ').trim()
+  return (
+    Boolean(normalizedStem) &&
+    normalizedEmbedded === normalizedStem &&
+    /[-_]/.test(cleaned)
+  )
+}
+
+function resolveImportedMetadata(
+  rawTitle: string,
+  normalizedEmbeddedAuthor: string,
+  fileName: string,
+): { title: string; author: string } {
+  const parsed = parseFilenameMetadata(fileName)
+  const cleanedTitle = sanitizeText(rawTitle)
+  const title = isRawFilenameTitle(cleanedTitle, fileName)
+    ? sanitizeText(parsed.title) || 'Untitled Book'
+    : cleanedTitle
+
+  const cleanedAuthor = normalizedEmbeddedAuthor.trim()
+  const missingAuthor =
+    !cleanedAuthor || cleanedAuthor.toLowerCase() === 'unknown author'
+  const author = missingAuthor
+    ? sanitizeText(parsed.author ?? '') || 'Unknown Author'
+    : cleanedAuthor
+
+  return { title, author }
 }
 
 function readLanguageMap(
@@ -241,9 +282,11 @@ async function extractPdfMetadata(
       }
     }
 
-    const title = sanitizeText(rawTitle) || fallbackTitleFromFileName(fileName)
-    const author =
-      normalizeAuthorName(sanitizeText(rawAuthor)) || 'Unknown Author'
+    const { title, author } = resolveImportedMetadata(
+      rawTitle,
+      normalizeAuthorName(sanitizeText(rawAuthor)),
+      fileName,
+    )
     const estimatedMinutes = estimateReadingMinutes(
       { format: 'pdf', fileSize: buffer.byteLength },
       pdf.numPages,
@@ -263,8 +306,11 @@ async function extractFoliateMetadata(
   const book = await makeBook(file)
   try {
     const rawTitle = readLanguageMap(book.metadata?.title)
-    const title = sanitizeText(rawTitle) || fallbackTitleFromFileName(fileName)
-    const author = readContributor(book.metadata?.author) || 'Unknown Author'
+    const { title, author } = resolveImportedMetadata(
+      rawTitle,
+      readContributor(book.metadata?.author),
+      fileName,
+    )
 
     let coverDataUrl: string | null = null
     try {

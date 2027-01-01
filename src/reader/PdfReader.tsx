@@ -24,6 +24,7 @@ import {
   type FormEvent,
 } from 'react'
 import { saveProgress } from '../storage/db'
+import { useAppTheme } from '../theme/appThemes'
 import type {
   BookRecord,
   PdfTheme,
@@ -35,12 +36,36 @@ import {
   type InBookSearchResult,
 } from './InBookSearchDrawer'
 import { ensurePdfWorker } from './pdfWorker'
+import { resolveEffectivePdfTheme } from './readerStyles'
 
 const MIN_ZOOM = 0.5
-const MAX_ZOOM = 3.0
+const MAX_ZOOM = 3.5
+const AUTO_FIT_MIN_ZOOM = 0.6
+const AUTO_FIT_MAX_ZOOM = 3.2
 const ZOOM_STEP = 0.25
+const VERTICAL_PADDING_PX = 12
+const RESIZE_DEBOUNCE_MS = 180
 const SEARCH_CONTEXT_RADIUS = 50
 const TAP_MAX_MOVEMENT_PX = 6
+
+function computeAutoFitScale(
+  pageWidth: number,
+  pageHeight: number,
+  containerWidth: number,
+  containerHeight: number,
+  isNarrow: boolean,
+): number {
+  if (pageWidth <= 0 || pageHeight <= 0) return 1.0
+  const horizontalPadding = isNarrow ? 16 : 32
+  const availWidth = Math.max(120, containerWidth - horizontalPadding)
+  const availHeight = Math.max(120, containerHeight - VERTICAL_PADDING_PX * 2)
+  const raw = isNarrow
+    ? availWidth / pageWidth
+    : Math.min(availWidth / pageWidth, availHeight / pageHeight)
+  const clamped = Math.min(AUTO_FIT_MAX_ZOOM, Math.max(AUTO_FIT_MIN_ZOOM, raw))
+  // Floor to hundredths so rounding up never triggers a stray 1–3px vertical scrollbar.
+  return Math.floor(clamped * 100) / 100
+}
 
 function hasNonCollapsedSelection(): boolean {
   const sel = window.getSelection()
@@ -82,13 +107,14 @@ interface PdfReaderProps {
   book: BookRecord
   blob: Blob
   pdfTheme: PdfTheme
+  followAppTheme?: boolean
+  backgroundColor?: string
   searchOpen: boolean
   chromeVisible?: boolean
   onToggleChrome?: () => void
   onPageTurn?: () => void
   onFooterHoverChange?: (hovered: boolean) => void
   onFooterFocusChange?: (focused: boolean) => void
-  onPdfThemeChange: (nextTheme: PdfTheme) => void
   onAddPageNote: (page: number) => void
   onCloseSearch: () => void
   initialProgress?: ReadingProgress
@@ -102,13 +128,14 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
       book,
       blob,
       pdfTheme,
+      followAppTheme,
+      backgroundColor,
       searchOpen,
       chromeVisible = true,
       onToggleChrome,
       onPageTurn,
       onFooterHoverChange,
       onFooterFocusChange,
-      onPdfThemeChange,
       onAddPageNote,
       onCloseSearch,
       initialProgress,
@@ -117,10 +144,33 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
     },
     ref,
   ) {
+    const { themeId: appThemeId } = useAppTheme()
+    const basePdfTheme = resolveEffectivePdfTheme(
+      { pdfTheme, followAppTheme },
+      appThemeId,
+    )
+    const darkPreviewKey =
+      basePdfTheme === 'dark'
+        ? `${book.id}:${appThemeId}:${followAppTheme !== false ? 'auto' : 'manual'}`
+        : null
+    const [previewOriginalKey, setPreviewOriginalKey] = useState<string | null>(
+      null,
+    )
+    const previewOriginalColors =
+      darkPreviewKey !== null && previewOriginalKey === darkPreviewKey
+    const renderedPdfTheme: PdfTheme = previewOriginalColors
+      ? 'original'
+      : basePdfTheme
+
+    const scrollContainerRef = useRef<HTMLDivElement | null>(null)
     const canvasRef = useRef<HTMLCanvasElement | null>(null)
     const pdfDocRef = useRef<PDFDocumentProxy | null>(null)
     const renderTaskRef = useRef<RenderTask | null>(null)
+    const pageNaturalSizeRef = useRef<{ width: number; height: number } | null>(
+      null,
+    )
     const saveTimerRef = useRef<number | null>(null)
+    const resizeTimerRef = useRef<number | null>(null)
     const pendingProgressRef = useRef<ReadingProgress | null>(null)
     const onProgressChangeRef = useRef(onProgressChange)
     const onPageTurnRef = useRef(onPageTurn)
@@ -131,9 +181,6 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
       hadSelection: boolean
     } | null>(null)
     const initialPageRef = useRef(initialTarget?.page ?? initialProgress?.page ?? 1)
-    const lastComfortThemeRef = useRef<'sepia' | 'dark'>(
-      pdfTheme === 'sepia' ? 'sepia' : 'dark',
-    )
     const searchCancelRef = useRef(false)
 
     const [loading, setLoading] = useState(true)
@@ -146,7 +193,35 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
     const [pageInput, setPageInput] = useState(
       String(Math.max(1, initialPageRef.current)),
     )
+    const [zoomMode, setZoomMode] = useState<'auto' | 'manual'>('auto')
     const [zoom, setZoom] = useState(1.0)
+
+    const computeCurrentFitScale = useCallback(
+      (pageWidth: number, pageHeight: number): number => {
+        const el = scrollContainerRef.current
+        const width = el?.clientWidth || window.innerWidth
+        const height = el?.clientHeight || window.innerHeight
+        const isNarrow = window.innerWidth < 640
+        return computeAutoFitScale(
+          pageWidth,
+          pageHeight,
+          width,
+          height,
+          isNarrow,
+        )
+      },
+      [],
+    )
+
+    const resetToAutoFit = useCallback(() => {
+      setZoomMode('auto')
+      const natural = pageNaturalSizeRef.current
+      if (natural) {
+        setZoom(computeCurrentFitScale(natural.width, natural.height))
+      } else {
+        setZoom(1.0)
+      }
+    }, [computeCurrentFitScale])
 
     const [searching, setSearching] = useState(false)
     const [searchProgress, setSearchProgress] = useState(0)
@@ -162,6 +237,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
         }
         setPageNumber(clamped)
         setPageInput(String(clamped))
+        scrollContainerRef.current?.scrollTo({ top: 0 })
       },
       [pageNumber, totalPages],
     )
@@ -178,12 +254,6 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
     useEffect(() => {
       onPageTurnRef.current = onPageTurn
     }, [onPageTurn])
-
-    useEffect(() => {
-      if (pdfTheme === 'sepia' || pdfTheme === 'dark') {
-        lastComfortThemeRef.current = pdfTheme
-      }
-    }, [pdfTheme])
 
     const flushPendingProgress = useCallback(() => {
       if (saveTimerRef.current !== null) {
@@ -330,8 +400,27 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
             Math.max(1, initialPageRef.current),
             Math.max(1, count),
           )
+          let initialPage: PDFPageProxy | null = null
+          try {
+            initialPage = await doc.getPage(restored)
+            if (cancelled) return
+            const naturalViewport = initialPage.getViewport({ scale: 1 })
+            pageNaturalSizeRef.current = {
+              width: naturalViewport.width,
+              height: naturalViewport.height,
+            }
+            const fitScale = computeCurrentFitScale(
+              naturalViewport.width,
+              naturalViewport.height,
+            )
+            setZoomMode('auto')
+            setZoom(fitScale)
+          } finally {
+            initialPage?.cleanup()
+          }
           setPageNumber(restored)
           setPageInput(String(restored))
+          scrollContainerRef.current?.scrollTo({ top: 0 })
           setLoading(false)
         } catch (err: unknown) {
           if (!cancelled) {
@@ -351,6 +440,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
         cancelled = true
         searchCancelRef.current = true
         flushPendingProgress()
+        pageNaturalSizeRef.current = null
         if (renderTaskRef.current) {
           renderTaskRef.current.cancel()
           renderTaskRef.current = null
@@ -361,7 +451,34 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
           activeLoadingTask = null
         }
       }
-    }, [blob, flushPendingProgress])
+    }, [blob, computeCurrentFitScale, flushPendingProgress])
+
+    // Re-fit smoothly on resize/orientation change while in Auto-Fit mode
+    useEffect(() => {
+      if (zoomMode !== 'auto') return
+      const onResize = () => {
+        if (resizeTimerRef.current !== null) {
+          window.clearTimeout(resizeTimerRef.current)
+        }
+        resizeTimerRef.current = window.setTimeout(() => {
+          resizeTimerRef.current = null
+          const natural = pageNaturalSizeRef.current
+          if (!natural) return
+          const nextFit = computeCurrentFitScale(natural.width, natural.height)
+          setZoom((prev) =>
+            Math.abs(nextFit - prev) >= 0.02 ? nextFit : prev,
+          )
+        }, RESIZE_DEBOUNCE_MS)
+      }
+      window.addEventListener('resize', onResize)
+      return () => {
+        window.removeEventListener('resize', onResize)
+        if (resizeTimerRef.current !== null) {
+          window.clearTimeout(resizeTimerRef.current)
+          resizeTimerRef.current = null
+        }
+      }
+    }, [computeCurrentFitScale, zoomMode])
 
     // Render active page with devicePixelRatio scaling and guaranteed cleanup
     useEffect(() => {
@@ -382,7 +499,23 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
           page = await doc.getPage(pageNumber)
           if (cancelled) return
 
-          const dpr = Math.min(window.devicePixelRatio || 1, 3)
+          const naturalViewport = page.getViewport({ scale: 1 })
+          pageNaturalSizeRef.current = {
+            width: naturalViewport.width,
+            height: naturalViewport.height,
+          }
+          if (zoomMode === 'auto') {
+            const nextFit = computeCurrentFitScale(
+              naturalViewport.width,
+              naturalViewport.height,
+            )
+            if (Math.abs(nextFit - zoom) >= 0.02) {
+              setZoom(nextFit)
+              return
+            }
+          }
+
+          const dpr = Math.min(window.devicePixelRatio || 1, 2.5)
           const cssViewport = page.getViewport({ scale: zoom })
           const renderViewport = page.getViewport({ scale: zoom * dpr })
 
@@ -439,7 +572,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
           renderTaskRef.current = null
         }
       }
-    }, [loading, pageNumber, totalPages, zoom])
+    }, [computeCurrentFitScale, loading, pageNumber, totalPages, zoom, zoomMode])
 
     // Report and persist reading progress whenever page changes
     useEffect(() => {
@@ -475,18 +608,20 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
           goToPage(pageNumber + 1, true)
         } else if ((event.ctrlKey || event.metaKey) && event.key === '=') {
           event.preventDefault()
+          setZoomMode('manual')
           setZoom((z) => Math.min(MAX_ZOOM, Number((z + ZOOM_STEP).toFixed(2))))
         } else if ((event.ctrlKey || event.metaKey) && event.key === '-') {
           event.preventDefault()
+          setZoomMode('manual')
           setZoom((z) => Math.max(MIN_ZOOM, Number((z - ZOOM_STEP).toFixed(2))))
         } else if ((event.ctrlKey || event.metaKey) && event.key === '0') {
           event.preventDefault()
-          setZoom(1.0)
+          resetToAutoFit()
         }
       }
       window.addEventListener('keydown', handleKeydown)
       return () => window.removeEventListener('keydown', handleKeydown)
-    }, [goToPage, pageNumber])
+    }, [goToPage, pageNumber, resetToAutoFit])
 
     const handlePageJumpSubmit = (event: FormEvent<HTMLFormElement>) => {
       event.preventDefault()
@@ -498,15 +633,17 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
       }
     }
 
-    const isComfortMode = pdfTheme !== 'original'
-
     return (
-      <div className="relative h-full w-full overflow-hidden bg-forest-bg">
+      <div
+        className="relative h-full w-full overflow-hidden bg-forest-bg transition-colors duration-200"
+        style={backgroundColor ? { backgroundColor } : undefined}
+      >
         <div
-          className="absolute inset-0 h-full w-full overflow-auto px-3 sm:px-6"
+          ref={scrollContainerRef}
+          className="absolute inset-0 h-full w-full overflow-auto px-2 sm:px-4"
           style={{
-            paddingTop: 'calc(0.75rem + env(safe-area-inset-top, 0px))',
-            paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))',
+            paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)',
+            paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)',
           }}
           onPointerDown={(ev) => {
             if (ev.button !== 0) {
@@ -558,12 +695,18 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
           )}
 
           {!loading && !error && (
-            <div className="mx-auto flex min-h-full w-fit items-start justify-center">
-              <div className="relative rounded-md bg-white shadow-2xl ring-1 ring-forest-border/60">
+            <div className="flex min-h-full w-fit min-w-full flex-col">
+              <div
+                className={`relative mx-auto my-auto shrink-0 rounded-md shadow-md ring-1 ${
+                  renderedPdfTheme === 'dark'
+                    ? 'bg-[#1f1f1f] ring-white/10'
+                    : 'bg-white ring-black/10'
+                }`}
+              >
                 <canvas
                   ref={canvasRef}
                   className="block rounded-md transition-[filter] duration-200"
-                  style={{ filter: PDF_CANVAS_FILTERS[pdfTheme] }}
+                  style={{ filter: PDF_CANVAS_FILTERS[renderedPdfTheme] }}
                 />
                 {rendering && (
                   <div className="pointer-events-none absolute right-2 top-2 rounded-full bg-forest-surface/75 p-1.5 text-forest-accent">
@@ -674,47 +817,56 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
               disabled={loading || Boolean(error)}
               onClick={() => onAddPageNote(pageNumber)}
               title="Add a note for this page"
-              className="inline-flex items-center gap-1 rounded-md border border-forest-border bg-forest-surface px-2.5 py-1.5 font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:opacity-40"
+              aria-label="Add note for this page"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 rounded-md border border-forest-border bg-forest-surface px-2.5 py-1.5 font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:opacity-40"
             >
               <StickyNote className="h-3.5 w-3.5 text-status-warn" />
               <span className="hidden sm:inline">Add note</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() =>
-                onPdfThemeChange(
-                  isComfortMode ? 'original' : lastComfortThemeRef.current,
-                )
-              }
-              aria-pressed={!isComfortMode}
-              title={
-                isComfortMode
-                  ? 'Switch to unaltered original PDF colors for photos and diagrams'
-                  : 'Re-apply comfort PDF display theme'
-              }
-              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 font-medium transition-colors ${
-                isComfortMode
-                  ? 'border-forest-accent/40 bg-forest-accent/15 text-forest-text hover:bg-forest-accent/25'
-                  : 'border-forest-border bg-forest-surface text-forest-muted hover:border-forest-border hover:bg-forest-elevated'
-              }`}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">
-                {isComfortMode ? 'Original colors' : 'Comfort mode'}
-              </span>
-            </button>
+            {basePdfTheme === 'dark' && (
+              <button
+                type="button"
+                onClick={() =>
+                  setPreviewOriginalKey((prev) =>
+                    prev === darkPreviewKey ? null : darkPreviewKey,
+                  )
+                }
+                aria-pressed={previewOriginalColors}
+                title={
+                  previewOriginalColors
+                    ? 'Return to dark comfort PDF colors'
+                    : 'Temporarily view unaltered original PDF colors for photos and diagrams'
+                }
+                aria-label={
+                  previewOriginalColors
+                    ? 'Return to dark comfort colors'
+                    : 'View original PDF colors'
+                }
+                className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-md border px-2.5 py-1.5 font-medium transition-colors ${
+                  !previewOriginalColors
+                    ? 'border-forest-accent/40 bg-forest-accent/15 text-forest-text hover:bg-forest-accent/25'
+                    : 'border-forest-border bg-forest-surface text-forest-muted hover:border-forest-border hover:bg-forest-elevated'
+                }`}
+              >
+                <Eye className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">
+                  {previewOriginalColors ? 'Dark comfort' : 'Original colors'}
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                setZoomMode('manual')
                 setZoom((z) =>
                   Math.max(MIN_ZOOM, Number((z - ZOOM_STEP).toFixed(2))),
                 )
-              }
+              }}
               disabled={zoom <= MIN_ZOOM}
               aria-label="Zoom out"
-              className="rounded-md border border-forest-border bg-forest-surface p-1.5 text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-forest-border bg-forest-surface p-1.5 text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ZoomOut className="h-3.5 w-3.5" />
             </button>
@@ -723,23 +875,33 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
             </span>
             <button
               type="button"
-              onClick={() =>
+              onClick={() => {
+                setZoomMode('manual')
                 setZoom((z) =>
                   Math.min(MAX_ZOOM, Number((z + ZOOM_STEP).toFixed(2))),
                 )
-              }
+              }}
               disabled={zoom >= MAX_ZOOM}
               aria-label="Zoom in"
-              className="rounded-md border border-forest-border bg-forest-surface p-1.5 text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-forest-border bg-forest-surface p-1.5 text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ZoomIn className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"
-              onClick={() => setZoom(1.0)}
-              aria-label="Reset zoom"
-              title="Reset zoom (100%)"
-              className="rounded-md border border-forest-border bg-forest-surface p-1.5 text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated"
+              onClick={resetToAutoFit}
+              aria-label="Reset zoom to fit"
+              aria-pressed={zoomMode === 'auto'}
+              title={
+                zoomMode === 'auto'
+                  ? 'Auto-fit active (Ctrl+0)'
+                  : 'Reset to auto-fit (Ctrl+0)'
+              }
+              className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border p-1.5 transition-colors ${
+                zoomMode === 'auto'
+                  ? 'border-forest-accent/50 bg-forest-accent/15 text-forest-text'
+                  : 'border-forest-border bg-forest-surface text-forest-text hover:border-forest-border hover:bg-forest-elevated'
+              }`}
             >
               <RotateCcw className="h-3.5 w-3.5" />
             </button>

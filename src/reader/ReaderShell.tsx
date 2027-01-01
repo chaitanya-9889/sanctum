@@ -9,7 +9,6 @@ import {
   FolderX,
   GraduationCap,
   Highlighter,
-  List,
   Loader2,
   Maximize2,
   Minimize2,
@@ -59,6 +58,7 @@ import {
   readMountedBookFile,
 } from '../storage/folderMount'
 import { binaryStorage } from '../storage/opfs'
+import { useAppTheme } from '../theme/appThemes'
 import {
   DEFAULT_READER_PREFERENCES,
   type AnnotationRecord,
@@ -79,6 +79,7 @@ import {
   subscribeFullscreenChange,
 } from './fullscreen'
 import type { PdfReaderHandle } from './PdfReader'
+import { resolveReaderPalette } from './readerStyles'
 import { ReaderSettingsDrawer } from './ReaderSettingsDrawer'
 
 const INITIAL_AUTOHIDE_MS = 2500
@@ -175,6 +176,7 @@ export function ReaderShell({
   onOpenBook,
   onBack,
 }: ReaderShellProps) {
+  const { themeId: appThemeId } = useAppTheme()
   const [blob, setBlob] = useState<Blob | null>(null)
   const [initialProgress, setInitialProgress] = useState<
     ReadingProgress | undefined
@@ -245,6 +247,10 @@ export function ReaderShell({
   const chromePausedRef = useRef(false)
   const defineGenRef = useRef(0)
 
+  const effectivePalette = useMemo(
+    () => resolveReaderPalette(preferences, appThemeId),
+    [appThemeId, preferences],
+  )
   const fullscreenSupported = useMemo(() => isFullscreenSupported(), [])
   const bookReady =
     !loading && !error && !permissionFolderName && Boolean(blob)
@@ -1034,22 +1040,6 @@ export function ReaderShell({
             )}
           </button>
 
-          {book.format !== 'pdf' && (
-            <button
-              type="button"
-              disabled={loading || Boolean(error)}
-              onClick={() => {
-                setChromeVisible(true)
-                epubRef.current?.toggleToc()
-              }}
-              aria-label="Table of contents"
-              title="Table of contents"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-forest-border bg-forest-surface px-2.5 text-xs font-medium text-forest-text transition-colors hover:border-forest-border hover:bg-forest-elevated disabled:opacity-40"
-            >
-              <List className="h-4 w-4" />
-            </button>
-          )}
-
           <button
             type="button"
             onClick={() => togglePanel('settings')}
@@ -1222,7 +1212,10 @@ export function ReaderShell({
         </div>
       </header>
 
-      <main className="relative min-h-0 flex-1 overflow-hidden">
+      <main
+        className="relative min-h-0 flex-1 overflow-hidden"
+        style={{ backgroundColor: effectivePalette.outerBg }}
+      >
         <ReaderErrorBoundary onBack={onBack}>
           {loading ? (
             <ReaderChunkFallback label="Preparing reader…" />
@@ -1307,18 +1300,14 @@ export function ReaderShell({
                   book={book}
                   blob={blob}
                   pdfTheme={preferences.pdfTheme}
+                  followAppTheme={preferences.followAppTheme}
+                  backgroundColor={effectivePalette.outerBg}
                   searchOpen={searchOpen}
                   chromeVisible={chromeVisible}
                   onToggleChrome={handleToggleChrome}
                   onPageTurn={handlePageTurn}
                   onFooterHoverChange={setFooterHovered}
                   onFooterFocusChange={setBarFocused}
-                  onPdfThemeChange={(nextPdfTheme) =>
-                    handlePreferencesChange({
-                      ...preferences,
-                      pdfTheme: nextPdfTheme,
-                    })
-                  }
                   onAddPageNote={(page) => void handleAddPdfPageNote(page)}
                   onCloseSearch={() => setSearchOpen(false)}
                   initialProgress={initialProgress}
