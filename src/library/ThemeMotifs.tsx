@@ -640,7 +640,7 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
         <svg
           viewBox="0 0 200 200"
           fill="none"
-          className="absolute right-[5%] top-[78px] h-auto w-[clamp(104px,12vw,164px)] sm:right-[7.5%] sm:top-[88px]"
+          className="absolute right-[3.5%] top-[132px] h-auto w-[clamp(96px,11vw,148px)] sm:right-[5.5%] sm:top-[144px]"
         >
           <defs>
             <radialGradient
