@@ -991,12 +991,12 @@ export function ThemeLibraryBackdrop({
           />
         </svg>
 
-        {/* Bottom-left shadowed flat-vector books outside the lamp pool (hidden on phones) */}
+        {/* Bottom-left shadowed flat-vector books outside the lamp pool */}
         <svg
           viewBox="0 0 210 150"
           preserveAspectRatio="xMinYMax meet"
           fill="none"
-          className="absolute bottom-[27px] left-[4%] hidden h-auto w-[clamp(120px,17.25vw,210px)] opacity-60 sm:left-[6%] sm:block"
+          className="absolute bottom-[24px] left-[3%] h-auto w-[78px] opacity-60 sm:bottom-[27px] sm:left-[6%] sm:w-[clamp(115px,15vw,185px)]"
         >
           {/* Book L1: upright deep shadow brown */}
           <rect x="16" y="46" width="26" height="104" rx="1" fill="#2B221A" />
@@ -1088,12 +1088,12 @@ export function ThemeLibraryBackdrop({
           </g>
         </svg>
 
-        {/* Bottom-right minimalist books + steaming cup (hidden on narrow phones) */}
+        {/* Bottom-right minimalist books + steaming cup */}
         <svg
           viewBox="0 0 560 150"
           preserveAspectRatio="xMaxYMax meet"
           fill="none"
-          className="absolute bottom-[27px] right-[5%] hidden h-auto w-[clamp(320px,46vw,560px)] sm:block"
+          className="absolute bottom-[24px] right-[3%] h-auto w-[190px] sm:bottom-[27px] sm:right-[5%] sm:w-[clamp(260px,36vw,430px)]"
         >
           {/* Book 1: gently leaning right (+10°) against Book 2 */}
           <g transform="rotate(10 48 150)">
@@ -1353,12 +1353,14 @@ export function ThemeLibraryBackdrop({
           <circle cx="58" cy="28" r="24" fill="#FFFFFF" />
         </svg>
 
-        {/* Stationary shining concentric sun clear of the search/filter/status bar */}
+        {/* Stationary shining concentric sun clear of header / empty card / filter bar */}
         <svg
           viewBox="0 0 220 220"
           fill="none"
-          className={`absolute right-[3.5%] h-auto w-[104px] overflow-visible sm:right-[5.5%] sm:top-[138px] sm:w-[clamp(112px,13vw,172px)] ${
-            hasFiltersRow ? 'top-[182px]' : 'top-[128px]'
+          className={`absolute h-auto overflow-visible ${
+            hasFiltersRow
+              ? 'right-[4%] top-[190px] w-[86px] sm:right-[5.5%] sm:top-[140px] sm:w-[clamp(112px,13vw,172px)]'
+              : 'right-[5%] top-[78px] w-[88px] sm:right-[5.5%] sm:top-[92px] sm:w-[clamp(112px,13vw,172px)]'
           }`}
         >
           <defs>
