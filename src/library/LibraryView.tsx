@@ -535,7 +535,10 @@ export function LibraryView({
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <ThemeLibraryBackdrop themeId={themeId} />
+      <ThemeLibraryBackdrop
+        themeId={themeId}
+        hasFiltersRow={books.length > 0}
+      />
 
       <input
         ref={fileInputRef}
@@ -973,7 +976,7 @@ export function LibraryView({
           </div>
         ) : (
           <section aria-label="Library books" className="space-y-4">
-            <div className="space-y-2.5">
+            <div className="relative z-10 space-y-2.5">
               <div className="flex items-center gap-2">
                 <div className="relative flex-1">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-forest-dim" />
@@ -985,7 +988,7 @@ export function LibraryView({
                     }
                     placeholder="Filter title, author, series, tag…"
                     aria-label="Filter library"
-                    className="min-h-[44px] w-full rounded-xl border border-forest-border bg-forest-surface/80 py-2 pl-9 pr-3 text-sm text-forest-text placeholder:text-forest-dim outline-none focus:border-forest-accent"
+                    className="min-h-[44px] w-full rounded-xl border border-forest-border bg-forest-surface py-2 pl-9 pr-3 text-sm text-forest-text placeholder:text-forest-dim outline-none focus:border-forest-accent"
                   />
                 </div>
 
@@ -996,8 +999,8 @@ export function LibraryView({
                   aria-controls="library-collapsible-filters"
                   className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium transition-colors ${
                     filtersOpen || activeFilterCount > 0
-                      ? 'border-forest-accent/50 bg-forest-accent/15 text-forest-text'
-                      : 'border-forest-border bg-forest-surface/80 text-forest-text hover:border-forest-border'
+                      ? 'border-forest-accent bg-forest-elevated text-forest-text'
+                      : 'border-forest-border bg-forest-surface text-forest-text hover:bg-forest-elevated'
                   }`}
                 >
                   <SlidersHorizontal className="h-4 w-4 text-forest-accent" />
@@ -1028,8 +1031,8 @@ export function LibraryView({
                       }
                       className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-xs font-medium transition-colors ${
                         active
-                          ? 'border-forest-accent/50 bg-forest-accent/15 text-forest-text'
-                          : 'border-forest-border bg-forest-bg/60 text-forest-muted hover:border-forest-border hover:text-forest-text'
+                          ? 'border-forest-accent bg-forest-elevated text-forest-text'
+                          : 'border-forest-border bg-forest-surface text-forest-muted hover:bg-forest-elevated hover:text-forest-text'
                       }`}
                     >
                       <span>{tab.label}</span>
@@ -1044,7 +1047,7 @@ export function LibraryView({
               {filtersOpen && (
                 <div
                   id="library-collapsible-filters"
-                  className="space-y-3 rounded-xl border border-forest-border/90 bg-forest-surface/60 p-3.5"
+                  className="space-y-3 rounded-xl border border-forest-border bg-forest-surface p-3.5"
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">

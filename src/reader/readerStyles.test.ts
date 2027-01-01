@@ -3,7 +3,13 @@ import {
   DEFAULT_READER_PREFERENCES,
   type ReaderTheme,
 } from '../types/book'
-import { buildReaderCss, READER_THEME_PALETTES } from './readerStyles'
+import {
+  AUTO_DARK_READER_PALETTES,
+  buildReaderCss,
+  READER_THEME_PALETTES,
+  resolveEffectiveReaderTheme,
+  resolveReaderPalette,
+} from './readerStyles'
 import {
   enforceThemeContrast,
   TRANSPARENT_VISUAL_CLASS,
@@ -159,5 +165,90 @@ describe('enforceThemeContrast', () => {
     expect(f1.getAttribute('color')).toBe('#000')
     expect(doc.body.getAttribute('text')).toBe('#000000')
     expect(doc.body.getAttribute('bgcolor')).toBe('#ffffff')
+  })
+
+  it('auto-matches dark/light contrast overrides to the active app theme when followAppTheme is enabled', () => {
+    const doc = new DOMParser().parseFromString(
+      '<html><body><p id="p" style="color: #000000 !important;">Text</p></body></html>',
+      'text/html',
+    )
+    const p = doc.getElementById('p') as HTMLElement
+
+    enforceThemeContrast(
+      doc,
+      { ...DEFAULT_READER_PREFERENCES, theme: 'dark', followAppTheme: true },
+      'sakura',
+    )
+    // Sakura resolves to light page, so inline black text stays intact.
+    expect(p.style.getPropertyValue('color')).toBe('rgb(0, 0, 0)')
+
+    enforceThemeContrast(
+      doc,
+      { ...DEFAULT_READER_PREFERENCES, theme: 'light', followAppTheme: true },
+      'forest',
+    )
+    // Forest resolves to dark page, so inline black text is neutralized.
+    expect(p.style.getPropertyValue('color')).toBe('')
+  })
+})
+
+describe('app-theme matched reader page resolution', () => {
+  it('auto-resolves light app themes to light pages and dark app themes to harmonized dark pages by default', () => {
+    const autoPrefs = { ...DEFAULT_READER_PREFERENCES, followAppTheme: undefined }
+
+    expect(resolveEffectiveReaderTheme(autoPrefs, 'meadow')).toBe('light')
+    expect(resolveEffectiveReaderTheme(autoPrefs, 'sakura')).toBe('light')
+    expect(resolveReaderPalette(autoPrefs, 'meadow')).toEqual(
+      READER_THEME_PALETTES.light,
+    )
+    expect(resolveReaderPalette(autoPrefs, 'sakura')).toEqual(
+      READER_THEME_PALETTES.light,
+    )
+
+    expect(resolveEffectiveReaderTheme(autoPrefs, 'forest')).toBe('dark')
+    expect(resolveEffectiveReaderTheme(autoPrefs, 'ember')).toBe('dark')
+    expect(resolveReaderPalette(autoPrefs, 'forest')).toEqual(
+      AUTO_DARK_READER_PALETTES.forest,
+    )
+    expect(resolveReaderPalette(autoPrefs, 'ember')).toEqual(
+      AUTO_DARK_READER_PALETTES.ember,
+    )
+
+    expect(buildReaderCss(autoPrefs, 'sakura')).toContain('color-scheme: light;')
+    expect(buildReaderCss(autoPrefs, 'forest')).toContain('#111916')
+    expect(buildReaderCss(autoPrefs, 'ember')).toContain('#191410')
+  })
+
+  it('preserves explicit manual reader page theme choices when switching app themes', () => {
+    const manualSepia = {
+      ...DEFAULT_READER_PREFERENCES,
+      theme: 'sepia' as const,
+      followAppTheme: false,
+    }
+    const manualMidnight = {
+      ...DEFAULT_READER_PREFERENCES,
+      theme: 'midnight' as const,
+      followAppTheme: false,
+    }
+
+    for (const appTheme of ['forest', 'ember', 'meadow', 'sakura'] as const) {
+      expect(resolveEffectiveReaderTheme(manualSepia, appTheme)).toBe('sepia')
+      expect(resolveReaderPalette(manualSepia, appTheme)).toEqual(
+        READER_THEME_PALETTES.sepia,
+      )
+      expect(buildReaderCss(manualSepia, appTheme)).toContain(
+        READER_THEME_PALETTES.sepia.pageBg,
+      )
+
+      expect(resolveEffectiveReaderTheme(manualMidnight, appTheme)).toBe(
+        'midnight',
+      )
+      expect(resolveReaderPalette(manualMidnight, appTheme)).toEqual(
+        READER_THEME_PALETTES.midnight,
+      )
+      expect(buildReaderCss(manualMidnight, appTheme)).toContain(
+        READER_THEME_PALETTES.midnight.pageBg,
+      )
+    }
   })
 })

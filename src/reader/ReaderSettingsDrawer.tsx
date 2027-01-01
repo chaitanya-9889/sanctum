@@ -18,6 +18,8 @@ import type {
 import {
   isDarkReaderTheme,
   READER_THEME_PALETTES,
+  resolveEffectiveReaderTheme,
+  resolveReaderPalette,
 } from './readerStyles'
 
 interface ReaderSettingsDrawerProps {
@@ -46,8 +48,12 @@ export function ReaderSettingsDrawer({
   onChange,
   onClose,
 }: ReaderSettingsDrawerProps) {
-  const { themeId: appThemeId, setTheme: setAppTheme } = useAppTheme()
+  const { themeId: appThemeId, theme: appTheme, setTheme: setAppTheme } =
+    useAppTheme()
   const isPdf = format === 'pdf'
+  const followAppTheme = preferences.followAppTheme !== false
+  const effectiveTheme = resolveEffectiveReaderTheme(preferences, appThemeId)
+  const effectivePalette = resolveReaderPalette(preferences, appThemeId)
   const update = <K extends keyof ReaderPreferences>(
     key: K,
     value: ReaderPreferences[K],
@@ -124,22 +130,56 @@ export function ReaderSettingsDrawer({
           ) : (
             <>
               <section className="space-y-2.5">
-                <h3 className="font-semibold uppercase tracking-wider text-forest-muted">
-                  Theme
-                </h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="font-semibold uppercase tracking-wider text-forest-muted">
+                    Page Theme
+                  </h3>
+                  <button
+                    type="button"
+                    aria-pressed={followAppTheme}
+                    onClick={() => update('followAppTheme', true)}
+                    className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
+                      followAppTheme
+                        ? 'border-forest-accent bg-forest-accent/15 text-forest-text'
+                        : 'border-forest-border bg-forest-surface text-forest-muted hover:bg-forest-elevated hover:text-forest-text'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-2.5 w-2.5 rounded-full border border-forest-border/60"
+                      style={{ backgroundColor: effectivePalette.pageBg }}
+                    />
+                    Match App
+                  </button>
+                </div>
+                {followAppTheme && (
+                  <p className="text-[11px] text-forest-dim">
+                    Auto-matched to {appTheme.name} (
+                    {appTheme.isDark ? 'dark' : 'light'} page). Pick a preset
+                    below to override.
+                  </p>
+                )}
                 <div className="grid grid-cols-2 gap-2">
                   {THEME_OPTIONS.map((themeId) => {
                     const palette = READER_THEME_PALETTES[themeId]
-                    const active = preferences.theme === themeId
+                    const active =
+                      !followAppTheme && preferences.theme === themeId
                     return (
                       <button
                         key={themeId}
                         type="button"
-                        onClick={() => update('theme', themeId)}
-                        className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                        aria-pressed={active}
+                        onClick={() =>
+                          onChange({
+                            ...preferences,
+                            theme: themeId,
+                            followAppTheme: false,
+                          })
+                        }
+                        className={`flex min-h-[44px] items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
                           active
                             ? 'border-forest-accent bg-forest-accent/15 text-forest-text'
-                            : 'border-forest-border bg-forest-surface text-forest-muted hover:border-forest-border'
+                            : 'border-forest-border bg-forest-surface text-forest-muted hover:bg-forest-elevated'
                         }`}
                       >
                         <span
@@ -152,7 +192,7 @@ export function ReaderSettingsDrawer({
                   })}
                 </div>
 
-                {isDarkReaderTheme(preferences.theme) && (
+                {isDarkReaderTheme(effectiveTheme) && (
                   <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-forest-border bg-forest-surface/70 px-3 py-2.5">
                     <div>
                       <span className="block font-medium text-forest-text">

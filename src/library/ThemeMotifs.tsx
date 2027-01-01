@@ -885,19 +885,27 @@ const DRIFTING_PETALS: ReadonlyArray<SakuraPetalSpec> = [
   },
 ]
 
-export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
+export function ThemeLibraryBackdrop({
+  themeId,
+  hasFiltersRow = false,
+}: {
+  themeId: AppThemeId
+  hasFiltersRow?: boolean
+}) {
   if (themeId === 'ember') {
     return (
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
       >
-        {/* Longer hanging pendant lamp anchored clear of the centered empty-state card */}
+        {/* Hanging pendant lamp: compact & clear of Filters/Finished on phones */}
         <svg
           viewBox="0 0 260 390"
           preserveAspectRatio="xMidYMin meet"
           fill="none"
-          className="absolute right-[4%] top-[64px] h-auto w-[clamp(140px,18vw,250px)] overflow-visible sm:right-[7%] sm:top-[72px] lg:right-[10%]"
+          className={`absolute right-1 h-auto w-[84px] overflow-visible sm:right-[7%] sm:top-[72px] sm:w-[clamp(140px,18vw,250px)] lg:right-[10%] ${
+            hasFiltersRow ? 'top-[178px]' : 'top-[64px]'
+          }`}
         >
           <defs>
             <linearGradient
@@ -1059,11 +1067,13 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
           <circle cx="58" cy="28" r="24" fill="#FFFFFF" />
         </svg>
 
-        {/* Stationary shining concentric sun clear of the search/filter bar */}
+        {/* Stationary shining concentric sun clear of the search/filter/status bar */}
         <svg
           viewBox="0 0 220 220"
           fill="none"
-          className="absolute right-[3.5%] top-[128px] h-auto w-[clamp(112px,13vw,172px)] overflow-visible sm:right-[5.5%] sm:top-[138px]"
+          className={`absolute right-[3.5%] h-auto w-[104px] overflow-visible sm:right-[5.5%] sm:top-[138px] sm:w-[clamp(112px,13vw,172px)] ${
+            hasFiltersRow ? 'top-[182px]' : 'top-[128px]'
+          }`}
         >
           <defs>
             <radialGradient
@@ -1174,12 +1184,14 @@ export function ThemeLibraryBackdrop({ themeId }: { themeId: AppThemeId }) {
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
       >
-        {/* Bold tapered cherry branch starting just below the header bar (locked ratio) */}
+        {/* Bold tapered cherry branch: scaled down below mobile filter/status bar */}
         <svg
           viewBox="0 0 520 340"
           preserveAspectRatio="xMaxYMin meet"
           fill="none"
-          className="absolute right-0 top-[64px] h-auto w-[clamp(280px,42vw,620px)] opacity-95 sm:top-[72px]"
+          className={`absolute right-0 h-auto w-[185px] opacity-95 sm:top-[84px] sm:w-[clamp(280px,42vw,620px)] ${
+            hasFiltersRow ? 'top-[180px]' : 'top-[64px]'
+          }`}
         >
           <g className="sanctum-branch-sway">
             {/* Back layer blush circles nestled softly behind branches */}

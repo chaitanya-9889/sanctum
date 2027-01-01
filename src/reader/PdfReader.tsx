@@ -82,6 +82,7 @@ interface PdfReaderProps {
   book: BookRecord
   blob: Blob
   pdfTheme: PdfTheme
+  backgroundColor?: string
   searchOpen: boolean
   chromeVisible?: boolean
   onToggleChrome?: () => void
@@ -102,6 +103,7 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
       book,
       blob,
       pdfTheme,
+      backgroundColor,
       searchOpen,
       chromeVisible = true,
       onToggleChrome,
@@ -501,7 +503,10 @@ export const PdfReader = forwardRef<PdfReaderHandle, PdfReaderProps>(
     const isComfortMode = pdfTheme !== 'original'
 
     return (
-      <div className="relative h-full w-full overflow-hidden bg-forest-bg">
+      <div
+        className="relative h-full w-full overflow-hidden bg-forest-bg transition-colors duration-200"
+        style={backgroundColor ? { backgroundColor } : undefined}
+      >
         <div
           className="absolute inset-0 h-full w-full overflow-auto px-3 sm:px-6"
           style={{

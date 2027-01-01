@@ -1,3 +1,4 @@
+import { APP_THEMES, type AppThemeId } from '../theme/appThemes'
 import type {
   ReaderFontFamily,
   ReaderPreferences,
@@ -68,6 +69,40 @@ export const READER_THEME_PALETTES: Record<ReaderTheme, ThemePalette> = {
   },
 }
 
+/**
+ * Harmonized dark page palettes used when followAppTheme is active on dark app
+ * themes so reader pages blend gently with Forest Study or Library Ember
+ * instead of clashing with a cool navy background.
+ */
+export const AUTO_DARK_READER_PALETTES: Partial<
+  Record<AppThemeId, ThemePalette>
+> = {
+  forest: {
+    name: 'Dark',
+    colorScheme: 'dark',
+    outerBg: '#0d1411',
+    pageBg: '#111916',
+    text: '#e4ece6',
+    muted: '#9db0a4',
+    border: '#283830',
+    link: '#9dcf9e',
+    codeBg: '#0b120f',
+    codeText: '#e4ece6',
+  },
+  ember: {
+    name: 'Dark',
+    colorScheme: 'dark',
+    outerBg: '#14100c',
+    pageBg: '#191410',
+    text: '#efe6d8',
+    muted: '#b8ac9a',
+    border: '#382f25',
+    link: '#ebb46d',
+    codeBg: '#120e0a',
+    codeText: '#efe6d8',
+  },
+}
+
 // Local/system font stacks only — zero CDN or external font downloads.
 export const READER_FONT_STACKS: Record<ReaderFontFamily, string> = {
   serif: 'Georgia, Cambria, "Times New Roman", Times, serif',
@@ -80,13 +115,42 @@ export function isDarkReaderTheme(theme: ReaderTheme): boolean {
   return theme === 'dark' || theme === 'midnight'
 }
 
+export function resolveEffectiveReaderTheme(
+  preferences: Pick<ReaderPreferences, 'theme' | 'followAppTheme'>,
+  appThemeId: AppThemeId,
+): ReaderTheme {
+  const followApp = preferences.followAppTheme !== false
+  if (!followApp) return preferences.theme
+  return APP_THEMES[appThemeId].isDark ? 'dark' : 'light'
+}
+
+export function resolveReaderPalette(
+  preferences: Pick<ReaderPreferences, 'theme' | 'followAppTheme'>,
+  appThemeId: AppThemeId,
+): ThemePalette {
+  const followApp = preferences.followAppTheme !== false
+  const effectiveTheme = resolveEffectiveReaderTheme(preferences, appThemeId)
+  if (followApp && effectiveTheme === 'dark') {
+    return AUTO_DARK_READER_PALETTES[appThemeId] ?? READER_THEME_PALETTES.dark
+  }
+  return READER_THEME_PALETTES[effectiveTheme]
+}
+
 /**
  * Builds CSS injected into foliate-js chapter documents.
  * In Visual-Safe Dark Mode, photos (<img>/<picture>) are never inverted; only
  * .sanctum-transparent-visual elements receive a soft light matte for legibility.
  */
-export function buildReaderCss(preferences: ReaderPreferences): string {
-  const palette = READER_THEME_PALETTES[preferences.theme]
+export function buildReaderCss(
+  preferences: ReaderPreferences,
+  appThemeId?: AppThemeId,
+): string {
+  const effectiveTheme = appThemeId
+    ? resolveEffectiveReaderTheme(preferences, appThemeId)
+    : preferences.theme
+  const palette = appThemeId
+    ? resolveReaderPalette(preferences, appThemeId)
+    : READER_THEME_PALETTES[preferences.theme]
   const fontFamily = READER_FONT_STACKS[preferences.fontFamily]
   const fontSize = Math.min(180, Math.max(80, Math.round(preferences.fontSize)))
   const lineHeight = Math.min(
@@ -96,7 +160,7 @@ export function buildReaderCss(preferences: ReaderPreferences): string {
   const align = preferences.textAlign === 'justify' ? 'justify' : 'start'
   const hyphens = preferences.hyphenate ? 'auto' : 'none'
   const darkVisualRules =
-    isDarkReaderTheme(preferences.theme) && preferences.visualSafeDark
+    isDarkReaderTheme(effectiveTheme) && preferences.visualSafeDark
       ? `
   img, picture, video {
     filter: none !important;

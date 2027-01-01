@@ -1,4 +1,6 @@
+import type { AppThemeId } from '../theme/appThemes'
 import type { ReaderPreferences } from '../types/book'
+import { isDarkReaderTheme, resolveEffectiveReaderTheme } from './readerStyles'
 
 export const TRANSPARENT_VISUAL_CLASS = 'sanctum-transparent-visual'
 
@@ -169,11 +171,14 @@ function restoreSavedContrastOverrides(doc: Document): void {
 export function enforceThemeContrast(
   doc: Document,
   preferences: ReaderPreferences,
+  appThemeId?: AppThemeId,
 ): void {
   restoreSavedContrastOverrides(doc)
 
-  const isDark =
-    preferences.theme === 'dark' || preferences.theme === 'midnight'
+  const effectiveTheme = appThemeId
+    ? resolveEffectiveReaderTheme(preferences, appThemeId)
+    : preferences.theme
+  const isDark = isDarkReaderTheme(effectiveTheme)
   if (!isDark) return
 
   const nodes = doc.querySelectorAll(
