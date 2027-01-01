@@ -607,8 +607,8 @@ export async function listBookFallbackBlobIds(): Promise<string[]> {
 }
 
 /**
- * Clears all book binaries from IndexedDB bookBlobs while preserving offline
- * Tesseract OCR language packs (keys prefixed with ocr-model-).
+ * Clears all book binaries from IndexedDB bookBlobs while preserving legacy
+ * OCR language packs (keys prefixed with ocr-model-).
  */
 export async function clearBookFallbackBlobs(): Promise<void> {
   const db = await getDb()

@@ -72,14 +72,14 @@ const RATING_BUTTONS: ReadonlyArray<{
     label: 'Again',
     keyHint: '1',
     style:
-      'border-rose-500/40 bg-rose-500/15 text-rose-200 hover:bg-rose-500/25',
+      'border-status-danger-border bg-status-danger-bg text-status-danger hover:opacity-90',
   },
   {
     rating: 1,
     label: 'Hard',
     keyHint: '2',
     style:
-      'border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25',
+      'border-status-warn-border bg-status-warn-bg text-status-warn hover:opacity-90',
   },
   {
     rating: 2,
@@ -93,7 +93,7 @@ const RATING_BUTTONS: ReadonlyArray<{
     label: 'Easy',
     keyHint: '4',
     style:
-      'border-emerald-500/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25',
+      'border-status-ok-border bg-status-ok-bg text-status-ok hover:opacity-90',
   },
 ]
 
@@ -536,12 +536,12 @@ export function VocabularyModal({
 
         <div className="flex-1 overflow-y-auto p-5">
           {statusMessage && (
-            <div className="mb-3 flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-950/25 px-3 py-2 text-xs text-emerald-100">
+            <div className="mb-3 flex items-center justify-between rounded-lg border border-status-ok-border bg-status-ok-bg px-3 py-2 text-xs text-status-ok">
               <span>{statusMessage}</span>
               <button
                 type="button"
                 onClick={() => setStatusMessage(null)}
-                className="text-emerald-300 hover:text-emerald-100"
+                className="text-status-ok hover:opacity-80"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -549,12 +549,12 @@ export function VocabularyModal({
           )}
 
           {dictError && (
-            <div className="mb-3 flex items-center justify-between rounded-lg border border-red-500/30 bg-red-950/25 px-3 py-2 text-xs text-red-100">
+            <div className="mb-3 flex items-center justify-between rounded-lg border border-status-danger-border bg-status-danger-bg px-3 py-2 text-xs text-status-danger">
               <span>{dictError}</span>
               <button
                 type="button"
                 onClick={() => setDictError(null)}
-                className="text-red-300 hover:text-red-100"
+                className="text-status-danger hover:opacity-80"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -637,7 +637,7 @@ export function VocabularyModal({
                   <button
                     type="button"
                     onClick={() => setShowAnswer(true)}
-                    className="w-full rounded-xl bg-forest-accent py-3 text-sm font-semibold text-forest-bg transition-colors hover:bg-forest-accent-hover"
+                    className="w-full rounded-xl bg-forest-accent py-3 text-sm font-semibold text-forest-on-accent transition-colors hover:bg-forest-accent-hover"
                   >
                     Show Answer
                   </button>
@@ -645,7 +645,7 @@ export function VocabularyModal({
               </div>
             ) : (
               <div className="flex h-full flex-col items-center justify-center text-center">
-                <CheckCircle2 className="h-10 w-10 text-emerald-400" />
+                <CheckCircle2 className="h-10 w-10 text-status-ok" />
                 <h3 className="mt-3 text-base font-semibold text-forest-text">
                   All caught up!
                 </h3>
@@ -661,7 +661,7 @@ export function VocabularyModal({
                       setTab('bank')
                       setShowAddForm(true)
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-forest-accent px-3.5 py-2 text-xs font-semibold text-forest-bg hover:bg-forest-accent-hover"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-forest-accent px-3.5 py-2 text-xs font-semibold text-forest-on-accent hover:bg-forest-accent-hover"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add Word
@@ -686,7 +686,7 @@ export function VocabularyModal({
                       Offline Dictionary
                     </span>
                     {dictStatus?.isFullyCached ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-status-ok-border bg-status-ok-bg px-2 py-0.5 text-[10px] font-semibold text-status-ok">
                         <CheckCircle2 className="h-3 w-3" />
                         100% Offline Ready
                       </span>
@@ -743,7 +743,7 @@ export function VocabularyModal({
                       <button
                         type="button"
                         onClick={() => preloadAbortRef.current?.abort()}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-500/25"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-status-warn-border bg-status-warn-bg px-3 py-1.5 text-xs font-medium text-status-warn hover:opacity-90"
                       >
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         Cancel
@@ -752,7 +752,7 @@ export function VocabularyModal({
                       <button
                         type="button"
                         onClick={() => void handleDownloadFullDictionary()}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-forest-accent px-3 py-1.5 text-xs font-semibold text-forest-bg hover:bg-forest-accent-hover"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-forest-accent px-3 py-1.5 text-xs font-semibold text-forest-on-accent hover:bg-forest-accent-hover"
                       >
                         <Download className="h-3.5 w-3.5" />
                         Download Full Offline Dictionary (~
@@ -814,7 +814,7 @@ export function VocabularyModal({
                       type="button"
                       onClick={() => void handleClearCustomDict()}
                       title={`Clear ${customDictCount} custom dictionary entries`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-forest-border bg-forest-bg px-2 py-1.5 text-xs text-forest-muted hover:text-amber-300"
+                      className="inline-flex items-center gap-1 rounded-lg border border-forest-border bg-forest-bg px-2 py-1.5 text-xs text-forest-muted hover:text-status-warn"
                     >
                       <RotateCcw className="h-3 w-3" />
                       Reset ({customDictCount})
@@ -844,7 +844,7 @@ export function VocabularyModal({
                       resetDraft()
                       setShowAddForm(true)
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg bg-forest-accent px-3 py-1.5 text-xs font-semibold text-forest-bg hover:bg-forest-accent-hover"
+                    className="inline-flex items-center gap-1 rounded-lg bg-forest-accent px-3 py-1.5 text-xs font-semibold text-forest-on-accent hover:bg-forest-accent-hover"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add Word
@@ -885,7 +885,7 @@ export function VocabularyModal({
                   {lookupPreview && (
                     <div className="space-y-1.5 rounded-lg border border-forest-border bg-forest-surface/70 p-2.5">
                       <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                        <span className="font-semibold text-emerald-300">
+                        <span className="font-semibold text-status-ok">
                           {lookupPreview.source === 'wiktionary'
                             ? 'Wiktionary Offline'
                             : lookupPreview.source === 'custom'
@@ -912,7 +912,7 @@ export function VocabularyModal({
                               setPosDraft(sense.partOfSpeech)
                               setDefDraft(sense.definition)
                             }}
-                            className="max-w-full truncate rounded border border-forest-border bg-forest-bg px-2 py-0.5 text-left text-[11px] text-forest-text hover:border-emerald-500/50 hover:text-emerald-200"
+                            className="max-w-full truncate rounded border border-forest-border bg-forest-bg px-2 py-0.5 text-left text-[11px] text-forest-text hover:border-status-ok-border hover:text-status-ok"
                           >
                             {sense.partOfSpeech && (
                               <span className="mr-1 font-mono text-[10px] text-forest-accent-hover">
@@ -958,7 +958,7 @@ export function VocabularyModal({
                     </button>
                     <button
                       type="submit"
-                      className="rounded-lg bg-forest-accent px-3.5 py-1.5 font-semibold text-forest-bg hover:bg-forest-accent-hover"
+                      className="rounded-lg bg-forest-accent px-3.5 py-1.5 font-semibold text-forest-on-accent hover:bg-forest-accent-hover"
                     >
                       {editingId ? 'Update Card' : 'Save Card'}
                     </button>
@@ -994,9 +994,9 @@ export function VocabularyModal({
                               <span
                                 className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${
                                   due
-                                    ? 'border-amber-500/40 bg-amber-500/15 text-amber-200'
+                                    ? 'border-status-warn-border bg-status-warn-bg text-status-warn'
                                     : mastered
-                                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
+                                      ? 'border-status-ok-border bg-status-ok-bg text-status-ok'
                                       : 'border-forest-accent/30 bg-forest-accent/10 text-forest-text'
                                 }`}
                               >
@@ -1032,7 +1032,7 @@ export function VocabularyModal({
                               type="button"
                               onClick={() => void handleDeleteCard(card.id)}
                               aria-label={`Delete ${card.word}`}
-                              className="rounded p-1 text-forest-dim hover:bg-red-500/15 hover:text-red-300"
+                              className="rounded p-1 text-forest-dim hover:bg-status-danger-bg hover:text-status-danger"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>

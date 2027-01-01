@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Clock,
   Database,
-  FileOutput,
   Folder,
   FolderPlus,
   Globe,
@@ -69,7 +68,7 @@ import {
   type StatusFilter,
 } from './libraryFilters'
 import { useAppTheme } from '../theme/appThemes'
-import { ThemeSwitcher } from '../theme/ThemeSwitcher'
+import { ThemeBar } from '../theme/ThemeSwitcher'
 import {
   EmberCardRibbon,
   ThemeBrandLogo,
@@ -117,31 +116,29 @@ interface LibraryViewProps {
   ) => Promise<void>
   onTrySampleBook: () => Promise<void>
   onOpenGlobalSearch: () => void
-  onOpenConverter: (pdfBook?: BookRecord) => void
   onOpenAnalytics: () => void
   onOpenBackup: () => void
   onOpenOpdsCatalogs: () => void
   onOpenVocabulary: () => void
   vocabDueCount: number
-  onExportEpubToPdf: (epubBook: BookRecord) => void
   onOpenBook: (book: BookRecord) => void
   onDeleteBook: (book: BookRecord) => Promise<void>
 }
 
 const COVER_GRADIENTS: Record<BookFormat, string> = {
-  epub: 'from-forest-elevated via-[#1a2e25]/70 to-forest-bg',
-  pdf: 'from-forest-elevated via-[#2a1f20]/60 to-forest-bg',
-  mobi: 'from-forest-elevated via-[#182c22]/60 to-forest-bg',
-  azw3: 'from-forest-elevated via-[#162b26]/60 to-forest-bg',
-  fb2: 'from-forest-elevated via-[#1d2825]/60 to-forest-bg',
-  cbz: 'from-forest-elevated via-[#2b261b]/60 to-forest-bg',
+  epub: 'from-forest-elevated via-forest-accent/12 to-forest-surface',
+  pdf: 'from-forest-elevated via-status-danger-bg to-forest-surface',
+  mobi: 'from-forest-elevated via-status-ok-bg to-forest-surface',
+  azw3: 'from-forest-elevated via-forest-accent/16 to-forest-surface',
+  fb2: 'from-forest-elevated via-forest-surface to-forest-bg',
+  cbz: 'from-forest-elevated via-status-warn-bg to-forest-surface',
 }
 
 const STATUS_BADGE_STYLES: Record<BookStatus, string> = {
-  reading: 'bg-forest-accent/15 text-forest-accent-hover border-forest-accent/30',
+  reading: 'bg-forest-accent/15 text-forest-accent border-forest-accent/30',
   want_to_read: 'bg-forest-elevated/80 text-forest-muted border-forest-border',
-  finished: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-  paused: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+  finished: 'bg-status-ok-bg text-status-ok border-status-ok-border',
+  paused: 'bg-status-warn-bg text-status-warn border-status-warn-border',
 }
 
 const STATUS_TABS: Array<{ id: StatusFilter; label: string }> = [
@@ -196,17 +193,17 @@ function ImportToast({
       role="status"
       className={`fixed bottom-4 left-1/2 z-50 w-[min(92vw,30rem)] -translate-x-1/2 rounded-xl border px-4 py-3 text-sm shadow-2xl backdrop-blur ${
         hasIssues
-          ? 'border-amber-500/40 bg-forest-bg/95 text-amber-100'
-          : 'border-emerald-500/40 bg-forest-bg/95 text-emerald-100'
+          ? 'border-status-warn-border bg-forest-surface/95 text-status-warn'
+          : 'border-status-ok-border bg-forest-surface/95 text-status-ok'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {hasIssues ? (
-              <ShieldAlert className="h-4 w-4 shrink-0 text-amber-400" />
+              <ShieldAlert className="h-4 w-4 shrink-0 text-status-warn" />
             ) : (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-status-ok" />
             )}
             <span className="font-medium">{primaryMessage}</span>
             {result.duplicates.length > 0 && (
@@ -216,12 +213,12 @@ function ImportToast({
               </span>
             )}
             {result.drmSkipped.length > 0 && (
-              <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[11px] text-amber-200">
+              <span className="rounded bg-status-warn-bg px-1.5 py-0.5 text-[11px] text-status-warn">
                 {result.drmSkipped.length} DRM skipped
               </span>
             )}
             {result.errors.length > 0 && (
-              <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-[11px] text-red-200">
+              <span className="rounded bg-status-danger-bg px-1.5 py-0.5 text-[11px] text-status-danger">
                 {result.errors.length} failed
               </span>
             )}
@@ -279,13 +276,11 @@ export function LibraryView({
   onBatchUpdateBookMetadata,
   onTrySampleBook,
   onOpenGlobalSearch,
-  onOpenConverter,
   onOpenAnalytics,
   onOpenBackup,
   onOpenOpdsCatalogs,
   onOpenVocabulary,
   vocabDueCount,
-  onExportEpubToPdf,
   onOpenBook,
   onDeleteBook,
 }: LibraryViewProps) {
@@ -580,7 +575,7 @@ export function LibraryView({
                   <ShieldCheck
                     className={`h-3.5 w-3.5 ${
                       storageStatus.persisted
-                        ? 'text-emerald-400'
+                        ? 'text-status-ok'
                         : 'text-forest-accent'
                     }`}
                   />
@@ -612,7 +607,7 @@ export function LibraryView({
                           {storageStatus.backend === 'opfs' ? (
                             <HardDrive className="h-3.5 w-3.5 text-forest-accent" />
                           ) : (
-                            <Database className="h-3.5 w-3.5 text-amber-400" />
+                            <Database className="h-3.5 w-3.5 text-status-warn" />
                           )}
                           Engine
                         </dt>
@@ -625,7 +620,7 @@ export function LibraryView({
                         <dd
                           className={
                             storageStatus.persisted
-                              ? 'font-medium text-emerald-300'
+                              ? 'font-medium text-status-ok'
                               : 'font-medium text-forest-text'
                           }
                         >
@@ -650,8 +645,6 @@ export function LibraryView({
               </div>
             )}
 
-            <ThemeSwitcher />
-
             <button
               type="button"
               onClick={onOpenGlobalSearch}
@@ -670,7 +663,7 @@ export function LibraryView({
               type="button"
               disabled={anyBusy}
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-forest-accent px-2.5 text-xs font-medium text-forest-bg transition-colors hover:bg-forest-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:gap-1.5 sm:px-3.5 sm:text-sm"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg bg-forest-accent px-2.5 text-xs font-medium text-forest-on-accent transition-colors hover:bg-forest-accent-hover disabled:cursor-not-allowed disabled:opacity-60 sm:gap-1.5 sm:px-3.5 sm:text-sm"
             >
               {importing ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -696,7 +689,7 @@ export function LibraryView({
                 <MoreVertical className="h-4 w-4 text-forest-muted" />
                 <span className="hidden sm:inline">More</span>
                 {vocabDueCount > 0 && (
-                  <span className="rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-emerald-300">
+                  <span className="rounded-full bg-status-ok-bg px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-status-ok">
                     {vocabDueCount}
                   </span>
                 )}
@@ -706,7 +699,7 @@ export function LibraryView({
                 <div
                   role="menu"
                   aria-label="Library tools"
-                  className="absolute right-0 top-full z-40 mt-2 w-64 rounded-xl border border-forest-border bg-forest-surface p-1.5 shadow-2xl"
+                  className="absolute right-0 top-full z-40 mt-2 w-[min(calc(100vw-1.5rem),18rem)] rounded-xl border border-forest-border bg-forest-surface p-1.5 shadow-2xl"
                 >
                   {storageStatus && (
                     <div className="mb-1 border-b border-forest-border px-3 py-2 text-[11px] lg:hidden">
@@ -714,7 +707,7 @@ export function LibraryView({
                         <ShieldCheck
                           className={`h-3.5 w-3.5 ${
                             storageStatus.persisted
-                              ? 'text-emerald-400'
+                              ? 'text-status-ok'
                               : 'text-forest-accent'
                           }`}
                         />
@@ -764,11 +757,11 @@ export function LibraryView({
                     className="flex min-h-[44px] w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-forest-text transition-colors hover:bg-forest-elevated"
                   >
                     <span className="inline-flex items-center gap-3">
-                      <GraduationCap className="h-4 w-4 shrink-0 text-emerald-400" />
+                      <GraduationCap className="h-4 w-4 shrink-0 text-status-ok" />
                       <span>Study</span>
                     </span>
                     {vocabDueCount > 0 && (
-                      <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-semibold tabular-nums text-emerald-300">
+                      <span className="rounded-full bg-status-ok-bg px-2 py-0.5 text-[11px] font-semibold tabular-nums text-status-ok">
                         {vocabDueCount} due
                       </span>
                     )}
@@ -783,21 +776,8 @@ export function LibraryView({
                     }}
                     className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-forest-text transition-colors hover:bg-forest-elevated"
                   >
-                    <Lock className="h-4 w-4 shrink-0 text-emerald-400" />
+                    <Lock className="h-4 w-4 shrink-0 text-status-ok" />
                     <span>Backup / Sync</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMoreOpen(false)
-                      onOpenConverter()
-                    }}
-                    className="flex min-h-[44px] w-full items-center gap-3 rounded-lg px-3 text-left text-sm text-forest-text transition-colors hover:bg-forest-elevated"
-                  >
-                    <Sparkles className="h-4 w-4 shrink-0 text-forest-accent" />
-                    <span>Convert</span>
                   </button>
 
                   {folderSupported && (
@@ -815,6 +795,8 @@ export function LibraryView({
                       <span>Mount Folder</span>
                     </button>
                   )}
+
+                  <ThemeBar />
                 </div>
               )}
             </div>
@@ -847,17 +829,17 @@ export function LibraryView({
         {folderError && (
           <div
             role="alert"
-            className="flex items-start justify-between gap-3 rounded-xl border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-100"
+            className="flex items-start justify-between gap-3 rounded-xl border border-status-danger-border bg-status-danger-bg px-4 py-3 text-sm text-status-danger"
           >
             <div className="flex items-start gap-2.5">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-danger" />
               <span>{folderError}</span>
             </div>
             <button
               type="button"
               onClick={onDismissFolderError}
               aria-label="Dismiss folder error"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-red-300/80 transition-colors hover:bg-red-900/50 hover:text-red-100 -my-2 -mr-2"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-status-danger transition-colors hover:bg-status-danger-bg -my-2 -mr-2"
             >
               <X className="h-4 w-4" />
             </button>
@@ -930,7 +912,7 @@ export function LibraryView({
                             disabled={anyBusy}
                             onClick={() => void handleUnmountClick(folder)}
                             title="Removes library entries only — your files on disk are never modified"
-                            className="inline-flex min-h-[44px] items-center gap-1 rounded bg-red-500/20 px-2.5 font-medium text-red-300 transition-colors hover:bg-red-500/30 disabled:opacity-40"
+                            className="inline-flex min-h-[44px] items-center gap-1 rounded bg-status-danger-bg px-2.5 font-medium text-status-danger transition-colors hover:opacity-90 disabled:opacity-40"
                           >
                             <Unlink className="h-3.5 w-3.5" />
                             Confirm
@@ -942,7 +924,7 @@ export function LibraryView({
                           disabled={anyBusy}
                           onClick={() => void handleUnmountClick(folder)}
                           title="Unmount folder (removes links from Sanctum only; keeps files on disk)"
-                          className="inline-flex min-h-[44px] items-center gap-1 rounded px-2.5 text-forest-muted transition-colors hover:bg-red-500/15 hover:text-red-300 disabled:opacity-40"
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded px-2.5 text-forest-muted transition-colors hover:bg-status-danger-bg hover:text-status-danger disabled:opacity-40"
                         >
                           <Unlink className="h-3.5 w-3.5" />
                           Unmount
@@ -973,7 +955,7 @@ export function LibraryView({
                   type="button"
                   disabled={anyBusy}
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-forest-accent px-5 text-sm font-semibold text-forest-bg transition-colors hover:bg-forest-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-forest-accent px-5 text-sm font-semibold text-forest-on-accent transition-colors hover:bg-forest-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Upload className="h-4 w-4" />
                   Import Books
@@ -1032,7 +1014,7 @@ export function LibraryView({
                   <SlidersHorizontal className="h-4 w-4 text-forest-accent" />
                   <span>Filters</span>
                   {activeFilterCount > 0 && (
-                    <span className="rounded-full bg-forest-accent px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-forest-bg">
+                    <span className="rounded-full bg-forest-accent px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-forest-on-accent">
                       {activeFilterCount}
                     </span>
                   )}
@@ -1102,7 +1084,7 @@ export function LibraryView({
                           onClick={() => void handleDeleteActiveShelf()}
                           title="Delete selected shelf (books remain in library)"
                           aria-label="Delete selected shelf"
-                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-forest-border/90 bg-forest-bg text-forest-muted transition-colors hover:border-red-500/40 hover:text-red-300"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg border border-forest-border/90 bg-forest-bg text-forest-muted transition-colors hover:border-status-danger-border hover:text-status-danger"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -1129,7 +1111,7 @@ export function LibraryView({
                           <button
                             type="button"
                             onClick={() => void handleQuickCreateShelf()}
-                            className="min-h-[44px] rounded-lg bg-forest-accent px-3 text-xs font-medium text-forest-bg hover:bg-forest-accent-hover"
+                            className="min-h-[44px] rounded-lg bg-forest-accent px-3 text-xs font-medium text-forest-on-accent hover:bg-forest-accent-hover"
                           >
                             Add
                           </button>
@@ -1305,7 +1287,7 @@ export function LibraryView({
                   return (
                     <article
                       key={book.id}
-                      className="group relative flex flex-col rounded-xl border border-forest-border bg-forest-surface/70 transition-all hover:border-forest-border hover:bg-forest-surface"
+                      className="group relative flex flex-col rounded-xl border border-forest-border bg-forest-surface shadow-forest-card transition-all hover:border-forest-accent/40 hover:bg-forest-elevated/40"
                     >
                       <EmberCardRibbon visible={themeId === 'ember' && !isLinked} />
                       <button
@@ -1486,36 +1468,6 @@ export function LibraryView({
                               Set Series &amp; Order…
                             </button>
 
-                            {book.format === 'pdf' && (
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenCardMenuId(null)
-                                  onOpenConverter(book)
-                                }}
-                                className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-forest-text hover:bg-forest-elevated"
-                              >
-                                <Sparkles className="h-4 w-4 text-forest-accent" />
-                                Convert to EPUB
-                              </button>
-                            )}
-
-                            {book.format === 'epub' && (
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenCardMenuId(null)
-                                  onExportEpubToPdf(book)
-                                }}
-                                className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-forest-text hover:bg-forest-elevated"
-                              >
-                                <FileOutput className="h-4 w-4 text-forest-accent" />
-                                Export as PDF
-                              </button>
-                            )}
-
                             <div className="my-1 border-t border-forest-border pt-1">
                               <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-forest-dim">
                                 Change status
@@ -1567,7 +1519,7 @@ export function LibraryView({
                                     type="button"
                                     disabled={isDeleting}
                                     onClick={() => void handleDeleteClick(book)}
-                                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-lg bg-red-500/20 px-2 text-xs font-medium text-red-300 hover:bg-red-500/30 disabled:opacity-50"
+                                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1 rounded-lg bg-status-danger-bg px-2 text-xs font-medium text-status-danger hover:opacity-90 disabled:opacity-50"
                                   >
                                     {isDeleting && (
                                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1580,7 +1532,7 @@ export function LibraryView({
                                   type="button"
                                   role="menuitem"
                                   onClick={() => setConfirmDeleteId(book.id)}
-                                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-red-300 hover:bg-red-500/15"
+                                  className="flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 text-left text-xs font-medium text-status-danger hover:bg-status-danger-bg"
                                 >
                                   {isLinked ? (
                                     <Unlink className="h-4 w-4" />

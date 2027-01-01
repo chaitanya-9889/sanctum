@@ -93,7 +93,7 @@ export function createSampleBookFile(): File {
           },
           {
             type: 'p',
-            text: 'From the library menu, explore Insights for reading speed and streaks, Study for spaced-repetition flashcards, Convert to rebuild PDFs or Markdown as reflowable EPUB 3 files, and Backup / Sync to export an AES-256-GCM encrypted .sanctum archive.',
+            text: 'From the library menu, explore Insights for reading speed and streaks, Study for spaced-repetition flashcards, Backup / Sync to export an AES-256-GCM encrypted .sanctum archive, and Theme to switch Sanctum’s atmosphere.',
           },
         ],
       },

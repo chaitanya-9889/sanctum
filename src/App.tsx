@@ -52,16 +52,6 @@ const ReaderShell = lazy(() =>
     default: module.ReaderShell,
   })),
 )
-const ConverterModal = lazy(() =>
-  import('./converter/ConverterModal').then((module) => ({
-    default: module.ConverterModal,
-  })),
-)
-const EpubToPdfModal = lazy(() =>
-  import('./converter/EpubToPdfModal').then((module) => ({
-    default: module.EpubToPdfModal,
-  })),
-)
 const AnalyticsModal = lazy(() =>
   import('./analytics/AnalyticsModal').then((module) => ({
     default: module.AnalyticsModal,
@@ -98,10 +88,6 @@ export default function App() {
     null,
   )
   const [globalSearchOpen, setGlobalSearchOpen] = useState(false)
-  const [converterOpen, setConverterOpen] = useState(false)
-  const [converterTargetBook, setConverterTargetBook] =
-    useState<BookRecord | null>(null)
-  const [exportPdfBook, setExportPdfBook] = useState<BookRecord | null>(null)
   const [analyticsOpen, setAnalyticsOpen] = useState(false)
   const [backupOpen, setBackupOpen] = useState(false)
   const [opdsOpen, setOpdsOpen] = useState(false)
@@ -231,8 +217,6 @@ export default function App() {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         if (
           !selectedBook &&
-          !converterOpen &&
-          !exportPdfBook &&
           !analyticsOpen &&
           !backupOpen &&
           !opdsOpen &&
@@ -248,8 +232,6 @@ export default function App() {
   }, [
     analyticsOpen,
     backupOpen,
-    converterOpen,
-    exportPdfBook,
     opdsOpen,
     selectedBook,
     vocabOpen,
@@ -473,15 +455,6 @@ export default function App() {
     [refreshLibrary],
   )
 
-  const handleImportConverted = useCallback(
-    async (file: File): Promise<BookRecord | undefined> => {
-      const result = await importBookFiles([file])
-      await refreshLibrary()
-      return result.imported[0]
-    },
-    [refreshLibrary],
-  )
-
   const handleImportOpdsBookFile = useCallback(
     async (file: File): Promise<ImportResult> => {
       const result = await importBookFiles([file])
@@ -490,11 +463,6 @@ export default function App() {
     },
     [refreshLibrary],
   )
-
-  const handleOpenConverter = useCallback((pdfBook?: BookRecord) => {
-    setConverterTargetBook(pdfBook ?? null)
-    setConverterOpen(true)
-  }, [])
 
   const handleOpenBook = useCallback((book: BookRecord) => {
     setPendingTarget(null)
@@ -569,7 +537,6 @@ export default function App() {
           onProgressUpdated={(fraction, page) => {
             void handleBookProgressUpdate(selectedBook.id, { fraction, page })
           }}
-          onImportConverted={handleImportConverted}
           onOpenBook={handleOpenBook}
           onBack={handleBackToLibrary}
         />
@@ -607,13 +574,11 @@ export default function App() {
         onBatchUpdateBookMetadata={handleBatchUpdateBookMetadata}
         onTrySampleBook={handleTrySampleBook}
         onOpenGlobalSearch={() => setGlobalSearchOpen(true)}
-        onOpenConverter={handleOpenConverter}
         onOpenAnalytics={() => setAnalyticsOpen(true)}
         onOpenBackup={() => setBackupOpen(true)}
         onOpenOpdsCatalogs={() => setOpdsOpen(true)}
         onOpenVocabulary={() => setVocabOpen(true)}
         vocabDueCount={vocabDueCount}
-        onExportEpubToPdf={(book) => setExportPdfBook(book)}
         onOpenBook={handleOpenBook}
         onDeleteBook={handleDeleteBook}
       />
@@ -623,27 +588,6 @@ export default function App() {
           onSelectResult={handleSelectSearchResult}
           onClose={() => setGlobalSearchOpen(false)}
         />
-      )}
-      {converterOpen && (
-        <Suspense fallback={null}>
-          <ConverterModal
-            preloadedBook={converterTargetBook}
-            onImportConverted={handleImportConverted}
-            onOpenBook={handleOpenBook}
-            onClose={() => {
-              setConverterOpen(false)
-              setConverterTargetBook(null)
-            }}
-          />
-        </Suspense>
-      )}
-      {exportPdfBook && (
-        <Suspense fallback={null}>
-          <EpubToPdfModal
-            book={exportPdfBook}
-            onClose={() => setExportPdfBook(null)}
-          />
-        </Suspense>
       )}
       {analyticsOpen && (
         <Suspense fallback={null}>

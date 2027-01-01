@@ -48,7 +48,7 @@ function HighlightedSnippet({
         seg.highlighted ? (
           <mark
             key={i}
-            className="rounded bg-amber-400/30 px-0.5 text-amber-100"
+            className="rounded bg-status-warn-bg px-0.5 text-status-warn"
           >
             {seg.text}
           </mark>
@@ -240,7 +240,7 @@ export function GlobalSearchModal({
             <button
               type="button"
               onClick={() => void handleIndexUnindexed()}
-              className="rounded-md bg-forest-accent px-2.5 py-1 text-[11px] font-semibold text-forest-bg transition-colors hover:bg-forest-accent-hover"
+              className="rounded-md bg-forest-accent px-2.5 py-1 text-[11px] font-semibold text-forest-on-accent transition-colors hover:bg-forest-accent-hover"
             >
               Index {unindexedBooks.length} unindexed book
               {unindexedBooks.length === 1 ? '' : 's'}
@@ -282,7 +282,7 @@ export function GlobalSearchModal({
         )}
 
         {indexNote && !indexing && (
-          <div className="border-b border-forest-border bg-emerald-950/25 px-4 py-2 text-xs text-emerald-200">
+          <div className="border-b border-forest-border bg-status-ok-bg px-4 py-2 text-xs text-status-ok">
             {indexNote}
           </div>
         )}

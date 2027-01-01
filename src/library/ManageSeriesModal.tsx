@@ -306,7 +306,7 @@ export function ManageSeriesModal({
                           type="button"
                           onClick={() => handleRemoveBook(entry.book.id)}
                           aria-label={`Remove ${mainTitle} from series`}
-                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-forest-dim hover:bg-red-500/15 hover:text-red-300"
+                          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-forest-dim hover:bg-status-danger-bg hover:text-status-danger"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -349,7 +349,7 @@ export function ManageSeriesModal({
           {error && (
             <p
               role="alert"
-              className="rounded-lg border border-red-500/30 bg-red-950/30 px-3 py-2 text-red-200"
+              className="rounded-lg border border-status-danger-border bg-status-danger-bg px-3 py-2 text-status-danger"
             >
               {error}
             </p>
@@ -367,7 +367,7 @@ export function ManageSeriesModal({
           <button
             type="submit"
             disabled={saving}
-            className="min-h-[44px] rounded-lg bg-forest-accent px-4 text-xs font-semibold text-forest-bg hover:bg-forest-accent-hover disabled:opacity-50"
+            className="min-h-[44px] rounded-lg bg-forest-accent px-4 text-xs font-semibold text-forest-on-accent hover:bg-forest-accent-hover disabled:opacity-50"
           >
             {saving ? 'Saving…' : 'Save Series'}
           </button>

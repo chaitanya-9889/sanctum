@@ -117,7 +117,7 @@ export function AnnotationsDrawer({
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-forest-accent px-3 py-2 text-xs font-semibold text-forest-bg transition-colors hover:bg-forest-accent-hover"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-forest-accent px-3 py-2 text-xs font-semibold text-forest-on-accent transition-colors hover:bg-forest-accent-hover"
           >
             <Download className="h-3.5 w-3.5" />
             Export Markdown (.md)
@@ -190,7 +190,7 @@ export function AnnotationsDrawer({
                       type="button"
                       aria-label="Delete annotation"
                       onClick={() => void onDelete(item)}
-                      className="rounded p-1 text-forest-dim transition-colors hover:bg-red-500/15 hover:text-red-300"
+                      className="rounded p-1 text-forest-dim transition-colors hover:bg-status-danger-bg hover:text-status-danger"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -228,7 +228,7 @@ export function AnnotationsDrawer({
                         <button
                           type="button"
                           onClick={() => void saveEdit(item.id)}
-                          className="rounded bg-forest-accent px-2.5 py-1 font-medium text-forest-bg hover:bg-forest-accent-hover"
+                          className="rounded bg-forest-accent px-2.5 py-1 font-medium text-forest-on-accent hover:bg-forest-accent-hover"
                         >
                           Save
                         </button>
