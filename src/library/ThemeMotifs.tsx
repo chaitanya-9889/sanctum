@@ -899,12 +899,12 @@ export function ThemeLibraryBackdrop({
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 overflow-hidden select-none"
       >
-        {/* Wide ambient warm pool reaching down the right side onto the shelf */}
+        {/* Full-viewport ambient warm wall light (never clipped by a narrow box) */}
         <div
-          className="sanctum-lamp-glow pointer-events-none absolute inset-y-0 right-0 w-[62vw] sm:w-[56vw]"
+          className="sanctum-lamp-glow pointer-events-none absolute inset-0"
           style={{
             background:
-              'radial-gradient(ellipse 84% 76% at 78% 28%, rgba(242, 184, 99, 0.2) 0%, rgba(224, 164, 88, 0.11) 36%, rgba(224, 164, 88, 0.045) 68%, rgba(224, 164, 88, 0) 100%)',
+              'radial-gradient(ellipse 68% 72% at 84% 26%, rgba(224, 164, 88, 0.2) 0%, rgba(224, 164, 88, 0.1) 28%, rgba(196, 134, 62, 0.04) 55%, rgba(23, 19, 15, 0) 84%), radial-gradient(ellipse 52% 46% at 84% 72%, rgba(224, 164, 88, 0.09) 0%, rgba(224, 164, 88, 0.03) 48%, rgba(23, 19, 15, 0) 80%)',
           }}
         />
 
@@ -925,9 +925,9 @@ export function ThemeLibraryBackdrop({
               x2="0"
               y2="1"
             >
-              <stop offset="0%" stopColor="#F2B863" stopOpacity="0.22" />
-              <stop offset="35%" stopColor="#E0A458" stopOpacity="0.12" />
-              <stop offset="72%" stopColor="#E0A458" stopOpacity="0.05" />
+              <stop offset="0%" stopColor="#F2B863" stopOpacity="0.24" />
+              <stop offset="32%" stopColor="#E0A458" stopOpacity="0.12" />
+              <stop offset="68%" stopColor="#E0A458" stopOpacity="0.04" />
               <stop offset="100%" stopColor="#E0A458" stopOpacity="0" />
             </linearGradient>
             <radialGradient
@@ -938,9 +938,29 @@ export function ThemeLibraryBackdrop({
               gradientUnits="objectBoundingBox"
             >
               <stop offset="0%" stopColor="#F2B863" stopOpacity="0.34" />
-              <stop offset="55%" stopColor="#E0A458" stopOpacity="0.13" />
+              <stop offset="55%" stopColor="#E0A458" stopOpacity="0.12" />
               <stop offset="100%" stopColor="#E0A458" stopOpacity="0" />
             </radialGradient>
+            <filter
+              id="ember-cone-blur"
+              x="-120%"
+              y="-40%"
+              width="340%"
+              height="240%"
+              colorInterpolationFilters="sRGB"
+            >
+              <feGaussianBlur stdDeviation="24" />
+            </filter>
+            <filter
+              id="ember-halo-blur"
+              x="-120%"
+              y="-120%"
+              width="340%"
+              height="340%"
+              colorInterpolationFilters="sRGB"
+            >
+              <feGaussianBlur stdDeviation="16" />
+            </filter>
           </defs>
 
           {/* Slim vertical cord extending behind the sticky header border */}
@@ -953,18 +973,20 @@ export function ThemeLibraryBackdrop({
             strokeWidth="3"
           />
 
-          {/* Wide soft breathing downward light pool and bulb halo */}
+          {/* Soft feathered breathing downward light pool and bulb halo */}
           <g className="sanctum-lamp-glow">
             <polygon
-              points="74,196 186,196 340,760 -80,760"
+              points="82,200 178,200 320,720 -60,720"
               fill="url(#ember-lamp-cone)"
+              filter="url(#ember-cone-blur)"
             />
             <ellipse
               cx="130"
-              cy="208"
-              rx="82"
-              ry="56"
+              cy="212"
+              rx="76"
+              ry="52"
               fill="url(#ember-bulb-halo)"
+              filter="url(#ember-halo-blur)"
             />
           </g>
 
@@ -1279,21 +1301,21 @@ export function ThemeLibraryBackdrop({
             className="absolute inset-0 overflow-hidden rounded-sm"
             style={{
               background:
-                'linear-gradient(90deg, #1E1712 0%, #1E1712 40%, #32261C 60%, #523D2C 80%, #523D2C 92%, #413123 100%)',
+                'linear-gradient(90deg, #1E1712 0%, #211914 26%, #2C2119 46%, #3D2E22 64%, #523D2C 82%, #4B3829 92%, #413123 100%)',
             }}
           >
             <div
               className="absolute inset-x-0 top-0 h-[3px]"
               style={{
                 background:
-                  'linear-gradient(90deg, #2A2018 0%, #2A2018 38%, #443326 58%, #7D5E43 78%, #7D5E43 92%, #5D4735 100%)',
+                  'linear-gradient(90deg, #2A2018 0%, #2E231A 24%, #3D2E22 44%, #5A4331 62%, #7D5E43 80%, #72563E 91%, #5D4735 100%)',
               }}
             />
             <div
               className="sanctum-lamp-glow absolute inset-x-0 top-0 h-[3px]"
               style={{
                 background:
-                  'linear-gradient(90deg, rgba(242, 184, 99, 0) 62%, rgba(242, 184, 99, 0.5) 84%, rgba(242, 184, 99, 0.12) 100%)',
+                  'linear-gradient(90deg, rgba(242, 184, 99, 0) 48%, rgba(242, 184, 99, 0.24) 68%, rgba(242, 184, 99, 0.46) 84%, rgba(242, 184, 99, 0.14) 100%)',
               }}
             />
           </div>
